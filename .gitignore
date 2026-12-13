@@ -19,6 +19,11 @@ export_credentials.cfg
 data_*/
 mono_crash.*.json
 
+# macOS
+.DS_Store
+._*
+
+
 # Export outputs
 *.exe
 # Uncomment if your project does not version PCK files as runtime dependencies.
