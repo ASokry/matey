@@ -88,6 +88,10 @@ extends Node3D
 @export var rear_sail_hits := 3
 ## On this hit, the front sail comes down.
 @export var front_sail_hits := 5
+## Speed with one sail down, as a fraction of full speed (0.5 = half).
+@export_range(0.0, 1.0) var one_sail_speed := 0.5
+## Speed with both sails down (0 = can only turn on the spot).
+@export_range(0.0, 1.0) var no_sail_speed := 0.0
 ## Seconds the burning ship takes to go under.
 @export var sink_time := 6.0
 
@@ -193,6 +197,7 @@ const FIRE_LIGHT_RANGE := 5.0
 @onready var trail: GPUParticles3D = $Trail
 
 var hits := 0
+var sails_down := 0  # 0, 1 or 2
 var sinking := false
 # How fast the ship is moving, so cannonballs keep the ship's speed too.
 var velocity := Vector3.ZERO
@@ -229,6 +234,9 @@ func sail(delta: float) -> bool:
 	var throttle := Input.get_axis(act("back"), act("forward"))
 	var steer := Input.get_axis(act("right"), act("left"))
 
+	# Fewer sails, less speed. Turning isn't affected.
+	throttle *= sail_power()
+
 	# Work out where the ship WANTS to be...
 	var new_basis := global_transform.basis.rotated(Vector3.UP, steer * turn_speed * delta)
 	var forward := -new_basis.z
@@ -251,6 +259,15 @@ func sail(delta: float) -> bool:
 
 	velocity = (global_position - start_position) / delta
 	return moved
+
+
+# How much of its full speed the ship has left, from 1.0 (both sails up)
+# down to no_sail_speed (both sails shot down).
+func sail_power() -> float:
+	match sails_down:
+		0: return 1.0
+		1: return one_sail_speed
+		_: return no_sail_speed
 
 
 # Fires a cannonball out of the matching side when a fire button is pressed
@@ -378,6 +395,7 @@ func take_hit(where: Vector3) -> void:
 # rigging holding it up has been shot away.
 func drop_sail(part_name: String) -> void:
 	var sail_part := find_child(part_name, true, false) as Node3D
+	sails_down += 1  # slows the ship (see sail_power), even if the part is missing
 	if sail_part == null:
 		push_warning("No part called '%s' in the ship model." % part_name)
 		return

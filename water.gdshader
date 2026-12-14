@@ -91,7 +91,17 @@ void fragment() {
 	// Find the solid thing behind this water pixel (seabed, shore, rock),
 	// then measure from the water surface down to it.
 	float raw_depth = texture(depth_texture, SCREEN_UV).r;
-	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw_depth, 1.0);
+	// Turn the screen position and depth into the -1..1 range the projection
+	// math expects. The two renderers store depth differently: Forward+
+	// (desktop) already uses -1..1 style depth, while Compatibility (used for
+	// web builds) stores 0..1 and needs converting too. Without this, the web
+	// build thinks every pixel is at the shoreline and draws foam everywhere.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec3 ndc = vec3(SCREEN_UV, raw_depth) * 2.0 - 1.0;
+#else
+	vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, raw_depth);
+#endif
+	vec4 behind = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
 	behind.xyz /= behind.w;
 	float water_depth = VERTEX.z - behind.z;
 
