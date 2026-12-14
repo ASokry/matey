@@ -8,6 +8,8 @@
 [ext_resource type="Script" uid="uid://c0uvybraj8wt4" path="res://boat.gd" id="6_7mycd"]
 [ext_resource type="PackedScene" uid="uid://baiqpgxjn0phq" path="res://models/kenney_pirate_kit/ship-large.glb" id="7_ship"]
 [ext_resource type="Script" path="res://wind.gd" id="8_wind"]
+[ext_resource type="Script" path="res://restart.gd" id="9_restart"]
+[ext_resource type="Script" path="res://fullscreen.gd" id="10_fullscreen"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_7dm0k"]
 sky_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
@@ -220,3 +222,9 @@ draw_pass_1 = SubResource("SphereMesh_80iay")
 
 [node name="Wind" type="Node" parent="."]
 script = ExtResource("8_wind")
+
+[node name="Restart" type="CanvasLayer" parent="."]
+script = ExtResource("9_restart")
+
+[node name="Fullscreen" type="CanvasLayer" parent="."]
+script = ExtResource("10_fullscreen")

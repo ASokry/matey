@@ -240,6 +240,10 @@ const FIRE_LIGHT_RANGE := 5.0
 # STATE (changes while the game runs)
 # =============================================================================
 
+## Sent the moment this ship takes its last hit and starts to sink.
+## The restart button (restart.gd) listens for it.
+signal sank
+
 @onready var trail: GPUParticles3D = $Trail
 
 # Forward speed in units per second (negative = moving astern). Kept from
@@ -541,6 +545,7 @@ func drop_sail(part_name: String) -> void:
 func sink() -> void:
 	sinking = true
 	trail.emitting = false
+	sank.emit()
 
 	var fire := make_fire()
 	add_child(fire)
