@@ -15,10 +15,31 @@ extends Node3D
 ## HOW THIS FILE IS LAID OUT
 ##   1. Settings (the @export lines): everything you can tweak in the Inspector
 ##   2. Fixed values: key bindings and other constants
-##   3. Each frame: _physics_process, then sailing, firing and the wake
+##   3. Each frame: _physics_process, then sailing (with wind), firing,
+##      the wake and the flags
 ##   4. Staying in the water: depth checks under the hull
 ##   5. Taking hits: hitbox, falling sails, fire and sinking
-##   6. Setting up: controls, sail colour (run once at the start)
+##   6. Setting up: controls, sail colour, wind chart (run once at the start)
+##
+## SAILING AND WIND
+##   "Forward" sets the sails; the WIND decides how fast that makes you go.
+##   A tall ship (square sails) can't sail into the wind: within about 60
+##   degrees of where the wind comes from, it barely moves. It's quick with
+##   the wind on its side, and fastest with the wind behind it at an angle.
+##   That speed-by-angle chart is "Wind Chart" in the Inspector (a curve you
+##   can reshape by dragging). To get upwind, zigzag across it ("tacking").
+##   The ship also has momentum: it gathers speed gradually and coasts after
+##   you let go. The wind pushes it a little sideways too ("leeway").
+##   Turning doesn't depend on the wind, so a ship with no sails left can
+##   still turn on the spot.
+##   The wind itself (direction, strength, gusts) comes from the Wind node
+##   (wind.gd). Without one, ships sail at full speed in every direction.
+##
+## CANNON RECOIL
+##   Every shot pushes the ship sideways, away from the side that fired, and
+##   the push fades over about a second. Fire one side over and over to
+##   scoot sideways; fire both sides and the pushes cancel out. Set by
+##   "Recoil Kick" and "Recoil Fade" under Cannons in the Inspector.
 ##
 ## DIRECTIONS
 ##   Like every Godot 3D node, the ship points down its own -Z axis. So
@@ -34,10 +55,26 @@ extends Node3D
 @export var water: Area3D
 
 @export_group("Sailing")
-## Top speed, in units per second.
+## Top speed, in units per second: full sails, normal wind, best angle to it.
 @export var move_speed := 4.0
 ## How fast the ship turns, in radians per second (1.5 is a full circle in about 4 s).
 @export var turn_speed := 1.5
+## How quickly the ship gathers speed, in units per second, per second.
+@export var acceleration := 1.5
+## How quickly it slows down when you ease off, in units per second, per
+## second. Lower = longer coasting.
+@export var coast_slowdown := 0.8
+## Backing the sails (holding "back") moves the ship slowly astern, at this
+## fraction of top speed. The wind doesn't matter for this.
+@export_range(0.0, 1.0) var reverse_speed := 0.25
+## How much the wind pushes the ship sideways while its sails are set.
+## 0 = not at all; 0.15 = a gentle drift.
+@export_range(0.0, 1.0) var leeway := 0.15
+## Speed by angle to the wind. Left end (0) = heading straight into the
+## wind, middle (0.5) = wind on the side, right end (1) = wind straight
+## behind. Height = fraction of top speed. Leave empty for the built-in
+## tall-ship chart (see make_wind_chart).
+@export var wind_chart: Curve
 
 @export_group("Controls")
 ## Which player sails this ship: 1 or 2. Picks the keys (see KEYBOARD below)
@@ -80,6 +117,15 @@ extends Node3D
 @export var cannon_height := 0.45
 ## How far out from the middle of the ship the cannons are (just past the hull).
 @export var cannon_offset := 0.6
+## Recoil: each shot shoves the ship sideways, away from the side that fired,
+## at this speed (units per second). 0 = no recoil.
+@export var recoil_kick := 2.5
+## How quickly the recoil shove dies away, in units per second, per second.
+## With the defaults each shot slides the ship about 1.25 units over 1 second.
+@export var recoil_fade := 2.5
+## Quick shots add up, but the shove never gets faster than this (units per
+## second), so firing one side nonstop can't turn into a sideways rocket.
+@export var recoil_max := 4.0
 
 @export_group("Damage")
 ## Hits from the other ship's cannonballs before this ship sinks.
@@ -146,8 +192,8 @@ const CONTROLLER := {
 # Stick movement smaller than this is ignored, so a slightly off-centre stick
 # doesn't make the ship creep.
 const STICK_DEADZONE := 0.2
-# Throttle below this counts as standing still (no wake, no trail).
-const MOVING_THRESHOLD := 0.1
+# Slower than this (units per second) counts as standing still: no wake, no trail.
+const MIN_WAKE_SPEED := 0.3
 
 # --- Parts of the ship model (Kenney ship-large.glb) ---
 const REAR_SAIL := "sail-b"
@@ -196,11 +242,21 @@ const FIRE_LIGHT_RANGE := 5.0
 
 @onready var trail: GPUParticles3D = $Trail
 
+# Forward speed in units per second (negative = moving astern). Kept from
+# frame to frame: that's the ship's momentum.
+var speed := 0.0
+# The Wind node (wind.gd), found on the first frame. null = no wind.
+var wind: Node = null
+# The flag parts of the model, which turn to stream downwind.
+var flags: Array[Node3D] = []
+
 var hits := 0
 var sails_down := 0  # 0, 1 or 2
 var sinking := false
 # How fast the ship is moving, so cannonballs keep the ship's speed too.
 var velocity := Vector3.ZERO
+# The sideways shove from cannon recoil (a velocity, fading to zero).
+var recoil := Vector3.ZERO
 var wake_timer := 0.0
 # Seconds until each side can fire again.
 var cannon_timers := {"fire_left": 0.0, "fire_right": 0.0}
@@ -210,6 +266,10 @@ func _ready() -> void:
 	setup_controls()
 	paint_sails()
 	make_hitbox()
+	if wind_chart == null:
+		wind_chart = make_wind_chart()
+	for part in find_children("flag*", "Node3D", true, false):
+		flags.append(part)
 	# Lets the camera find every ship to keep them all in view.
 	add_to_group("ships")
 
@@ -222,47 +282,103 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if sinking:
 		return  # no steering or firing once she's going down
+	if wind == null:
+		# The Wind node may start up after the ships, so look for it here.
+		wind = get_tree().get_first_node_in_group("wind")
 	var moved := sail(delta)
 	fire_cannons(delta)
 	leave_wake(delta, moved)
+	fly_flags()
 
 
-# Reads the player's controls and moves and turns the ship, but only into deep
-# enough water. Returns true if the ship actually moved.
+# Reads the player's controls, works out the ship's speed from its sails and
+# the wind, and moves and turns it, but only into deep enough water.
+# Returns true if the ship actually moved.
 func sail(delta: float) -> bool:
 	var start_position := global_position
-	var throttle := Input.get_axis(act("back"), act("forward"))
+	var throttle := Input.get_axis(act("back"), act("forward"))  # how much sail is set, -1..1
 	var steer := Input.get_axis(act("right"), act("left"))
 
-	# Fewer sails, less speed. Turning isn't affected.
-	throttle *= sail_power()
-
-	# Work out where the ship WANTS to be...
+	# Turning first: it doesn't depend on speed or wind.
 	var new_basis := global_transform.basis.rotated(Vector3.UP, steer * turn_speed * delta)
 	var forward := -new_basis.z
-	var new_position := global_position + forward * throttle * move_speed * delta
 
-	# ...then go there only if it's deep water. If the full move is blocked,
-	# try just turning, then just going straight, so you can always steer
-	# away from a shore or rock instead of getting stuck.
-	var moving := absf(throttle) > MOVING_THRESHOLD
-	var moved := false
+	# The speed the sails are trying to reach right now.
+	# Forward: limited by sails left (damage) and the angle to the wind.
+	# Back: a slow, steady crawl astern.
+	var target_speed: float
+	if throttle >= 0.0:
+		target_speed = throttle * move_speed * sail_power() * wind_power(forward)
+	else:
+		target_speed = throttle * move_speed * reverse_speed * sail_power()
+
+	# Momentum: ease the actual speed toward the target, quickly when speeding
+	# up, slowly when slowing down (coasting).
+	var rate := acceleration if absf(target_speed) > absf(speed) else coast_slowdown
+	speed = move_toward(speed, target_speed, rate * delta)
+
+	# Cannon recoil fades away a little every frame.
+	recoil = recoil.move_toward(Vector3.ZERO, recoil_fade * delta)
+
+	# Where the ship WANTS to be: along its heading, plus sideways drift from
+	# the wind, plus any shove from cannon recoil.
+	var motion := forward * speed + leeway_drift(forward, absf(throttle)) + recoil
+	var new_position := global_position + motion * delta
+
+	# Go there only if it's deep water. Four cases:
 	if is_afloat(new_position, new_basis):
+		# 1. All clear: move and turn.
 		global_transform = Transform3D(new_basis, new_position)
-		moved = moving
 	elif is_afloat(global_position, new_basis):
-		global_transform.basis = new_basis  # turn on the spot
+		# 2. Moving would run aground: stop dead, but still allow the turn, so
+		#    the player can steer away.
+		global_transform.basis = new_basis
+		speed = 0.0
+		recoil = Vector3.ZERO
 	elif is_afloat(new_position, global_transform.basis):
-		global_position = new_position  # straight on, e.g. backing out
-		moved = moving
-	# Otherwise: blocked, stay put.
+		# 3. Only the turn is the problem (e.g. bow against a rock while
+		#    backing out): keep going straight, skip the turn.
+		global_position = new_position
+	else:
+		# 4. Boxed in: stay put and stop.
+		speed = 0.0
+		recoil = Vector3.ZERO
 
 	velocity = (global_position - start_position) / delta
-	return moved
+	return velocity.length() > MIN_WAKE_SPEED
 
 
-# How much of its full speed the ship has left, from 1.0 (both sails up)
-# down to no_sail_speed (both sails shot down).
+# How well the ship sails with the wind at its current angle, as a fraction
+# of top speed (from the Wind Chart), times how strong the wind is.
+# With no Wind node, always 1.0.
+func wind_power(forward: Vector3) -> float:
+	if wind == null:
+		return 1.0
+	var blow: Vector3 = wind.blowing_toward()
+	if blow.length() < 0.001:
+		return 0.0  # flat calm: sails do nothing
+	# The angle between where the ship is heading and where the wind is
+	# coming FROM: 0 = straight into it, 180 = wind right behind.
+	var wind_from := -blow.normalized()
+	var flat_forward := Vector3(forward.x, 0.0, forward.z).normalized()
+	var angle := rad_to_deg(acos(clampf(flat_forward.dot(wind_from), -1.0, 1.0)))
+	return wind_chart.sample(angle / 180.0) * blow.length()
+
+
+# The sideways push of the wind on the sails, as a velocity. Only the part of
+# the wind across the ship counts (a ship slides sideways, not backward),
+# and only as much as sail is set and still standing.
+func leeway_drift(forward: Vector3, sail_set: float) -> Vector3:
+	if wind == null:
+		return Vector3.ZERO
+	var blow: Vector3 = wind.blowing_toward()
+	var across := blow - forward * blow.dot(forward)  # remove the along-the-ship part
+	across.y = 0.0
+	return across * leeway * move_speed * sail_set * sail_power()
+
+
+# How much sail the ship has left to drive it, from 1.0 (both sails up) down
+# to no_sail_speed (both sails shot down).
 func sail_power() -> float:
 	match sails_down:
 		0: return 1.0
@@ -294,6 +410,10 @@ func fire_cannon(direction: Vector3) -> void:
 	ball.set_meta("shooter", self)
 	# Tidy up: remove it after a while so they don't pile up.
 	get_tree().create_timer(cannonball_lifetime).timeout.connect(ball.queue_free)
+	# Recoil: the ship is shoved the opposite way to the shot. Added on top of
+	# any recoil still fading, so rapid fire builds up a bigger shove (up to
+	# recoil_max).
+	recoil = (recoil - direction * recoil_kick).limit_length(recoil_max)
 
 
 # While moving: run the foam trail and drop a ring on the water behind the
@@ -307,6 +427,20 @@ func leave_wake(delta: float, moved: bool) -> void:
 		wake_timer = wake_interval
 		var stern := global_position + global_transform.basis.z * WAKE_BEHIND
 		water.add_impact(stern, wake_strength)
+
+
+# Turns every flag to stream downwind. Each flag's cloth hangs along its own
+# -Z axis from the pole, so pointing -Z the way the wind blows does it.
+# Basis.looking_at builds exactly that: a rotation whose -Z faces a direction.
+func fly_flags() -> void:
+	if wind == null:
+		return
+	var blow: Vector3 = wind.blowing_toward()
+	if blow.length() < 0.001:
+		return  # no wind: leave them as they are
+	for flag in flags:
+		var size := flag.global_basis.get_scale()  # keep the model's scale
+		flag.global_basis = Basis.looking_at(blow.normalized(), Vector3.UP).scaled(size)
 
 
 # =============================================================================
@@ -503,6 +637,24 @@ func make_fire() -> GPUParticles3D:
 # =============================================================================
 # 6. SETTING UP (runs once, from _ready)
 # =============================================================================
+
+# The built-in speed-by-wind-angle chart for a square-rigged tall ship.
+# x = angle from where the wind comes from (0 = into it, 1 = 180 degrees,
+# straight behind), y = fraction of top speed.
+func make_wind_chart() -> Curve:
+	var chart := Curve.new()
+	var points := [
+		Vector2(0.0, 0.1),     # 0 deg, straight into the wind: barely creeping
+		Vector2(0.333, 0.15),  # 60 deg: still too close to the wind to sail well
+		Vector2(0.5, 0.8),     # 90 deg, wind on the side (beam reach): good
+		Vector2(0.75, 1.0),    # 135 deg, wind behind at an angle (broad reach): best
+		Vector2(1.0, 0.85),    # 180 deg, wind straight behind (running): a bit less
+	]
+	for point in points:
+		# Straight lines between the points, so the chart is easy to read.
+		chart.add_point(point, 0.0, 0.0, Curve.TANGENT_LINEAR, Curve.TANGENT_LINEAR)
+	return chart
+
 
 # The full action name for this ship's player: act("forward") -> "p2_forward".
 func act(control: String) -> String:

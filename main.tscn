@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" uid="uid://bysspf8k58ds7" path="res://splash.tscn" id="5_lquwl"]
 [ext_resource type="Script" uid="uid://c0uvybraj8wt4" path="res://boat.gd" id="6_7mycd"]
 [ext_resource type="PackedScene" uid="uid://baiqpgxjn0phq" path="res://models/kenney_pirate_kit/ship-large.glb" id="7_ship"]
+[ext_resource type="Script" path="res://wind.gd" id="8_wind"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_7dm0k"]
 sky_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
@@ -216,3 +217,6 @@ lifetime = 2.0
 visibility_aabb = AABB(-30, -5, -30, 60, 10, 60)
 process_material = SubResource("ParticleProcessMaterial_h45xw")
 draw_pass_1 = SubResource("SphereMesh_80iay")
+
+[node name="Wind" type="Node" parent="."]
+script = ExtResource("8_wind")
