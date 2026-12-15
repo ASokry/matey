@@ -311,7 +311,7 @@ func sail(delta: float) -> bool:
 	# Forward: limited by sails left (damage) and the angle to the wind.
 	# Back: a slow, steady crawl astern.
 	var target_speed: float
-	if throttle >= 0.0:
+	if throttle >= 0.1:
 		target_speed = throttle * move_speed * sail_power() * wind_power(forward)
 	else:
 		target_speed = throttle * move_speed * reverse_speed * sail_power()
