@@ -104,7 +104,7 @@ extends Node3D
 
 @export_group("Cannons")
 ## What gets fired.
-@export var cannonball_scene: PackedScene = preload("res://cannonball.tscn")
+@export var cannonball_scene: PackedScene = preload("res://scenes/cannonball.tscn")
 ## How hard a cannonball is fired out sideways (sets how far it goes).
 @export var cannon_speed := 9.0
 ## How hard it's fired upward (sets how high it arcs).
@@ -225,10 +225,10 @@ const DROPPED_SAIL_HEIGHT := 0.06
 const SAIL_DROP_TIME := 0.6
 # The hit flash: the whole ship flashes bright for a moment when a shot lands
 # (see hit_flash.gdshader). HIT_FLASH_TIME is how long it takes to fade out.
-const FLASH_SHADER := preload("res://hit_flash.gdshader")
+const FLASH_SHADER := preload("res://shaders/hit_flash.gdshader")
 const HIT_FLASH_TIME := 0.18
 # The smoke trail that follows each cannonball (see smoke_trail.gd).
-const SMOKE_TRAIL := preload("res://smoke_trail.gd")
+const SMOKE_TRAIL := preload("res://scripts/smoke_trail.gd")
 
 # --- Sinking ---
 const SINK_DEPTH := 3.0          # how far down she goes
@@ -242,7 +242,7 @@ const FIRE_LIGHT_ENERGY := 3.0
 const FIRE_LIGHT_RANGE := 5.0
 # The char shader that blackens the ship while it burns (see burn.gdshader).
 # The char spreads over the same part of the sinking as the flames (FIRE_OUT_AT).
-const BURN_SHADER := preload("res://burn.gdshader")
+const BURN_SHADER := preload("res://shaders/burn.gdshader")
 
 
 # =============================================================================

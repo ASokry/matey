@@ -14,7 +14,7 @@ extends Control
 ##      goes straight back into a battle, not to this menu.
 
 ## The scene that holds the game.
-@export_file("*.tscn") var game_scene := "res://main.tscn"
+@export_file("*.tscn") var game_scene := "res://scenes/main.tscn"
 ## The big title text.
 @export var title := "MATEY"
 ## Size of the title and of the button text.
