@@ -1,0 +1,50 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://island.gd" id="1_island"]
+
+[sub_resource type="StandardMaterial3D" id="Sand"]
+albedo_color = Color(0.93, 0.83, 0.6, 1)
+roughness = 1.0
+
+[sub_resource type="CylinderMesh" id="BeachMesh"]
+material = SubResource("Sand")
+top_radius = 6.0
+bottom_radius = 7.5
+height = 2.0
+radial_segments = 11
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="Grass"]
+albedo_color = Color(0.36, 0.6, 0.3, 1)
+roughness = 1.0
+
+[sub_resource type="CylinderMesh" id="HillMesh"]
+material = SubResource("Grass")
+top_radius = 1.2
+bottom_radius = 4.2
+height = 2.6
+radial_segments = 8
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="Stone"]
+albedo_color = Color(0.5, 0.5, 0.52, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="BoulderMesh"]
+material = SubResource("Stone")
+size = Vector3(1.4, 1.0, 1.1)
+
+[node name="Island" type="Node3D"]
+script = ExtResource("1_island")
+
+[node name="Beach" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+mesh = SubResource("BeachMesh")
+
+[node name="Hill" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.8, 1.8, 0.6)
+mesh = SubResource("HillMesh")
+
+[node name="Boulder" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.85, 0, 0.53, 0.1, 0.98, -0.16, -0.52, 0.19, 0.83, 3.2, 0.75, -2.4)
+mesh = SubResource("BoulderMesh")

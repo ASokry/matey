@@ -15,10 +15,12 @@ extends Node3D
 ## HOW THIS FILE IS LAID OUT
 ##   1. Settings (the @export lines): everything you can tweak in the Inspector
 ##   2. Fixed values: key bindings and other constants
-##   3. Each frame: _physics_process, then sailing (with wind), firing,
-##      the wake and the flags
-##   4. Staying in the water: depth checks under the hull
-##   5. Taking hits: hitbox, falling sails, fire and sinking
+##   3. Each frame: _physics_process, then sailing (with wind and
+##      whirlpools), a whirlpool's middle, firing, the wake and the flags
+##   4. Staying in the water: depth checks under the hull, and not sailing
+##      through the other ship
+##   5. Taking hits: hitbox, falling sails, repairs (bottles), red sails
+##      (kraken slayer), fire and sinking
 ##   6. Setting up: controls, sail colour, wind chart (run once at the start)
 ##
 ## SAILING AND WIND
@@ -33,13 +35,43 @@ extends Node3D
 ##   Turning doesn't depend on the wind, so a ship with no sails left can
 ##   still turn on the spot.
 ##   The wind itself (direction, strength, gusts) comes from the Wind node
-##   (wind.gd). Without one, ships sail at full speed in every direction.
+##   (wind.gd). Without one, or with the wind switched off (debug panel),
+##   ships sail at full speed in every direction.
 ##
 ## CANNON RECOIL
 ##   Every shot pushes the ship sideways, away from the side that fired, and
 ##   the push fades over about a second. Fire one side over and over to
 ##   scoot sideways; fire both sides and the pushes cancel out. Set by
 ##   "Recoil Kick" and "Recoil Fade" under Cannons in the Inspector.
+##
+## SHIPS BUMPING INTO EACH OTHER
+##   Ships can't sail through each other: they stop when they touch, just
+##   like running into a rock. For this each hull counts as a rounded box
+##   ("capsule") seen from above (HULL_HALF_LENGTH and HULL_RADIUS below).
+##   Ramming does damage, but ONLY to a ship struck on its SIDE:
+##     bow into side   -> the ship hit in the side takes a hit
+##     side into side  -> both take a hit
+##     bow into bow, or bow into stern -> no damage, just a bump
+##   A gentle touch does nothing; the ships must be closing faster than
+##   "Ram Min Speed". After a bump, the same two ships can't hurt each other
+##   again until they've been apart for "Ram Cooldown" seconds.
+##
+## WHIRLPOOLS
+##   Inside a whirlpool's reach the ship is carried round it, pulled in, and
+##   slowly turned on the spot (whirlpool.gd's pull_at() and spin_at()). The
+##   pull is weaker than full sail, so a ship can sail its way out.
+##   Caught in the very middle (the whirlpool's "Middle Radius"), the ship
+##   dips below the surface and takes a hit; stay there and it takes another
+##   every "Whirlpool Hit Gap" seconds (2), never faster, even if it slips
+##   out and back in. Out of the middle, it bobs back up.
+##
+## KRAKEN SLAYER
+##   The ship that deals a kraken tentacle its last blow (a cannonball or a
+##   ram) gets red sails for the rest of the battle (turn_red(), called by tentacle.gd). It's
+##   only a badge: the hull and flags keep their colours, and nothing else
+##   about the ship changes. This reward is switched on and off by the
+##   Kraken node ("Slayer Sails", the debug panel's "Kraken slayer" switch);
+##   switching it off calls turn_back() to undo the red.
 ##
 ## DIRECTIONS
 ##   Like every Godot 3D node, the ship points down its own -Z axis. So
@@ -125,10 +157,12 @@ extends Node3D
 @export var recoil_fade := 2.5
 ## Quick shots add up, but the shove never gets faster than this (units per
 ## second), so firing one side nonstop can't turn into a sideways rocket.
+## (A single shot always gets its full Recoil Kick, even if that's bigger.)
 @export var recoil_max := 4.0
 
 @export_group("Damage")
-## Hits from the other ship's cannonballs before this ship sinks.
+## Hits before this ship sinks: from cannonballs, ramming, the kraken or
+## a whirlpool's middle.
 @export var max_hits := 6
 ## On this hit, the rear sail comes down.
 @export var rear_sail_hits := 3
@@ -140,6 +174,22 @@ extends Node3D
 @export_range(0.0, 1.0) var no_sail_speed := 0.0
 ## Seconds the burning ship takes to go under.
 @export var sink_time := 6.0
+
+@export_group("Ramming")
+## Hits a ship takes when it's rammed in the side.
+@export var ram_hits := 1
+## The ships must be closing at least this fast (units per second) for a
+## bump to do damage. Top sailing speed is about 4.
+@export var ram_min_speed := 1.0
+## After touching, the same two ships can't damage each other again until
+## they've been apart for this many seconds.
+@export var ram_cooldown := 1.0
+
+@export_group("Whirlpool")
+## The fewest seconds between two hits from a whirlpool's middle.
+@export var whirlpool_hit_gap := 2.0
+## How far below its usual height the ship dips in a whirlpool's middle.
+@export var whirlpool_dip := 0.6
 
 @export_group("")
 
@@ -210,8 +260,25 @@ const WAKE_BEHIND := 0.8
 # below it, which covers everything from rock tops to the seabed.
 const RAY_START_ABOVE := 5.0
 const RAY_END_BELOW := 20.0
-# A ray may pass through this many floating balls before giving up.
+# A ray may pass through this many floating things (cannonballs, bottles)
+# before giving up.
 const MAX_BALLS_IN_THE_WAY := 3
+
+# --- Bumping into other ships ---
+# Each hull, seen from above, is a line from bow to stern this far each way
+# from the middle, thickened by HULL_RADIUS all round (a capsule). Together
+# that's about 2.8 long and 1.0 wide, the same as the hitbox below.
+const HULL_HALF_LENGTH := 0.9
+const HULL_RADIUS := 0.5
+# A contact counts as "on the side" if it's within 45 degrees of straight
+# out sideways from the ship (cos 45 = 0.707). Nearer the bow or stern
+# than that, it's a bow or stern contact and does no damage.
+const SIDE_CONTACT := 0.707
+
+# --- Whirlpools ---
+# How fast (units per second) the ship dips into a whirlpool's middle and
+# bobs back up.
+const DIP_SPEED := 1.5
 
 # --- Hits ---
 # The invisible box around the hull that cannonballs hit: width, height
@@ -223,6 +290,11 @@ const SPLINTER_SIZE := 0.5
 # A dropped sail shrinks to this fraction of its height, over this many seconds.
 const DROPPED_SAIL_HEIGHT := 0.06
 const SAIL_DROP_TIME := 0.6
+
+# --- Kraken slayer ---
+# The colour the sails turn, and how long the change takes.
+const SLAYER_COLOR := Color(0.9, 0.12, 0.08)
+const SLAYER_FADE_TIME := 0.8
 
 # --- Sinking ---
 const SINK_DEPTH := 3.0          # how far down she goes
@@ -256,14 +328,30 @@ var flags: Array[Node3D] = []
 
 var hits := 0
 var sails_down := 0  # 0, 1 or 2
+# Each dropped sail's full height, so it can be put back up: {part name: scale.y}.
+var sail_heights := {}
 var sinking := false
+# True once this ship has slain a kraken tentacle and has red sails (see turn_red).
+var is_red := false
+# While the sails are red: each sail material that was tinted, and the
+# colour it had before, so turn_back can restore it. {material: colour}.
+var colors_before_red := {}
 # How fast the ship is moving, so cannonballs keep the ship's speed too.
 var velocity := Vector3.ZERO
 # The sideways shove from cannon recoil (a velocity, fading to zero).
 var recoil := Vector3.ZERO
+# The ship's usual height on the water, and how far it's dipped below that
+# by a whirlpool right now.
+var float_height := 0.0
+var dip := 0.0
+# Seconds until a whirlpool's middle can hurt this ship again.
+var whirlpool_timer := 0.0
 var wake_timer := 0.0
 # Seconds until each side can fire again.
 var cannon_timers := {"fire_left": 0.0, "fire_right": 0.0}
+# Ships we've touched recently: {ship: seconds until ramming it can do
+# damage again}. See ram_cooldown.
+var ram_timers := {}
 
 
 func _ready() -> void:
@@ -276,6 +364,7 @@ func _ready() -> void:
 		flags.append(part)
 	# Lets the camera find every ship to keep them all in view.
 	add_to_group("ships")
+	float_height = position.y
 
 
 # =============================================================================
@@ -290,6 +379,7 @@ func _physics_process(delta: float) -> void:
 		# The Wind node may start up after the ships, so look for it here.
 		wind = get_tree().get_first_node_in_group("wind")
 	var moved := sail(delta)
+	feel_whirlpool_middle(delta)
 	fire_cannons(delta)
 	leave_wake(delta, moved)
 	fly_flags()
@@ -303,8 +393,15 @@ func sail(delta: float) -> bool:
 	var throttle := Input.get_axis(act("back"), act("forward"))  # how much sail is set, -1..1
 	var steer := Input.get_axis(act("right"), act("left"))
 
+	# Whirlpools (if any are on and we're in reach) drag us round and turn us.
+	var whirl_drift := Vector3.ZERO
+	var whirl_spin := 0.0
+	for pool in get_tree().get_nodes_in_group("whirlpools"):
+		whirl_drift += pool.pull_at(global_position)
+		whirl_spin += pool.spin_at(global_position)
+
 	# Turning first: it doesn't depend on speed or wind.
-	var new_basis := global_transform.basis.rotated(Vector3.UP, steer * turn_speed * delta)
+	var new_basis := global_transform.basis.rotated(Vector3.UP, (steer * turn_speed + whirl_spin) * delta)
 	var forward := -new_basis.z
 
 	# The speed the sails are trying to reach right now.
@@ -325,21 +422,28 @@ func sail(delta: float) -> bool:
 	recoil = recoil.move_toward(Vector3.ZERO, recoil_fade * delta)
 
 	# Where the ship WANTS to be: along its heading, plus sideways drift from
-	# the wind, plus any shove from cannon recoil.
-	var motion := forward * speed + leeway_drift(forward, absf(throttle)) + recoil
+	# the wind, plus any shove from cannon recoil, plus any whirlpool's drag.
+	var motion := forward * speed + leeway_drift(forward, absf(throttle)) + recoil + whirl_drift
 	var new_position := global_position + motion * delta
 
-	# Go there only if it's deep water. Four cases:
-	if is_afloat(new_position, new_basis):
+	# Would that put us into the other ship? Then it's a collision (which
+	# may do damage); the cases below then stop us, like hitting a rock.
+	var bumped := ship_in_the_way(new_position, new_basis)
+	if bumped:
+		collide_with(bumped, new_position, new_basis, motion)
+	count_down_rams(delta)
+
+	# Go there only if it's deep water and clear of other ships. Four cases:
+	if is_clear(new_position, new_basis):
 		# 1. All clear: move and turn.
 		global_transform = Transform3D(new_basis, new_position)
-	elif is_afloat(global_position, new_basis):
-		# 2. Moving would run aground: stop dead, but still allow the turn, so
-		#    the player can steer away.
+	elif is_clear(global_position, new_basis):
+		# 2. Moving would run aground (or into the other ship): stop dead,
+		#    but still allow the turn, so the player can steer away.
 		global_transform.basis = new_basis
 		speed = 0.0
 		recoil = Vector3.ZERO
-	elif is_afloat(new_position, global_transform.basis):
+	elif is_clear(new_position, global_transform.basis):
 		# 3. Only the turn is the problem (e.g. bow against a rock while
 		#    backing out): keep going straight, skip the turn.
 		global_position = new_position
@@ -354,9 +458,9 @@ func sail(delta: float) -> bool:
 
 # How well the ship sails with the wind at its current angle, as a fraction
 # of top speed (from the Wind Chart), times how strong the wind is.
-# With no Wind node, always 1.0.
+# With no wind (no Wind node, or switched off), always 1.0.
 func wind_power(forward: Vector3) -> float:
-	if wind == null:
+	if not has_wind():
 		return 1.0
 	var blow: Vector3 = wind.blowing_toward()
 	if blow.length() < 0.001:
@@ -373,12 +477,17 @@ func wind_power(forward: Vector3) -> float:
 # the wind across the ship counts (a ship slides sideways, not backward),
 # and only as much as sail is set and still standing.
 func leeway_drift(forward: Vector3, sail_set: float) -> Vector3:
-	if wind == null:
+	if not has_wind():
 		return Vector3.ZERO
 	var blow: Vector3 = wind.blowing_toward()
 	var across := blow - forward * blow.dot(forward)  # remove the along-the-ship part
 	across.y = 0.0
 	return across * leeway * move_speed * sail_set * sail_power()
+
+
+# True if there's a wind to sail by: a Wind node that's switched on.
+func has_wind() -> bool:
+	return wind != null and wind.enabled
 
 
 # How much sail the ship has left to drive it, from 1.0 (both sails up) down
@@ -416,8 +525,8 @@ func fire_cannon(direction: Vector3) -> void:
 	get_tree().create_timer(cannonball_lifetime).timeout.connect(ball.queue_free)
 	# Recoil: the ship is shoved the opposite way to the shot. Added on top of
 	# any recoil still fading, so rapid fire builds up a bigger shove (up to
-	# recoil_max).
-	recoil = (recoil - direction * recoil_kick).limit_length(recoil_max)
+	# recoil_max, or one full kick if recoil_kick is set higher than that).
+	recoil = (recoil - direction * recoil_kick).limit_length(maxf(recoil_max, recoil_kick))
 
 
 # While moving: run the foam trail and drop a ring on the water behind the
@@ -437,7 +546,7 @@ func leave_wake(delta: float, moved: bool) -> void:
 # -Z axis from the pole, so pointing -Z the way the wind blows does it.
 # Basis.looking_at builds exactly that: a rotation whose -Z faces a direction.
 func fly_flags() -> void:
-	if wind == null:
+	if not has_wind():
 		return
 	var blow: Vector3 = wind.blowing_toward()
 	if blow.length() < 0.001:
@@ -447,9 +556,30 @@ func fly_flags() -> void:
 		flag.global_basis = Basis.looking_at(blow.normalized(), Vector3.UP).scaled(size)
 
 
+# In a whirlpool's middle the ship is dragged down a little and takes a hit,
+# at most one every whirlpool_hit_gap seconds; out of it, it rises back up.
+func feel_whirlpool_middle(delta: float) -> void:
+	whirlpool_timer = maxf(0.0, whirlpool_timer - delta)
+	var in_middle := false
+	for pool in get_tree().get_nodes_in_group("whirlpools"):
+		if pool.is_in_middle(global_position):
+			in_middle = true
+	dip = move_toward(dip, whirlpool_dip if in_middle else 0.0, DIP_SPEED * delta)
+	position.y = float_height - dip
+	if in_middle and whirlpool_timer <= 0.0:
+		whirlpool_timer = whirlpool_hit_gap
+		take_hit(global_position + Vector3.UP * HITBOX_RAISE)
+
+
 # =============================================================================
 # 4. STAYING IN THE WATER
 # =============================================================================
+
+# True if the ship can be at `pos`, turned to `ship_basis`: deep water
+# underneath and no other ship in the way.
+func is_clear(pos: Vector3, ship_basis: Basis) -> bool:
+	return is_afloat(pos, ship_basis) and ship_in_the_way(pos, ship_basis) == null
+
 
 # True if the ship, placed at `pos` and turned to `ship_basis`, has deep enough
 # water under every one of its hull_points.
@@ -475,11 +605,90 @@ func is_deep_water(point: Vector3) -> bool:
 		if hit.is_empty():
 			return false  # off the edge of the world
 		if hit.collider is RigidBody3D:
-			# A floating ball isn't land: ignore it and look again.
+			# Something floating (a cannonball or bottle) isn't land: ignore it
+			# and look again.
 			query.exclude = query.exclude + [hit.rid]
 			continue
 		return hit.position.y < water_level - min_depth
 	return false
+
+
+# The other ship this one would overlap if it were at `pos`, turned to
+# `ship_basis`, or null if none. Ships that are sinking don't count: they're
+# going under, so others can sail over them.
+func ship_in_the_way(pos: Vector3, ship_basis: Basis) -> Node3D:
+	for other in get_tree().get_nodes_in_group("ships"):
+		if other == self or other.sinking:
+			continue
+		var touch := closest_hull_points(pos, ship_basis, other.global_position, other.global_basis)
+		if touch[0].distance_to(touch[1]) < HULL_RADIUS * 2.0:
+			return other
+	return null
+
+
+# Where two hulls come nearest each other, seen from above: returns
+# [the point on hull A's bow-to-stern line, the point on hull B's].
+func closest_hull_points(pos_a: Vector3, basis_a: Basis, pos_b: Vector3, basis_b: Basis) -> PackedVector3Array:
+	var a := keel_line(pos_a, basis_a)
+	var b := keel_line(pos_b, basis_b)
+	return Geometry3D.get_closest_points_between_segments(a[0], a[1], b[0], b[1])
+
+
+# A hull's bow-to-stern centre line, flattened onto the water (y = 0).
+func keel_line(pos: Vector3, ship_basis: Basis) -> PackedVector3Array:
+	var flat_pos := Vector3(pos.x, 0.0, pos.z)
+	var along := ship_basis.z * HULL_HALF_LENGTH
+	along.y = 0.0
+	return [flat_pos - along, flat_pos + along]
+
+
+# We're about to sail into `other`. Works out where the hulls touch and, if
+# we were closing fast enough, damages whichever ship was struck on its side.
+func collide_with(other: Node3D, my_pos: Vector3, my_basis: Basis, motion: Vector3) -> void:
+	var already_touching: bool = ram_timers.has(other)
+	# Either way, these two can't hurt each other again until they've been
+	# apart for ram_cooldown seconds.
+	ram_timers[other] = ram_cooldown
+	other.ram_timers[self] = ram_cooldown
+	if already_touching:
+		return
+
+	var touch := closest_hull_points(my_pos, my_basis, other.global_position, other.global_basis)
+	var toward_them := touch[1] - touch[0]
+	if toward_them.length() < 0.001:
+		return  # exactly on top of each other: no sensible direction
+	toward_them = toward_them.normalized()
+
+	# How fast we're coming together: our motion minus theirs, along the line
+	# between the hulls.
+	var closing: float = (motion - other.velocity).dot(toward_them)
+	if closing < ram_min_speed:
+		return  # just a nudge
+
+	# Splinters fly where the hulls meet, at deck height.
+	var contact := (touch[0] + touch[1]) / 2.0 + Vector3.UP * (global_position.y + HITBOX_RAISE)
+	if is_side_contact(other.global_basis, -toward_them):
+		for i in ram_hits:
+			other.take_hit(contact)
+	if is_side_contact(my_basis, toward_them):
+		for i in ram_hits:
+			take_hit(contact)
+
+
+# True if `direction` (from a ship's centre line toward the point of contact)
+# points out of the ship's side rather than out of its bow or stern.
+func is_side_contact(ship_basis: Basis, direction: Vector3) -> bool:
+	var starboard := Vector3(ship_basis.x.x, 0.0, ship_basis.x.z).normalized()
+	return absf(direction.dot(starboard)) > SIDE_CONTACT
+
+
+# Counts down the ram timers; a ship we've been apart from for long enough is
+# forgotten, so ramming it again can do damage.
+func count_down_rams(delta: float) -> void:
+	for other in ram_timers.keys():
+		ram_timers[other] -= delta
+		if ram_timers[other] <= 0.0:
+			ram_timers.erase(other)
 
 
 # =============================================================================
@@ -503,6 +712,11 @@ func make_hitbox() -> void:
 
 # Something flew into the hitbox.
 func _on_hitbox_body_entered(body: Node3D) -> void:
+	# A pickup (a message in a bottle, see bottle.gd): collect it.
+	if body.has_method("pick_up"):
+		if not sinking:
+			body.pick_up(self)
+		return
 	# Only cannonballs count (they carry a "shooter"), and never our own.
 	if sinking or not body.has_meta("shooter") or body.get_meta("shooter") == self:
 		return
@@ -514,6 +728,8 @@ func _on_hitbox_body_entered(body: Node3D) -> void:
 # Counts one hit and does whatever that hit number causes:
 # splinters always, a sail coming down at some counts, sinking at the last.
 func take_hit(where: Vector3) -> void:
+	if sinking:
+		return  # already going down: further hits change nothing
 	hits += 1
 	# Splinters: reuse the water's splash effect at the point of impact.
 	if water.splash_scene:
@@ -537,8 +753,74 @@ func drop_sail(part_name: String) -> void:
 	if sail_part == null:
 		push_warning("No part called '%s' in the ship model." % part_name)
 		return
+	# Remember its full height the first time, so raise_sail can restore it.
+	if not sail_heights.has(part_name):
+		sail_heights[part_name] = sail_part.scale.y
 	create_tween().tween_property(sail_part, "scale:y", sail_part.scale.y * DROPPED_SAIL_HEIGHT, SAIL_DROP_TIME) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+# Puts a dropped sail back up (after a repair): the reverse of drop_sail.
+func raise_sail(part_name: String) -> void:
+	sails_down = maxi(sails_down - 1, 0)
+	var sail_part := find_child(part_name, true, false) as Node3D
+	if sail_part == null or not sail_heights.has(part_name):
+		return
+	create_tween().tween_property(sail_part, "scale:y", sail_heights[part_name], SAIL_DROP_TIME) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)  # a little overshoot as it fills
+
+
+# Repairs `amount` hits of damage (a message in a bottle does this).
+# It can go past full health: hits below 0 are extra hits the ship can take
+# before it sinks. If the hits drop back below the count that brought a sail
+# down, that sail goes back up, and the ship gets its speed back.
+func heal(amount: int = 1) -> void:
+	if sinking:
+		return  # too late
+	var before := hits
+	hits -= amount
+	if before >= front_sail_hits and hits < front_sail_hits:
+		raise_sail(FRONT_SAIL)
+	if before >= rear_sail_hits and hits < rear_sail_hits:
+		raise_sail(REAR_SAIL)
+
+
+# This ship finished off a kraken tentacle: its sails turn red. Each sail
+# gets its own copy of its material, tinted SLAYER_COLOR (the tint
+# multiplies the texture, so the sails keep their shading), fading in over
+# SLAYER_FADE_TIME. The hull and flags are left alone.
+# Only sails that are still up show it; a shot-down sail is shrunk flat, but
+# turns red too and shows it if a bottle puts it back up.
+func turn_red() -> void:
+	if is_red:
+		return  # already a slayer
+	is_red = true
+	var model := get_node("Ship")
+	# "sail*" finds both sails (REAR_SAIL and FRONT_SAIL).
+	# owned = false: the parts belong to the imported model, not this scene.
+	for part: MeshInstance3D in model.find_children("sail*", "MeshInstance3D", true, false):
+		for surface in part.mesh.get_surface_count():
+			# A sail already tinted (see paint_sails) has its own copy;
+			# otherwise start from the model's own material.
+			var material := part.get_surface_override_material(surface)
+			if material == null:
+				material = part.mesh.surface_get_material(surface)
+			if not material is StandardMaterial3D:
+				continue
+			var tinted := material.duplicate() as StandardMaterial3D
+			part.set_surface_override_material(surface, tinted)
+			colors_before_red[tinted] = tinted.albedo_color
+			create_tween().tween_property(tinted, "albedo_color", SLAYER_COLOR, SLAYER_FADE_TIME)
+
+
+# Undoes turn_red: the sails fade back to the colours they had before.
+func turn_back() -> void:
+	if not is_red:
+		return
+	is_red = false
+	for tinted: StandardMaterial3D in colors_before_red:
+		create_tween().tween_property(tinted, "albedo_color", colors_before_red[tinted], SLAYER_FADE_TIME)
+	colors_before_red.clear()
 
 
 # The last hit: fire breaks out, then she tips and goes under.
