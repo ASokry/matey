@@ -1,5 +1,6 @@
 [gd_scene format=4 uid="uid://cfhcfa7rgmbjd"]
 
+[ext_resource type="Texture2D" uid="uid://ct1f57loo28qq" path="res://arcade-cab-controlls.png" id="1_efxa6"]
 [ext_resource type="Shader" uid="uid://fn8ogsp7j71i" path="res://water.gdshader" id="1_ig7tw"]
 [ext_resource type="Script" uid="uid://dq0nmesf5g6os" path="res://camera_3d.gd" id="2_h2yge"]
 [ext_resource type="PackedScene" uid="uid://d0j2pjecuflt3" path="res://ball.tscn" id="3_1bvp3"]
@@ -11,12 +12,11 @@
 [ext_resource type="Script" uid="uid://dth4ltxc44g2v" path="res://restart.gd" id="9_restart"]
 [ext_resource type="Script" uid="uid://drk12prnp3ym0" path="res://fullscreen.gd" id="10_fullscreen"]
 
-[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_7dm0k"]
-sky_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
-ground_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
+[sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_efxa6"]
+panorama = ExtResource("1_efxa6")
 
 [sub_resource type="Sky" id="Sky_ig7tw"]
-sky_material = SubResource("ProceduralSkyMaterial_7dm0k")
+sky_material = SubResource("PanoramaSkyMaterial_efxa6")
 
 [sub_resource type="Environment" id="Environment_0xm2m"]
 background_mode = 2
@@ -25,6 +25,8 @@ glow_enabled = true
 fog_enabled = true
 fog_light_color = Color(0.6627451, 0.67058825, 0.6862745, 1)
 fog_density = 0.004
+fog_aerial_perspective = 1.0
+fog_sky_affect = 0.5
 
 [sub_resource type="BoxMesh" id="BoxMesh_h45xw"]
 size = Vector3(60, 1, 60)
