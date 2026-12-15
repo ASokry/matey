@@ -21,7 +21,7 @@ extends Control
 @export var title_size := 96
 @export var button_size := 48
 ## Hide the mouse pointer (nobody has a mouse on the cabinet).
-@export var hide_mouse := true
+@export var hide_mouse := false
 
 var button: Button
 var started := false
@@ -84,7 +84,6 @@ func build_screen() -> void:
 
 	button = Button.new()
 	button.text = "  Play  "
-	button.mouse_filter = Control.MOUSE_FILTER_IGNORE  # no hover glow, no clicks
 	button.add_theme_font_size_override("font_size", button_size)
 	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	button.pressed.connect(start_game)

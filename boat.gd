@@ -223,6 +223,10 @@ const SPLINTER_SIZE := 0.5
 # A dropped sail shrinks to this fraction of its height, over this many seconds.
 const DROPPED_SAIL_HEIGHT := 0.06
 const SAIL_DROP_TIME := 0.6
+# The hit flash: the whole ship flashes bright for a moment when a shot lands
+# (see hit_flash.gdshader). HIT_FLASH_TIME is how long it takes to fade out.
+const FLASH_SHADER := preload("res://hit_flash.gdshader")
+const HIT_FLASH_TIME := 0.18
 
 # --- Sinking ---
 const SINK_DEPTH := 3.0          # how far down she goes
@@ -262,6 +266,9 @@ var sails_down := 0  # 0, 1 or 2
 var sinking := false
 # The char material shared by every part of this ship. null until she sinks.
 var burn_material: ShaderMaterial = null
+# The hit-flash material shared by every part of this ship, and the tween that fades it out.
+var flash_material: ShaderMaterial = null
+var flash_tween: Tween = null
 # How fast the ship is moving, so cannonballs keep the ship's speed too.
 var velocity := Vector3.ZERO
 # The sideways shove from cannon recoil (a velocity, fading to zero).
@@ -274,6 +281,7 @@ var cannon_timers := {"fire_left": 0.0, "fire_right": 0.0}
 func _ready() -> void:
 	setup_controls()
 	paint_sails()
+	flash_material = make_flash_material()
 	make_hitbox()
 	if wind_chart == null:
 		wind_chart = make_wind_chart()
@@ -520,6 +528,7 @@ func _on_hitbox_body_entered(body: Node3D) -> void:
 # splinters always, a sail coming down at some counts, sinking at the last.
 func take_hit(where: Vector3) -> void:
 	hits += 1
+	hit_flash()
 	# Splinters: reuse the water's splash effect at the point of impact.
 	if water.splash_scene:
 		var splinters = water.splash_scene.instantiate()
@@ -591,9 +600,31 @@ func make_burn_material() -> ShaderMaterial:
 	material.shader = BURN_SHADER
 	material.set_shader_parameter("burn", 0.0)
 	material.set_shader_parameter("ship_inverse", Projection(global_transform.affine_inverse()))
+	# A mesh has only one overlay slot, and the hit flash already uses it.
+	# So the char goes in as the flash material's "next pass": drawn right after it.
+	flash_material.next_pass = material
+	return material
+
+
+# Makes the hit-flash material and lays it over every mesh of the ship as a
+# material overlay. It is invisible (flash = 0) until a shot lands.
+func make_flash_material() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = FLASH_SHADER
+	material.set_shader_parameter("flash", 0.0)
 	for part in find_children("*", "MeshInstance3D", true, false):
 		(part as MeshInstance3D).material_overlay = material
 	return material
+
+
+# Flashes the whole ship bright, then fades it back to normal.
+func hit_flash() -> void:
+	if flash_tween:
+		flash_tween.kill()  # a second hit restarts the flash
+	flash_material.set_shader_parameter("flash", 1.0)
+	flash_tween = create_tween()
+	flash_tween.tween_method(func(amount: float): flash_material.set_shader_parameter("flash", amount),
+		1.0, 0.0, HIT_FLASH_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 # While she burns, tell the char shader where the ship is. It works in the
