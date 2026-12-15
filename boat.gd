@@ -227,6 +227,8 @@ const SAIL_DROP_TIME := 0.6
 # (see hit_flash.gdshader). HIT_FLASH_TIME is how long it takes to fade out.
 const FLASH_SHADER := preload("res://hit_flash.gdshader")
 const HIT_FLASH_TIME := 0.18
+# The smoke trail that follows each cannonball (see smoke_trail.gd).
+const SMOKE_TRAIL := preload("res://smoke_trail.gd")
 
 # --- Sinking ---
 const SINK_DEPTH := 3.0          # how far down she goes
@@ -425,6 +427,7 @@ func fire_cannon(direction: Vector3) -> void:
 	ball.linear_velocity = direction * cannon_speed + Vector3.UP * cannon_lift + velocity
 	# Remember who fired it, so a ship's own cannonballs never count as hits on it.
 	ball.set_meta("shooter", self)
+	SMOKE_TRAIL.attach(ball)
 	# Tidy up: remove it after a while so they don't pile up.
 	get_tree().create_timer(cannonball_lifetime).timeout.connect(ball.queue_free)
 	# Recoil: the ship is shoved the opposite way to the shot. Added on top of
