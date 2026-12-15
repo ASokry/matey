@@ -4,6 +4,9 @@ extends CanvasLayer
 ## WHAT'S ON IT
 ##   Every on/off switch below starts OFF; turn on what you want to test.
 ##
+##   Split screen : both players on one display, side by side, each with a
+##                 camera chasing their own ship (split_screen.gd). Unlike
+##                 the other settings, this one stays on through Restart.
 ##   Wind        : switches the wind on and off (see wind.gd). Off = ships
 ##                 sail at full speed in every direction, no sideways drift.
 ##   Wind speed  : how strong the wind is ("Strength" in wind.gd), shown as a
@@ -81,6 +84,7 @@ const NUMBER_WIDTH := 48                 # room for the number after a slider
 
 var panel: PanelContainer
 # The controls, in the order they appear on the panel.
+var split_toggle: CheckButton
 var wind_toggle: CheckButton
 var speed_slider: HSlider
 var knockback_slider: HSlider
@@ -100,6 +104,10 @@ func _ready() -> void:
 	layer = 5  # above the game's own buttons
 	build_panel()
 	panel.hide()
+	# Split screen stays on through Restart: put it back once the rest of the
+	# reloaded scene (the ships especially) has set itself up.
+	if SplitScreen.remembered:
+		SplitScreen.set_on.call_deferred(get_tree(), true)
 
 
 # While the panel is open, keep the Kraken switch in step with the game:
@@ -150,6 +158,8 @@ func find_whirlpool() -> Node:
 # panel opens). set_..._no_signal changes a control without setting anything
 # in the game.
 func refresh() -> void:
+	split_toggle.set_pressed_no_signal(SplitScreen.is_on(get_tree()))
+
 	var wind := find_wind()
 	wind_toggle.disabled = wind == null
 	speed_slider.editable = wind != null
@@ -196,6 +206,12 @@ func refresh() -> void:
 # =============================================================================
 # WHAT EACH CONTROL DOES (in panel order)
 # =============================================================================
+
+# --- View ---
+
+func _on_split_toggled(on: bool) -> void:
+	SplitScreen.set_on(get_tree(), on)
+
 
 # --- Wind ---
 
@@ -319,6 +335,7 @@ func build_panel() -> void:
 	title.text = "DEBUG  (press 1 to close)"
 	rows.add_child(title)
 
+	split_toggle = add_switch(rows, "Split screen", _on_split_toggled)
 	wind_toggle = add_switch(rows, "Wind", _on_wind_toggled)
 	speed_slider = add_slider(rows, "Wind speed", MIN_WIND, MAX_WIND, 0.1, _on_speed_changed)
 	knockback_slider = add_slider(rows, "Cannon knockback", MIN_KNOCKBACK, MAX_KNOCKBACK, 0.5, _on_knockback_changed)
