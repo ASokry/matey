@@ -1,5 +1,5 @@
 extends Camera3D
-## The game camera. It follows the ships and lets you throw balls with the mouse.
+## The game camera. It follows both ships.
 ##
 ## FOLLOWING
 ##   The camera follows every node in the "ships" group (each ship adds itself
@@ -11,14 +11,8 @@ extends Camera3D
 ##   It glides toward where it should be rather than jumping, so the motion
 ##   is smooth. "Follow Smoothness" sets how tightly it keeps up.
 ##
-## THROWING
-##   Left-click throws a ball from the camera toward the mouse pointer.
 
 
-## The ball thrown by left-clicking.
-@export var ball_scene: PackedScene
-## How fast a thrown ball leaves the camera.
-@export var throw_speed := 12.0
 
 @export_group("Following")
 ## How far behind the ship (or the middle of the group) the camera sits.
@@ -89,16 +83,3 @@ func group_position(ships: Array[Node], focus: Vector3) -> Vector3:
 		spread = maxf(spread, Vector2(offset.x, offset.z).length())
 	var back_off := spread * spread_zoom
 	return focus + Vector3(0.0, follow_height + back_off, follow_distance + back_off)
-
-
-# Left-click: throw a ball toward the mouse pointer.
-func _unhandled_input(event: InputEvent) -> void:
-	var click := event as InputEventMouseButton
-	if click and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
-		var ball := ball_scene.instantiate() as RigidBody3D
-		get_tree().current_scene.add_child(ball)
-		ball.global_position = global_position
-		# project_ray_normal gives the direction from the camera through the
-		# point on screen that was clicked.
-		var direction := project_ray_normal(click.position)
-		ball.linear_velocity = direction * throw_speed

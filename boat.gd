@@ -238,6 +238,7 @@ const FIRE_LIGHT_RANGE := 5.0
 # The char spreads over the same part of the sinking as the flames (FIRE_OUT_AT).
 const BURN_SHADER := preload("res://burn.gdshader")
 
+
 # =============================================================================
 # STATE (changes while the game runs)
 # =============================================================================
@@ -573,7 +574,7 @@ func sink() -> void:
 	tween.tween_property(self, "rotation:z", rotation.z + deg_to_rad(SINK_ROLL_DEGREES), sink_time)
 	tween.tween_property(glow, "light_energy", 0.0, sink_time * FIRE_OUT_AT)
 	# The char spreads from nothing to the whole ship while the flames burn.
-	tween.tween_method(func(amount: float): burn_material.set_shader_parameter("burn", amount),
+	tween.tween_method(func(amount: float): burn_material.set_shader_parameter("burn", amount), 
 		0.0, 1.0, sink_time * FIRE_OUT_AT)
 	tween.tween_callback(func(): fire.emitting = false).set_delay(sink_time * FIRE_OUT_AT)
 	# Then, once she's gone: hide her, and let the camera forget her.
