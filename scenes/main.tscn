@@ -1,14 +1,15 @@
 [gd_scene format=4 uid="uid://cfhcfa7rgmbjd"]
 
-[ext_resource type="Shader" uid="uid://fn8ogsp7j71i" path="res://water.gdshader" id="1_ig7tw"]
-[ext_resource type="Script" uid="uid://dq0nmesf5g6os" path="res://camera_3d.gd" id="2_h2yge"]
-[ext_resource type="Script" uid="uid://bhl36h2ik3k16" path="res://water_volume.gd" id="4_1bvp3"]
-[ext_resource type="PackedScene" uid="uid://bysspf8k58ds7" path="res://splash.tscn" id="5_lquwl"]
-[ext_resource type="Script" uid="uid://c0uvybraj8wt4" path="res://boat.gd" id="6_7mycd"]
+[ext_resource type="Texture2D" uid="uid://dxemfmn5spens" path="res://skybox.jpg" id="1_choun"]
+[ext_resource type="Shader" uid="uid://fn8ogsp7j71i" path="res://shaders/water.gdshader" id="2_choun"]
+[ext_resource type="Script" uid="uid://dq0nmesf5g6os" path="res://scripts/camera_3d.gd" id="3_choun"]
+[ext_resource type="Script" uid="uid://bhl36h2ik3k16" path="res://scripts/water_volume.gd" id="4_choun"]
+[ext_resource type="PackedScene" uid="uid://bysspf8k58ds7" path="res://scenes/splash.tscn" id="5_choun"]
+[ext_resource type="Script" uid="uid://c0uvybraj8wt4" path="res://scripts/boat.gd" id="6_choun"]
 [ext_resource type="PackedScene" uid="uid://baiqpgxjn0phq" path="res://models/kenney_pirate_kit/ship-large.glb" id="7_ship"]
-[ext_resource type="Script" uid="uid://dmwiioflbxia5" path="res://wind.gd" id="8_wind"]
-[ext_resource type="Script" uid="uid://dth4ltxc44g2v" path="res://restart.gd" id="9_restart"]
-[ext_resource type="Script" uid="uid://drk12prnp3ym0" path="res://fullscreen.gd" id="10_fullscreen"]
+[ext_resource type="Script" uid="uid://dmwiioflbxia5" path="res://scripts/wind.gd" id="8_choun"]
+[ext_resource type="Script" uid="uid://dth4ltxc44g2v" path="res://scripts/restart.gd" id="9_choun"]
+[ext_resource type="Script" uid="uid://drk12prnp3ym0" path="res://scripts/fullscreen.gd" id="10_0ld40"]
 [ext_resource type="Script" uid="uid://cp0wssjbc0kfm" path="res://exit.gd" id="11_exit"]
 [ext_resource type="Script" uid="uid://cj1a10j6w4nhs" path="res://debug.gd" id="12_debug"]
 [ext_resource type="PackedScene" path="res://island.tscn" id="13_island"]
@@ -19,17 +20,20 @@
 [ext_resource type="Script" uid="uid://b3ifiydxq72de" path="res://kraken.gd" id="18_kraken"]
 [ext_resource type="Script" path="res://whirlpool.gd" id="19_whirlpool"]
 
-[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_7dm0k"]
-sky_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
-ground_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
+[sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_efxa6"]
+panorama = ExtResource("1_choun")
 
 [sub_resource type="Sky" id="Sky_ig7tw"]
-sky_material = SubResource("ProceduralSkyMaterial_7dm0k")
+sky_material = SubResource("PanoramaSkyMaterial_efxa6")
 
 [sub_resource type="Environment" id="Environment_0xm2m"]
 background_mode = 2
 sky = SubResource("Sky_ig7tw")
-glow_enabled = true
+fog_enabled = true
+fog_light_color = Color(0.6627451, 0.67058825, 0.6862745, 1)
+fog_density = 0.004
+fog_aerial_perspective = 0.8
+fog_sky_affect = 0.5
 
 [sub_resource type="BoxMesh" id="BoxMesh_h45xw"]
 size = Vector3(60, 1, 60)
@@ -59,7 +63,7 @@ seamless = true
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_h2yge"]
 render_priority = 0
-shader = ExtResource("1_ig7tw")
+shader = ExtResource("2_choun")
 shader_parameter/impacts = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 shader_parameter/ring_speed = 1.25
 shader_parameter/ring_width = 0.05
@@ -77,6 +81,33 @@ shader_parameter/ripple_color = Color(1, 1, 1, 1)
 shader_parameter/foam_color = Color(1, 1, 1, 1)
 shader_parameter/foam_distance = 0.400000019
 shader_parameter/wave_height = 0.05
+shader_parameter/wave_length = 4.0
+shader_parameter/wave_speed = 1.0
+shader_parameter/rim_strength = 0.3
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_4c57u"]
+size = Vector2(4000, 4000)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_efxa6"]
+render_priority = -1
+shader = ExtResource("2_choun")
+shader_parameter/impacts = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/ring_speed = 1.25
+shader_parameter/ring_width = 0.05
+shader_parameter/ring_life = 1.0
+shader_parameter/shallow_color = Color(0.3, 0.85, 0.85, 0.55)
+shader_parameter/deep_color = Color(0.05, 0.25, 0.55, 0.95)
+shader_parameter/depth_fade = 2.00000009174012
+shader_parameter/noise_a = SubResource("NoiseTexture2D_1bvp3")
+shader_parameter/noise_b = SubResource("NoiseTexture2D_5vw27")
+shader_parameter/noise_scale = 0.08
+shader_parameter/scroll_a = Vector2(0.03, 0.02)
+shader_parameter/scroll_b = Vector2(-0.02, 0.03)
+shader_parameter/ripple_cutoff = 0.62000002945
+shader_parameter/ripple_color = Color(1, 1, 1, 1)
+shader_parameter/foam_color = Color(1, 1, 1, 1)
+shader_parameter/foam_distance = 0.400000019
+shader_parameter/wave_height = 0.0
 shader_parameter/wave_length = 4.0
 shader_parameter/wave_speed = 1.0
 shader_parameter/rim_strength = 0.3
@@ -118,6 +149,7 @@ shadow_enabled = true
 
 [node name="Ground" type="MeshInstance3D" parent="." unique_id=1376176349]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2, 0)
+visible = false
 mesh = SubResource("BoxMesh_h45xw")
 
 [node name="StaticBody3D" type="StaticBody3D" parent="Ground" unique_id=1842186552]
@@ -129,9 +161,13 @@ shape = SubResource("ConcavePolygonShape3D_ig7tw")
 mesh = SubResource("PlaneMesh_h45xw")
 surface_material_override/0 = SubResource("ShaderMaterial_h2yge")
 
+[node name="FarWater" type="MeshInstance3D" parent="." unique_id=1510145226]
+mesh = SubResource("PlaneMesh_4c57u")
+surface_material_override/0 = SubResource("ShaderMaterial_efxa6")
+
 [node name="Camera3D" type="Camera3D" parent="." unique_id=1098726846]
 transform = Transform3D(1, 0, 0, 0, 0.90630776, 0.42261827, 0, -0.42261827, 0.90630776, 0, 6, 12)
-script = ExtResource("2_h2yge")
+script = ExtResource("3_choun")
 
 [node name="WaterVolume" type="Area3D" parent="." unique_id=1117951469 node_paths=PackedStringArray("water_mesh")]
 gravity_space_override = 3
@@ -142,8 +178,8 @@ linear_damp_space_override = 3
 linear_damp = 3.0
 angular_damp_space_override = 3
 angular_damp = 3.0
-script = ExtResource("4_1bvp3")
-splash_scene = ExtResource("5_lquwl")
+script = ExtResource("4_choun")
+splash_scene = ExtResource("5_choun")
 water_mesh = NodePath("../Water")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="WaterVolume" unique_id=1068568287]
@@ -152,10 +188,10 @@ shape = SubResource("BoxShape3D_h45xw")
 
 [node name="Boat" type="Node3D" parent="." unique_id=1716522829 node_paths=PackedStringArray("water")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
-script = ExtResource("6_7mycd")
+script = ExtResource("6_choun")
 water = NodePath("../WaterVolume")
 
-[node name="Ship" parent="Boat" unique_id=1142883550 instance=ExtResource("7_ship")]
+[node name="Ship" parent="Boat" unique_id=1142883550 instance=ExtResource("7_jbj1t")]
 transform = Transform3D(-0.2, 0, 0, 0, 0.2, 0, 0, 0, -0.2, 0, -0.2, 0)
 
 [node name="Trail" type="GPUParticles3D" parent="Boat" unique_id=1853599737]
@@ -168,12 +204,12 @@ draw_pass_1 = SubResource("SphereMesh_80iay")
 
 [node name="Blue" type="Node3D" parent="." unique_id=1167129338 node_paths=PackedStringArray("water")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.05, 0)
-script = ExtResource("6_7mycd")
+script = ExtResource("6_choun")
 water = NodePath("../WaterVolume")
 player = 2
 sail_color = Color(0.25, 0.5, 1, 1)
 
-[node name="Ship" parent="Blue" unique_id=514571152 instance=ExtResource("7_ship")]
+[node name="Ship" parent="Blue" unique_id=514571152 instance=ExtResource("7_jbj1t")]
 transform = Transform3D(-0.2, 0, 0, 0, 0.2, 0, 0, 0, -0.2, 0, -0.2, 0)
 
 [node name="Trail" type="GPUParticles3D" parent="Blue" unique_id=2068645081]

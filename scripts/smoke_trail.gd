@@ -1,0 +1,130 @@
+extends GPUParticles3D
+## A smoke trail for a cannonball: soft grey puffs left hanging in the air
+## behind it, which grow and fade away.
+##
+## HOW TO USE
+##   From the code that fires the ball:   SmokeTrail.attach(ball)
+##   (boat.gd does this in fire_cannon). The trail is its own node in the
+##   scene; it follows the ball while it flies. When the ball is gone (it hit
+##   something, splashed, or timed out) the trail stops making new puffs,
+##   lets the last ones fade, then deletes itself.
+
+# --- Look (change these to taste) --------------------------------------------
+## Puffs made per second.
+const PUFFS_PER_SECOND := 70
+## Seconds each puff lasts.
+const PUFF_LIFETIME := 0.9
+## Puff size at the start and the end of its life, in metres.
+const PUFF_START_SIZE := 0.18
+const PUFF_END_SIZE := 0.7
+## Smoke colour and the most solid it ever gets (0 = invisible, 1 = solid).
+const SMOKE_COLOR := Color(0.85, 0.85, 0.85)
+const SMOKE_OPACITY := 0.3
+
+# The ball this trail follows, and whether we are still following it.
+# (A deleted ball can compare equal to null, so a separate flag is safer.)
+var target: Node3D = null
+var following := false
+
+
+## Makes a trail and sets it following `ball`. Call it right after the ball
+## has been added to the scene.
+static func attach(ball: Node3D) -> void:
+	var trail := new()
+	ball.get_parent().add_child(trail)
+	trail.follow(ball)
+
+
+func follow(ball: Node3D) -> void:
+	target = ball
+	following = true
+	global_position = ball.global_position
+	setup_particles()
+	emitting = true
+
+
+func _process(_delta: float) -> void:
+	if not following:
+		return
+	if is_instance_valid(target) and target.is_inside_tree():
+		global_position = target.global_position
+	else:
+		# The ball is gone: stop making puffs, let the last ones fade, then clean up.
+		following = false
+		target = null
+		emitting = false
+		get_tree().create_timer(PUFF_LIFETIME + 0.2).timeout.connect(queue_free)
+
+
+# Builds the particle system in code: what each puff looks like and how it moves.
+func setup_particles() -> void:
+	amount = int(PUFFS_PER_SECOND * PUFF_LIFETIME)
+	lifetime = PUFF_LIFETIME
+	# Make puffs every frame, evenly spaced. (The default of 30 batches a few
+	# at a time, which made the trail's brightness lumpy.)
+	fixed_fps = 0
+	# Puffs are left where they were made, not carried along with the ball.
+	local_coords = false
+	# Smoke can drift far from the trail node, so never hide it for being "off screen".
+	visibility_aabb = AABB(Vector3(-40, -40, -40), Vector3(80, 80, 80))
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var process := ParticleProcessMaterial.new()
+	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	process.emission_sphere_radius = 0.05
+	process.direction = Vector3.UP
+	process.spread = 180.0  # puffs wander off in every direction
+	process.initial_velocity_min = 0.1
+	process.initial_velocity_max = 0.4
+	process.gravity = Vector3(0, 0.3, 0)  # smoke slowly rises
+	process.damping_min = 0.2
+	process.damping_max = 0.5
+	process.angle_min = 0.0
+	process.angle_max = 360.0
+	process.scale_min = PUFF_START_SIZE
+	process.scale_max = PUFF_START_SIZE * 1.3
+	# Grow over the puff's life: 1x at the start, up to the end size.
+	var grow := Curve.new()
+	grow.add_point(Vector2(0.0, 1.0))
+	grow.add_point(Vector2(1.0, PUFF_END_SIZE / PUFF_START_SIZE))
+	var grow_texture := CurveTexture.new()
+	grow_texture.curve = grow
+	process.scale_curve = grow_texture
+	# Fade: each puff starts at full strength right behind the ball (so the
+	# trail is the same brightness all the way up to the ball), then thins out
+	# smoothly to nothing.
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+	fade.colors = PackedColorArray([
+		Color(1, 1, 1, SMOKE_OPACITY), Color(1, 1, 1, SMOKE_OPACITY * 0.5), Color(1, 1, 1, 0.0)])
+	var fade_texture := GradientTexture1D.new()
+	fade_texture.gradient = fade
+	process.color_ramp = fade_texture
+	process_material = process
+
+	# Each puff is a flat square that always faces the camera, with a soft
+	# round blob drawn on it (white in the middle, see-through at the edge).
+	var blob := Gradient.new()
+	blob.offsets = PackedFloat32Array([0.0, 1.0])
+	blob.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+	var blob_texture := GradientTexture2D.new()
+	blob_texture.gradient = blob
+	blob_texture.fill = GradientTexture2D.FILL_RADIAL
+	blob_texture.fill_from = Vector2(0.5, 0.5)
+	blob_texture.fill_to = Vector2(1.0, 0.5)
+	blob_texture.width = 64
+	blob_texture.height = 64
+
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	material.vertex_color_use_as_albedo = true
+	material.albedo_color = SMOKE_COLOR
+	material.albedo_texture = blob_texture
+	material.disable_receive_shadows = true
+
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	quad.material = material
+	draw_pass_1 = quad

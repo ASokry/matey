@@ -1,5 +1,5 @@
 extends Camera3D
-## The game camera. It follows the ships.
+## The game camera. It follows both ships.
 ##
 ## FOLLOWING
 ##   The camera follows every node in the "ships" group (each ship adds itself
@@ -10,6 +10,9 @@ extends Camera3D
 ##                  back and up as the ships spread apart so all stay on screen.
 ##   It glides toward where it should be rather than jumping, so the motion
 ##   is smooth. "Follow Smoothness" sets how tightly it keeps up.
+##
+
+
 
 @export_group("Following")
 ## How far behind the ship (or the middle of the group) the camera sits.
