@@ -55,6 +55,7 @@ func start_game() -> void:
 	if started:
 		return  # two presses at once would load the game twice
 	started = true
+	print(game_scene)
 	get_tree().change_scene_to_file(game_scene)
 
 

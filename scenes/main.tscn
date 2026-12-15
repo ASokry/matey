@@ -191,7 +191,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
 script = ExtResource("6_choun")
 water = NodePath("../WaterVolume")
 
-[node name="Ship" parent="Boat" unique_id=1142883550 instance=ExtResource("7_jbj1t")]
+[node name="Ship" parent="Boat" unique_id=1142883550 instance=ExtResource("7_ship")]
 transform = Transform3D(-0.2, 0, 0, 0, 0.2, 0, 0, 0, -0.2, 0, -0.2, 0)
 
 [node name="Trail" type="GPUParticles3D" parent="Boat" unique_id=1853599737]
@@ -209,7 +209,7 @@ water = NodePath("../WaterVolume")
 player = 2
 sail_color = Color(0.25, 0.5, 1, 1)
 
-[node name="Ship" parent="Blue" unique_id=514571152 instance=ExtResource("7_jbj1t")]
+[node name="Ship" parent="Blue" unique_id=514571152 instance=ExtResource("7_ship")]
 transform = Transform3D(-0.2, 0, 0, 0, 0.2, 0, 0, 0, -0.2, 0, -0.2, 0)
 
 [node name="Trail" type="GPUParticles3D" parent="Blue" unique_id=2068645081]
@@ -221,13 +221,13 @@ process_material = SubResource("ParticleProcessMaterial_h45xw")
 draw_pass_1 = SubResource("SphereMesh_80iay")
 
 [node name="Wind" type="Node" parent="." unique_id=1910797569]
-script = ExtResource("8_wind")
+script = ExtResource("8_choun")
 
 [node name="Restart" type="CanvasLayer" parent="." unique_id=1447981131]
-script = ExtResource("9_restart")
+script = ExtResource("9_choun")
 
 [node name="Fullscreen" type="CanvasLayer" parent="." unique_id=1202416150]
-script = ExtResource("10_fullscreen")
+script = ExtResource("10_0ld40")
 
 [node name="Exit" type="CanvasLayer" parent="." unique_id=64054491]
 script = ExtResource("11_exit")
