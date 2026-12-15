@@ -428,6 +428,7 @@ func fire_cannon(direction: Vector3) -> void:
 	# Remember who fired it, so a ship's own cannonballs never count as hits on it.
 	ball.set_meta("shooter", self)
 	SMOKE_TRAIL.attach(ball)
+	Audio.play_sfx_3d("placeholder_cannon", ball.global_position)  # sound: audio/sfx/placeholder_cannon.*
 	# Tidy up: remove it after a while so they don't pile up.
 	get_tree().create_timer(cannonball_lifetime).timeout.connect(ball.queue_free)
 	# Recoil: the ship is shoved the opposite way to the shot. Added on top of
@@ -532,6 +533,7 @@ func _on_hitbox_body_entered(body: Node3D) -> void:
 func take_hit(where: Vector3) -> void:
 	hits += 1
 	hit_flash()
+	Audio.play_sfx_3d("placeholder_hit_wood", where)  # sound: audio/sfx/placeholder_hit_wood.*
 	# Splinters: reuse the water's splash effect at the point of impact.
 	if water.splash_scene:
 		var splinters = water.splash_scene.instantiate()
@@ -562,6 +564,7 @@ func drop_sail(part_name: String) -> void:
 func sink() -> void:
 	sinking = true
 	trail.emitting = false
+	Audio.play_sfx_3d("placeholder_burning", global_position)  # sound: audio/sfx/placeholder_burning.*
 	sank.emit()
 
 	var fire := make_fire()
