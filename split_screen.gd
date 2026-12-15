@@ -40,7 +40,7 @@ const LABEL_FONT_SIZE := 20
 const LABEL_MARGIN := 12.0
 
 # The wind script, for its arrow (wind.gd's WindArrow class).
-const WindScript := preload("res://wind.gd")
+const WindScript := preload("res://scripts/wind.gd")
 
 # What was switched off while split screen is on, to put back afterwards.
 var main_camera: Camera3D
@@ -164,7 +164,7 @@ func make_label(text: String) -> Label:
 	label.add_theme_font_size_override("font_size", LABEL_FONT_SIZE)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 6)
-	label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, LABEL_MARGIN)
+	label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, int(LABEL_MARGIN))
 	label.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label

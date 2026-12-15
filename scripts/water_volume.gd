@@ -71,6 +71,7 @@ func _on_body_entered(body: Node3D) -> void:
 	var splash = splash_scene.instantiate()
 	get_tree().current_scene.add_child(splash)
 	splash.global_position = where
+	Audio.play_sfx_3d("placeholder_splash", where)
 	splash.setup(strength)
 
 	add_impact(where, strength)

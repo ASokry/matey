@@ -27,7 +27,7 @@ func _ready() -> void:
 	# Don't let the button keep keyboard focus after a click; otherwise Space
 	# or Enter would press it again later.
 	button.focus_mode = Control.FOCUS_NONE
-	button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, MARGIN)
+	button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, int(MARGIN))
 	button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	button.pressed.connect(toggle)
 	add_child(button)

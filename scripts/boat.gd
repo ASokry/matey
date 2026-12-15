@@ -136,7 +136,7 @@ extends Node3D
 
 @export_group("Cannons")
 ## What gets fired.
-@export var cannonball_scene: PackedScene = preload("res://cannonball.tscn")
+@export var cannonball_scene: PackedScene = preload("res://scenes/cannonball.tscn")
 ## How hard a cannonball is fired out sideways (sets how far it goes).
 @export var cannon_speed := 9.0
 ## How hard it's fired upward (sets how high it arcs).
@@ -290,6 +290,12 @@ const SPLINTER_SIZE := 0.5
 # A dropped sail shrinks to this fraction of its height, over this many seconds.
 const DROPPED_SAIL_HEIGHT := 0.06
 const SAIL_DROP_TIME := 0.6
+# The hit flash: the whole ship flashes bright for a moment when a shot lands
+# (see hit_flash.gdshader). HIT_FLASH_TIME is how long it takes to fade out.
+const FLASH_SHADER := preload("res://shaders/hit_flash.gdshader")
+const HIT_FLASH_TIME := 0.18
+# The smoke trail that follows each cannonball (see smoke_trail.gd).
+const SMOKE_TRAIL := preload("res://scripts/smoke_trail.gd")
 
 # --- Kraken slayer ---
 # The colour the sails turn, and how long the change takes.
@@ -306,6 +312,9 @@ const FIRE_OUT_AT := 0.6
 const FIRE_LIGHT_COLOR := Color(1.0, 0.5, 0.15)
 const FIRE_LIGHT_ENERGY := 3.0
 const FIRE_LIGHT_RANGE := 5.0
+# The char shader that blackens the ship while it burns (see burn.gdshader).
+# The char spreads over the same part of the sinking as the flames (FIRE_OUT_AT).
+const BURN_SHADER := preload("res://shaders/burn.gdshader")
 
 
 # =============================================================================
@@ -331,6 +340,11 @@ var sails_down := 0  # 0, 1 or 2
 # Each dropped sail's full height, so it can be put back up: {part name: scale.y}.
 var sail_heights := {}
 var sinking := false
+# The char material shared by every part of this ship. null until she sinks.
+var burn_material: ShaderMaterial = null
+# The hit-flash material shared by every part of this ship, and the tween that fades it out.
+var flash_material: ShaderMaterial = null
+var flash_tween: Tween = null
 # True once this ship has slain a kraken tentacle and has red sails (see turn_red).
 var is_red := false
 # While the sails are red: each sail material that was tinted, and the
@@ -357,6 +371,7 @@ var ram_timers := {}
 func _ready() -> void:
 	setup_controls()
 	paint_sails()
+	flash_material = make_flash_material()
 	make_hitbox()
 	if wind_chart == null:
 		wind_chart = make_wind_chart()
@@ -408,7 +423,7 @@ func sail(delta: float) -> bool:
 	# Forward: limited by sails left (damage) and the angle to the wind.
 	# Back: a slow, steady crawl astern.
 	var target_speed: float
-	if throttle >= 0.0:
+	if throttle >= 0.1:
 		target_speed = throttle * move_speed * sail_power() * wind_power(forward)
 	else:
 		target_speed = throttle * move_speed * reverse_speed * sail_power()
@@ -521,6 +536,8 @@ func fire_cannon(direction: Vector3) -> void:
 	ball.linear_velocity = direction * cannon_speed + Vector3.UP * cannon_lift + velocity
 	# Remember who fired it, so a ship's own cannonballs never count as hits on it.
 	ball.set_meta("shooter", self)
+	SMOKE_TRAIL.attach(ball)
+	Audio.play_sfx_3d("placeholder_cannon", ball.global_position)  # sound: audio/sfx/placeholder_cannon.*
 	# Tidy up: remove it after a while so they don't pile up.
 	get_tree().create_timer(cannonball_lifetime).timeout.connect(ball.queue_free)
 	# Recoil: the ship is shoved the opposite way to the shot. Added on top of
@@ -731,6 +748,8 @@ func take_hit(where: Vector3) -> void:
 	if sinking:
 		return  # already going down: further hits change nothing
 	hits += 1
+	hit_flash()
+	Audio.play_sfx_3d("placeholder_hit_wood", where)  # sound: audio/sfx/placeholder_hit_wood.*
 	# Splinters: reuse the water's splash effect at the point of impact.
 	if water.splash_scene:
 		var splinters = water.splash_scene.instantiate()
@@ -827,6 +846,7 @@ func turn_back() -> void:
 func sink() -> void:
 	sinking = true
 	trail.emitting = false
+	Audio.play_sfx_3d("placeholder_burning", global_position)  # sound: audio/sfx/placeholder_burning.*
 	sank.emit()
 
 	var fire := make_fire()
@@ -837,6 +857,9 @@ func sink() -> void:
 	glow.omni_range = FIRE_LIGHT_RANGE
 	glow.position = Vector3(0, 1.0, 0)
 	add_child(glow)
+	
+	# Char the hull and sails: the fire starts amidships and spreads outward.
+	burn_material = make_burn_material()
 
 	# Everything below runs at the same time (set_parallel), over sink_time.
 	# rotation.x and rotation.z tilt the ship around its own sideways and
@@ -847,11 +870,56 @@ func sink() -> void:
 	tween.tween_property(self, "rotation:x", rotation.x + deg_to_rad(SINK_PITCH_DEGREES), sink_time)
 	tween.tween_property(self, "rotation:z", rotation.z + deg_to_rad(SINK_ROLL_DEGREES), sink_time)
 	tween.tween_property(glow, "light_energy", 0.0, sink_time * FIRE_OUT_AT)
+	# The char spreads from nothing to the whole ship while the flames burn.
+	tween.tween_method(func(amount: float): burn_material.set_shader_parameter("burn", amount), 
+		0.0, 1.0, sink_time * FIRE_OUT_AT)
 	tween.tween_callback(func(): fire.emitting = false).set_delay(sink_time * FIRE_OUT_AT)
 	# Then, once she's gone: hide her, and let the camera forget her.
 	tween.chain().tween_callback(func():
 		hide()
 		remove_from_group("ships"))
+
+
+# Makes the char material and lays it over every mesh of the ship as a
+# "material overlay": drawn on top of the model's own material, so the original
+# textures (and the sail tint from paint_sails) stay underneath.
+func make_burn_material() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = BURN_SHADER
+	material.set_shader_parameter("burn", 0.0)
+	material.set_shader_parameter("ship_inverse", Projection(global_transform.affine_inverse()))
+	# A mesh has only one overlay slot, and the hit flash already uses it.
+	# So the char goes in as the flash material's "next pass": drawn right after it.
+	flash_material.next_pass = material
+	return material
+
+
+# Makes the hit-flash material and lays it over every mesh of the ship as a
+# material overlay. It is invisible (flash = 0) until a shot lands.
+func make_flash_material() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = FLASH_SHADER
+	material.set_shader_parameter("flash", 0.0)
+	for part in find_children("*", "MeshInstance3D", true, false):
+		(part as MeshInstance3D).material_overlay = material
+	return material
+
+
+# Flashes the whole ship bright, then fades it back to normal.
+func hit_flash() -> void:
+	if flash_tween:
+		flash_tween.kill()  # a second hit restarts the flash
+	flash_material.set_shader_parameter("flash", 1.0)
+	flash_tween = create_tween()
+	flash_tween.tween_method(func(amount: float): flash_material.set_shader_parameter("flash", amount),
+		1.0, 0.0, HIT_FLASH_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+# While she burns, tell the char shader where the ship is. It works in the
+# ship's own space, so the char stays stuck to the hull as she tilts and sinks.
+func _process(_delta: float) -> void:
+	if burn_material:
+		burn_material.set_shader_parameter("ship_inverse", Projection(global_transform.affine_inverse()))
 
 
 # Builds the flames and smoke for a sinking ship: a particle system whose

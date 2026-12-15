@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://bysspf8k58ds7"]
 
-[ext_resource type="Script" uid="uid://bdfncwclr4r02" path="res://splash.gd" id="1_b04ml"]
+[ext_resource type="Script" uid="uid://bdfncwclr4r02" path="res://scripts/splash.gd" id="1_b04ml"]
 
 [sub_resource type="Curve" id="Curve_0tfwb"]
 _data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
