@@ -234,7 +234,9 @@ const FIRE_OUT_AT := 0.6
 const FIRE_LIGHT_COLOR := Color(1.0, 0.5, 0.15)
 const FIRE_LIGHT_ENERGY := 3.0
 const FIRE_LIGHT_RANGE := 5.0
-
+# The char shader that blackens the ship while it burns (see burn.gdshader).
+# The char spreads over the same part of the sinking as the flames (FIRE_OUT_AT).
+const BURN_SHADER := preload("res://burn.gdshader")
 
 # =============================================================================
 # STATE (changes while the game runs)
@@ -257,6 +259,8 @@ var flags: Array[Node3D] = []
 var hits := 0
 var sails_down := 0  # 0, 1 or 2
 var sinking := false
+# The char material shared by every part of this ship. null until she sinks.
+var burn_material: ShaderMaterial = null
 # How fast the ship is moving, so cannonballs keep the ship's speed too.
 var velocity := Vector3.ZERO
 # The sideways shove from cannon recoil (a velocity, fading to zero).
@@ -555,6 +559,9 @@ func sink() -> void:
 	glow.omni_range = FIRE_LIGHT_RANGE
 	glow.position = Vector3(0, 1.0, 0)
 	add_child(glow)
+	
+	# Char the hull and sails: the fire starts amidships and spreads outward.
+	burn_material = make_burn_material()
 
 	# Everything below runs at the same time (set_parallel), over sink_time.
 	# rotation.x and rotation.z tilt the ship around its own sideways and
@@ -565,11 +572,34 @@ func sink() -> void:
 	tween.tween_property(self, "rotation:x", rotation.x + deg_to_rad(SINK_PITCH_DEGREES), sink_time)
 	tween.tween_property(self, "rotation:z", rotation.z + deg_to_rad(SINK_ROLL_DEGREES), sink_time)
 	tween.tween_property(glow, "light_energy", 0.0, sink_time * FIRE_OUT_AT)
+	# The char spreads from nothing to the whole ship while the flames burn.
+	tween.tween_method(func(amount: float): burn_material.set_shader_parameter("burn", amount),
+		0.0, 1.0, sink_time * FIRE_OUT_AT)
 	tween.tween_callback(func(): fire.emitting = false).set_delay(sink_time * FIRE_OUT_AT)
 	# Then, once she's gone: hide her, and let the camera forget her.
 	tween.chain().tween_callback(func():
 		hide()
 		remove_from_group("ships"))
+
+
+# Makes the char material and lays it over every mesh of the ship as a
+# "material overlay": drawn on top of the model's own material, so the original
+# textures (and the sail tint from paint_sails) stay underneath.
+func make_burn_material() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = BURN_SHADER
+	material.set_shader_parameter("burn", 0.0)
+	material.set_shader_parameter("ship_inverse", Projection(global_transform.affine_inverse()))
+	for part in find_children("*", "MeshInstance3D", true, false):
+		(part as MeshInstance3D).material_overlay = material
+	return material
+
+
+# While she burns, tell the char shader where the ship is. It works in the
+# ship's own space, so the char stays stuck to the hull as she tilts and sinks.
+func _process(_delta: float) -> void:
+	if burn_material:
+		burn_material.set_shader_parameter("ship_inverse", Projection(global_transform.affine_inverse()))
 
 
 # Builds the flames and smoke for a sinking ship: a particle system whose
