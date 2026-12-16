@@ -18,6 +18,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 Audio="*uid://dp0s1y1msba2o"
+Exit="*res://scripts/exit.gd"
 
 [display]
 

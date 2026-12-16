@@ -9,6 +9,10 @@ extends Node3D
 ##             "sail-a", "sail-b" and some "flag-..." meshes (see PARTS below).
 ##     Trail : a GPUParticles3D for the foam trail, at the stern.
 ##   Set "Water" to the WaterVolume node and pick a Player (1 or 2).
+##   A ship the computer sails has a captain (computer_captain.gd) as a
+##   child, set as its `captain`: then the captain's decisions replace the
+##   keys. That's Player 2's ship in a one player game (game_mode.gd adds
+##   the captain) and the French ship (player 0, french_ship.gd).
 ##   Every setting shows up in the Inspector, grouped by topic; hover over one
 ##   to see what it does.
 ##
@@ -24,12 +28,16 @@ extends Node3D
 ##   6. Setting up: controls, sail colour, wind chart (run once at the start)
 ##
 ## SAILING AND WIND
-##   "Forward" sets the sails; the WIND decides how fast that makes you go.
-##   A tall ship (square sails) can't sail into the wind: within about 60
-##   degrees of where the wind comes from, it barely moves. It's quick with
-##   the wind on its side, and fastest with the wind behind it at an angle.
-##   That speed-by-angle chart is "Wind Chart" in the Inspector (a curve you
-##   can reshape by dragging). To get upwind, zigzag across it ("tacking").
+##   "Forward" sets the sails. HALF the ship's speed is its own and the same
+##   whichever way it heads; the other HALF depends on the WIND ("Wind
+##   Share" in the Inspector sets the split). So straight into the wind a
+##   ship still makes half speed, and with a good wind it makes full speed.
+##   The wind's half follows a tall ship's sails: within about 60 degrees of
+##   where the wind comes from, it adds almost nothing; it adds a lot with
+##   the wind on the side, and most with the wind behind at an angle. That
+##   speed-by-angle chart is "Wind Chart" in the Inspector (a curve you can
+##   reshape by dragging). Zigzagging upwind ("tacking") is quicker than
+##   heading straight into it.
 ##   The ship also has momentum: it gathers speed gradually and coasts after
 ##   you let go. The wind pushes it a little sideways too ("leeway").
 ##   Turning doesn't depend on the wind, so a ship with no sails left can
@@ -64,6 +72,17 @@ extends Node3D
 ##   dips below the surface and takes a hit; stay there and it takes another
 ##   every "Whirlpool Hit Gap" seconds (2), never faster, even if it slips
 ##   out and back in. Out of the middle, it bobs back up.
+##
+## BOTTLE EFFECTS
+##   Bottles (bottle.gd) can give the ship an effect for a while, through
+##   add_effect(name, seconds, colour):
+##     "speed"  : sails "Speed Boost" times as fast (1.5 = 50% faster)
+##     "shield" : takes no damage at all (take_hit() does nothing)
+##     "repair" : nothing but the glow; a red bottle heals straight away
+##   While one lasts, the ship glows softly in its colour (an extra layer
+##   drawn over it, see shaders/ship_glow.gdshader); in the last few seconds
+##   the glow blinks as a warning. With two at once, the glow fades between
+##   the two colours. A shield that blocks a hit flares up for a moment.
 ##
 ## KRAKEN SLAYER
 ##   The ship that deals a kraken tentacle its last blow (a cannonball or a
@@ -104,14 +123,28 @@ extends Node3D
 @export_range(0.0, 1.0) var leeway := 0.15
 ## Speed by angle to the wind. Left end (0) = heading straight into the
 ## wind, middle (0.5) = wind on the side, right end (1) = wind straight
-## behind. Height = fraction of top speed. Leave empty for the built-in
+## behind. Height = how much of the wind's share of the speed it gives
+## (see Wind Share below). Leave empty for the built-in
 ## tall-ship chart (see make_wind_chart).
 @export var wind_chart: Curve
+## How much of the ship's speed comes from the wind (0..1). The rest is the
+## ship's own, the same whichever way it heads. 0.5 = half and half: dead
+## into the wind it still makes half speed; with a good wind, full speed.
+## 1 = all from the wind (can't sail into it); 0 = the wind doesn't matter.
+@export_range(0.0, 1.0) var wind_share := 0.5
 
 @export_group("Controls")
 ## Which player sails this ship: 1 or 2. Picks the keys (see KEYBOARD below)
 ## and the controller (player 1 = first controller, player 2 = second).
-@export_range(1, 2) var player := 1
+## 0 means nobody: the computer sails it (see french_ship.gd).
+@export_range(0, 2) var player := 1
+## The computer's captain sailing this ship (computer_captain.gd), or null
+## for a player sailing it with the keys. Set in code, not the Inspector.
+var captain: Node = null
+## The ship or kraken tentacle that last damaged this ship, or null. Hits
+## with nobody behind them (lightning, waterspouts, the whirlpool) leave it
+## as it was. The computer's captain fights back against it.
+var last_attacker: Node3D = null
 
 @export_group("Looks")
 ## Colour for the sails and flags. White keeps the model's own colours.
@@ -143,6 +176,8 @@ extends Node3D
 @export var cannon_lift := 2.5
 ## Seconds before the same side can fire again.
 @export var cannon_cooldown := 0.4
+## How many hits each of this ship's cannonballs does to the ship it hits.
+@export_range(0, 5) var cannon_power := 1
 ## Seconds a cannonball lasts before it's removed.
 @export var cannonball_lifetime := 6.0
 ## How high above the ship's origin the cannons are (about deck level).
@@ -191,6 +226,12 @@ extends Node3D
 ## How far below its usual height the ship dips in a whirlpool's middle.
 @export var whirlpool_dip := 0.6
 
+@export_group("Bottle Effects")
+## How much faster a blue bottle ("speed") makes the ship: 1.5 = 50% faster.
+@export var speed_boost := 1.5
+## How strongly the ship glows while an effect lasts (0 = not at all).
+@export var effect_glow := 0.7
+
 @export_group("")
 
 
@@ -206,12 +247,15 @@ extends Node3D
 # others) work as soon as they're plugged in.
 #
 #                player 1          player 2          controller (either player)
-#   forward      Up arrow          W                 left stick up, D-pad up, right trigger
-#   back         Down arrow        S                 left stick down, D-pad down, left trigger
-#   left         Left arrow        A                 left stick left, D-pad left
-#   right        Right arrow       D                 left stick right, D-pad right
-#   fire_left    , (comma)         Z                 left shoulder (LB / L1)
-#   fire_right   . (period)        X                 right shoulder (RB / R1)
+#   forward      W                 Up arrow          left stick up, D-pad up, right trigger
+#   back         S                 Down arrow        left stick down, D-pad down, left trigger
+#   left         A                 Left arrow        left stick left, D-pad left
+#   right        D                 Right arrow       left stick right, D-pad right
+#   fire_left    F                 K                 left shoulder (LB / L1)
+#   fire_right   G                 L                 right shoulder (RB / R1)
+#
+# Player 1 is on the left of the keyboard (and starts on the left of the
+# screen); Player 2 is on the right.
 #
 # To change a key, edit the tables below. To add a key, add it to the list.
 # The stick and triggers are analog: push a little to go or turn slowly.
@@ -221,12 +265,12 @@ extends Node3D
 # Settings > Input Map, and this script will leave yours alone.
 const KEYBOARD := {
 	1: {
-		"forward": [KEY_UP], "back": [KEY_DOWN], "left": [KEY_LEFT], "right": [KEY_RIGHT],
-		"fire_left": [KEY_COMMA], "fire_right": [KEY_PERIOD],
+		"forward": [KEY_W], "back": [KEY_S], "left": [KEY_A], "right": [KEY_D],
+		"fire_left": [KEY_F], "fire_right": [KEY_G],
 	},
 	2: {
-		"forward": [KEY_W], "back": [KEY_S], "left": [KEY_A], "right": [KEY_D],
-		"fire_left": [KEY_Z], "fire_right": [KEY_X],
+		"forward": [KEY_UP], "back": [KEY_DOWN], "left": [KEY_LEFT], "right": [KEY_RIGHT],
+		"fire_left": [KEY_K], "fire_right": [KEY_L],
 	},
 }
 # For each control: controller buttons, and stick/trigger axes as
@@ -294,6 +338,11 @@ const SAIL_DROP_TIME := 0.6
 # (see hit_flash.gdshader). HIT_FLASH_TIME is how long it takes to fade out.
 const FLASH_SHADER := preload("res://shaders/hit_flash.gdshader")
 const HIT_FLASH_TIME := 0.18
+# The bottle-effect glow (see BOTTLE EFFECTS).
+const GLOW_SHADER := preload("res://shaders/ship_glow.gdshader")
+const EFFECT_WARNING_TIME := 3.0  # blinks for this long before running out...
+const EFFECT_BLINK_RATE := 3.0    # ...this many times a second
+const EFFECT_COLOR_TIME := 1.0    # with two effects, seconds on each colour
 # The smoke trail that follows each cannonball (see smoke_trail.gd).
 const SMOKE_TRAIL := preload("res://scripts/smoke_trail.gd")
 
@@ -340,6 +389,9 @@ var sails_down := 0  # 0, 1 or 2
 # Each dropped sail's full height, so it can be put back up: {part name: scale.y}.
 var sail_heights := {}
 var sinking := false
+# True while a waterspout has the ship up in the air (waterspout.gd moves
+# it then): no sailing or firing until it lands.
+var thrown := false
 # The char material shared by every part of this ship. null until she sinks.
 var burn_material: ShaderMaterial = null
 # The hit-flash material shared by every part of this ship, and the tween that fades it out.
@@ -350,6 +402,12 @@ var is_red := false
 # While the sails are red: each sail material that was tinted, and the
 # colour it had before, so turn_back can restore it. {material: colour}.
 var colors_before_red := {}
+# Bottle effects in play: {name: {"left": seconds left, "total": seconds it
+# was given for, "color": its glow colour}}. See BOTTLE EFFECTS above.
+var effects := {}
+var glow_material: ShaderMaterial = null
+# A shield flaring up as it blocks a hit: 1, fading to 0.
+var shield_flare := 0.0
 # How fast the ship is moving, so cannonballs keep the ship's speed too.
 var velocity := Vector3.ZERO
 # The sideways shove from cannon recoil (a velocity, fading to zero).
@@ -372,6 +430,7 @@ func _ready() -> void:
 	setup_controls()
 	paint_sails()
 	flash_material = make_flash_material()
+	glow_material = make_glow_material()
 	make_hitbox()
 	if wind_chart == null:
 		wind_chart = make_wind_chart()
@@ -388,8 +447,8 @@ func _ready() -> void:
 
 # Runs every physics tick (60 times a second).
 func _physics_process(delta: float) -> void:
-	if sinking:
-		return  # no steering or firing once she's going down
+	if sinking or thrown:
+		return  # no steering or firing once she's going down, or in the air
 	if wind == null:
 		# The Wind node may start up after the ships, so look for it here.
 		wind = get_tree().get_first_node_in_group("wind")
@@ -405,8 +464,8 @@ func _physics_process(delta: float) -> void:
 # Returns true if the ship actually moved.
 func sail(delta: float) -> bool:
 	var start_position := global_position
-	var throttle := Input.get_axis(act("back"), act("forward"))  # how much sail is set, -1..1
-	var steer := Input.get_axis(act("right"), act("left"))
+	var throttle := read_throttle()  # how much sail is set, -1..1
+	var steer := read_steer()  # -1 (hard right) .. 1 (hard left)
 
 	# Whirlpools (if any are on and we're in reach) drag us round and turn us.
 	var whirl_drift := Vector3.ZERO
@@ -424,9 +483,11 @@ func sail(delta: float) -> bool:
 	# Back: a slow, steady crawl astern.
 	var target_speed: float
 	if throttle >= 0.1:
-		target_speed = throttle * move_speed * sail_power() * wind_power(forward)
+		target_speed = throttle * move_speed * sail_power() * speed_with_wind(forward)
 	else:
 		target_speed = throttle * move_speed * reverse_speed * sail_power()
+	if has_effect("speed"):
+		target_speed *= speed_boost  # a blue bottle
 
 	# Momentum: ease the actual speed toward the target, quickly when speeding
 	# up, slowly when slowing down (coasting).
@@ -471,9 +532,18 @@ func sail(delta: float) -> bool:
 	return velocity.length() > MIN_WAKE_SPEED
 
 
-# How well the ship sails with the wind at its current angle, as a fraction
-# of top speed (from the Wind Chart), times how strong the wind is.
-# With no wind (no Wind node, or switched off), always 1.0.
+# The ship's speed heading `forward`, as a fraction of top speed: its own
+# share (1 - Wind Share), which is always there, plus the wind's share
+# times how well the wind fills the sails that way (wind_power).
+# Half and half (the default): 0.5 straight into the wind, 1.0 with a good
+# wind at normal strength. With the wind off, always 1.0.
+func speed_with_wind(forward: Vector3) -> float:
+	return (1.0 - wind_share) + wind_share * wind_power(forward)
+
+
+# How well the wind fills the sails heading `forward`, from the Wind Chart,
+# times how strong the wind is. With no wind (no Wind node, or switched
+# off), always 1.0.
 func wind_power(forward: Vector3) -> float:
 	if not has_wind():
 		return 1.0
@@ -519,7 +589,7 @@ func sail_power() -> float:
 func fire_cannons(delta: float) -> void:
 	for control in cannon_timers:
 		cannon_timers[control] = maxf(cannon_timers[control] - delta, 0.0)
-		if Input.is_action_just_pressed(act(control)) and cannon_timers[control] == 0.0:
+		if wants_to_fire(control) and cannon_timers[control] == 0.0:
 			cannon_timers[control] = cannon_cooldown
 			var starboard := global_transform.basis.x  # the ship's right
 			fire_cannon(-starboard if control == "fire_left" else starboard)
@@ -536,6 +606,8 @@ func fire_cannon(direction: Vector3) -> void:
 	ball.linear_velocity = direction * cannon_speed + Vector3.UP * cannon_lift + velocity
 	# Remember who fired it, so a ship's own cannonballs never count as hits on it.
 	ball.set_meta("shooter", self)
+	ball.set_meta("power", cannon_power)  # hits it does (see _on_hitbox_body_entered)
+	ball.water_level = water.water_height  # where it sinks (cannonball.gd)
 	SMOKE_TRAIL.attach(ball)
 	Audio.play_sfx_3d("placeholder_cannon", ball.global_position)  # sound: audio/sfx/placeholder_cannon.*
 	# Tidy up: remove it after a while so they don't pile up.
@@ -686,10 +758,10 @@ func collide_with(other: Node3D, my_pos: Vector3, my_basis: Basis, motion: Vecto
 	var contact := (touch[0] + touch[1]) / 2.0 + Vector3.UP * (global_position.y + HITBOX_RAISE)
 	if is_side_contact(other.global_basis, -toward_them):
 		for i in ram_hits:
-			other.take_hit(contact)
+			other.take_hit(contact, self)
 	if is_side_contact(my_basis, toward_them):
 		for i in ram_hits:
-			take_hit(contact)
+			take_hit(contact, other)
 
 
 # True if `direction` (from a ship's centre line toward the point of contact)
@@ -738,15 +810,27 @@ func _on_hitbox_body_entered(body: Node3D) -> void:
 	if sinking or not body.has_meta("shooter") or body.get_meta("shooter") == self:
 		return
 	var where := body.global_position
+	var power: int = body.get_meta("power", 1)  # the firing ship's Cannon Power
+	var shooter: Variant = body.get_meta("shooter")
+	if not is_instance_valid(shooter):
+		shooter = null  # its ship has gone since it fired
 	body.queue_free()  # the ball is spent
-	take_hit(where)
+	for i in power:
+		take_hit(where, shooter)
 
 
 # Counts one hit and does whatever that hit number causes:
 # splinters always, a sail coming down at some counts, sinking at the last.
-func take_hit(where: Vector3) -> void:
+# `attacker` is the ship or kraken tentacle that did it, if any (see
+# last_attacker).
+func take_hit(where: Vector3, attacker: Node3D = null) -> void:
 	if sinking:
 		return  # already going down: further hits change nothing
+	if has_effect("shield"):
+		shield_flare = 1.0  # a yellow bottle: blocked, no damage
+		return
+	if attacker:
+		last_attacker = attacker
 	hits += 1
 	hit_flash()
 	Audio.play_sfx_3d("placeholder_hit_wood", where)  # sound: audio/sfx/placeholder_hit_wood.*
@@ -889,8 +973,9 @@ func make_burn_material() -> ShaderMaterial:
 	material.set_shader_parameter("burn", 0.0)
 	material.set_shader_parameter("ship_inverse", Projection(global_transform.affine_inverse()))
 	# A mesh has only one overlay slot, and the hit flash already uses it.
-	# So the char goes in as the flash material's "next pass": drawn right after it.
-	flash_material.next_pass = material
+	# So the char goes in after the flash material and the effect glow
+	# ("next pass": drawn right after them).
+	glow_material.next_pass = material
 	return material
 
 
@@ -915,9 +1000,64 @@ func hit_flash() -> void:
 		1.0, 0.0, HIT_FLASH_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
-# While she burns, tell the char shader where the ship is. It works in the
+# Makes the effect-glow material (see BOTTLE EFFECTS) and chains it after
+# the hit flash, so it's drawn over every mesh of the ship too. It starts
+# with no glow.
+func make_glow_material() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = GLOW_SHADER
+	material.set_shader_parameter("strength", 0.0)
+	flash_material.next_pass = material
+	return material
+
+
+# Gives the ship a bottle's effect for `seconds`, glowing `color` (see
+# BOTTLE EFFECTS above). The same effect again starts its time over.
+func add_effect(effect: String, seconds: float, color: Color) -> void:
+	if sinking:
+		return
+	effects[effect] = {"left": seconds, "total": seconds, "color": color}
+
+
+# True while the ship has `effect` ("speed", "shield", ...).
+func has_effect(effect: String) -> bool:
+	return effects.has(effect)
+
+
+# Counts the effects down, removes any that have run out, and sets the glow.
+func update_effects(delta: float) -> void:
+	shield_flare = move_toward(shield_flare, 0.0, delta * 2.0)
+	for effect in effects.keys():
+		effects[effect]["left"] -= delta
+		if effects[effect]["left"] <= 0.0 or sinking:
+			effects.erase(effect)
+	if effects.is_empty():
+		glow_material.set_shader_parameter("strength", 0.0)
+		return
+	# One effect: its colour. More: fade from one to the next, a second each.
+	var all := effects.values()
+	var time := Time.get_ticks_msec() / 1000.0
+	var color: Color = all[0]["color"]
+	if all.size() > 1:
+		var step := time / EFFECT_COLOR_TIME
+		var from: Color = all[int(step) % all.size()]["color"]
+		var to: Color = all[(int(step) + 1) % all.size()]["color"]
+		color = from.lerp(to, smoothstep(0.6, 1.0, fposmod(step, 1.0)))
+	# Blink as the last effect runs out (only effects that last a while).
+	var strength := effect_glow
+	var soonest: Dictionary = all.reduce(func(a, b): return a if a["left"] < b["left"] else b)
+	if soonest["left"] < EFFECT_WARNING_TIME and soonest["total"] > EFFECT_WARNING_TIME * 2.0:
+		strength *= 0.5 + 0.5 * sin(time * TAU * EFFECT_BLINK_RATE)
+	strength += shield_flare * 1.5 if has_effect("shield") else 0.0
+	glow_material.set_shader_parameter("glow_color", color)
+	glow_material.set_shader_parameter("strength", strength)
+
+
+# Every frame: counts down any bottle effects (and sets their glow), and
+# while she burns, tells the char shader where the ship is. It works in the
 # ship's own space, so the char stays stuck to the hull as she tilts and sinks.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	update_effects(delta)
 	if burn_material:
 		burn_material.set_shader_parameter("ship_inverse", Projection(global_transform.affine_inverse()))
 
@@ -1011,6 +1151,32 @@ func make_wind_chart() -> Curve:
 	return chart
 
 
+# THE CONTROLS, AS THE SHIP READS THEM
+# sail() and fire_cannons() ask these three, never the keyboard directly.
+# Here they read the player's keys and controller, or, if the computer sails
+# this ship, its captain's decisions (computer_captain.gd).
+
+# How much sail to set: 1 = full ahead, 0 = none, -1 = back astern.
+func read_throttle() -> float:
+	if captain:
+		return captain.throttle_wish
+	return Input.get_axis(act("back"), act("forward"))
+
+
+# Which way to turn: 1 = hard left, 0 = straight, -1 = hard right.
+func read_steer() -> float:
+	if captain:
+		return captain.steer_wish
+	return Input.get_axis(act("right"), act("left"))
+
+
+# True on the frame the player presses "fire_left" or "fire_right".
+func wants_to_fire(control: String) -> bool:
+	if captain:
+		return control == captain.fire_wish
+	return Input.is_action_just_pressed(act(control))
+
+
 # The full action name for this ship's player: act("forward") -> "p2_forward".
 func act(control: String) -> String:
 	return "p%d_%s" % [player, control]
@@ -1018,6 +1184,8 @@ func act(control: String) -> String:
 
 # Creates this player's input actions from the KEYBOARD and CONTROLLER tables.
 func setup_controls() -> void:
+	if player == 0:
+		return  # the computer sails this one: no keys needed
 	var device := player - 1  # controllers are numbered from 0
 	for control in CONTROLLER:
 		var action := act(control)
@@ -1049,9 +1217,9 @@ func setup_controls() -> void:
 # Recolours the sails and flags. Each of those parts gets its own copy of its
 # material with a colour tint. The tint multiplies the texture, so the white
 # sails come out the tint colour and keep their shading.
+# Can run again after sail_color changes (game_mode.gd does, for the
+# computer's ship): white puts the model's own materials back.
 func paint_sails() -> void:
-	if sail_color == Color.WHITE:
-		return
 	# The last argument (owned = false) makes it also search inside the
 	# imported model, whose parts belong to the model rather than to this node.
 	for part in find_children("*", "MeshInstance3D", true, false):
@@ -1060,7 +1228,9 @@ func paint_sails() -> void:
 		var mesh_part := part as MeshInstance3D
 		for surface in mesh_part.mesh.get_surface_count():
 			var material := mesh_part.mesh.surface_get_material(surface)
-			if material is StandardMaterial3D:
+			if sail_color == Color.WHITE:
+				mesh_part.set_surface_override_material(surface, null)
+			elif material is StandardMaterial3D:
 				var tinted := material.duplicate() as StandardMaterial3D
 				tinted.albedo_color = sail_color
 				mesh_part.set_surface_override_material(surface, tinted)

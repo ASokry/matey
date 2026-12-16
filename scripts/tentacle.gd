@@ -245,7 +245,7 @@ func strike(ship: Node3D) -> void:
 	rest_timer = attack_interval
 	play(ANIM_ATTACK)
 	for i in grab_damage:
-		ship.take_hit(ship.global_position + Vector3.UP)
+		ship.take_hit(ship.global_position + Vector3.UP, self)
 	await animations.animation_finished
 	if state != "striking":
 		return  # beaten or sent under while it was striking

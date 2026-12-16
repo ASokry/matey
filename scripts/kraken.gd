@@ -44,7 +44,7 @@ extends Node3D
 ## The WaterVolume node: for the tentacle's splashes.
 @export var water: Area3D
 ## What comes up.
-@export var tentacle_scene: PackedScene = preload("res://tentacle.tscn")
+@export var tentacle_scene: PackedScene = preload("res://scenes/tentacle.tscn")
 ## Seconds before the first tentacle appears.
 @export var first_wait := 60.0
 ## Seconds between one tentacle going and the next one appearing.

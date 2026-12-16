@@ -1,0 +1,315 @@
+extends CanvasLayer
+## STORY MODE: plays a story, one line at a time, during a battle. Each line switches
+## something on or off from the debug panel, sets one of its sliders, waits,
+## or shows a message.
+##
+## ON AND OFF
+##   The debug panel's "Story mode" switch. On: the story starts from the
+##   top. Off: it stops where it is (anything it has already switched on
+##   stays on, including anything waiting to switch off after "for 30";
+##   switch those off on the panel). It stays on through Restart,
+##   which plays it again from the top. GameMode.story remembers it.
+##
+## STORIES AND THEIR NAMES
+##   Each story is a text file in the stories/ folder, and its file name is
+##   its name: stories/normal.txt is the story called "normal". The debug
+##   panel's "Story" list shows every story in that folder; pick one there.
+##   To add a story, add a .txt file to the folder.
+##
+## WRITING A STORY
+##   Plain English, one thing per line. Capitals and full stops don't matter.
+##   Anything after a # is a note for people and is skipped.
+##
+##     20                     a number on its own: wait 20 seconds
+##     wait 20 seconds        the same
+##     storm on               switch something on...
+##     turn off the storm     ...or off ("on" is the default: "storm" alone
+##                            switches it on)
+##     kraken on for 30       on, then off again by itself 30 seconds later
+##                            (the story carries straight on meanwhile)
+##     storm severity 3       set a slider to a number
+##     say Beware the kraken! show a message on screen for a few seconds
+##     repeat                 start the story again from the top
+##
+##   A NUMBER IS ALWAYS SECONDS, except for a slider, where it's the
+##   slider's value (wind speed is a percentage: "wind speed 150").
+##
+##   What it can switch (the debug panel's switches): split screen, wind,
+##   bottles, bottle beacon, kraken, kraken slayer, whirlpool, storm,
+##   french ship.
+##   What it can set (the debug panel's sliders): wind speed (percent),
+##   cannon knockback, bottle time (seconds), max bottles, middle radius,
+##   storm severity (1-4).
+##   Words for on: on, start, begin, enable, add, show, appears, comes.
+##   Words for off: off, stop, end, disable, remove, hide, calms, clears.
+##   Several names work for most things (see SETTINGS below), e.g.
+##   "pirates" for the French ship, "severity" for storm severity.
+##
+##   A line it doesn't understand is skipped, with a warning in Godot's
+##   Output panel saying which line.
+##
+## HOW IT WORKS
+##   It works the debug panel's own controls (debug.gd), so anything the
+##   story does is exactly what you'd get by clicking there, and the panel
+##   shows it when you open it.
+##
+## HOW TO USE
+##   Add a CanvasLayer to the main scene and put this script on it. Story
+##   mode is switched on from the debug panel (debug.gd).
+##   For the exported game, the stories must be in the export: Project >
+##   Export > Resources > "Filters to export non-resource files" has
+##   stories/*.txt.
+
+## The folder the stories are in. Which one plays is GameMode.story_name.
+@export_dir var stories_folder := "res://stories"
+## For testing: play this file instead of the picked story (leave empty).
+@export_file("*.txt") var story_file := ""
+## How long a "say" message stays up, in seconds.
+@export var message_time := 4.0
+## Size of the message text.
+@export var font_size := 34
+
+# Words that mean "switch it on" and "switch it off".
+# The story played when none has been picked, or the picked one has gone.
+const DEFAULT_STORY := "normal"
+const ON_WORDS := ["on", "start", "starts", "begin", "begins", "enable", "add",
+	"show", "appear", "appears", "come", "comes", "arrive", "arrives"]
+const OFF_WORDS := ["off", "stop", "stops", "end", "ends", "disable", "remove",
+	"hide", "calm", "calms", "clear", "clears", "leave", "leaves"]
+# Words that start a message, and words that mean wait.
+const SAY_WORDS := ["say", "show message", "message", "tell"]
+const WAIT_WORDS := ["wait", "pause"]
+
+# Everything the story can change. Each one: the names it goes by, the
+# debug panel's handler (debug.gd), and for a slider, its lowest and
+# highest value and what to multiply the number by first.
+const SETTINGS := [
+	# Switches
+	{"names": ["split screen", "split"], "handler": "_on_split_toggled"},
+	{"names": ["wind"], "handler": "_on_wind_toggled"},
+	{"names": ["bottles", "bottle"], "handler": "_on_bottles_toggled"},
+	{"names": ["bottle beacon", "bottle beacons", "beacons", "beacon"], "handler": "_on_beacon_toggled"},
+	{"names": ["kraken", "tentacle"], "handler": "_on_kraken_toggled"},
+	{"names": ["kraken slayer", "slayer"], "handler": "_on_slayer_toggled"},
+	{"names": ["whirlpool"], "handler": "_on_whirlpool_toggled"},
+	{"names": ["storm"], "handler": "_on_storm_toggled"},
+	{"names": ["french ship", "french", "pirate ship", "pirates", "pirate"], "handler": "_on_french_toggled"},
+	# Sliders
+	{"names": ["wind speed", "wind strength"], "handler": "_on_speed_changed", "slider": [0.0, 200.0], "scale": 0.01},
+	{"names": ["cannon knockback", "knockback", "recoil"], "handler": "_on_knockback_changed", "slider": [0.0, 10.0]},
+	{"names": ["bottle time"], "handler": "_on_bottle_time_changed", "slider": [1.0, 120.0]},
+	{"names": ["max bottles", "most bottles"], "handler": "_on_max_bottles_changed", "slider": [1.0, 10.0]},
+	{"names": ["middle radius", "whirlpool middle"], "handler": "_on_middle_changed", "slider": [0.5, 4.0]},
+	{"names": ["storm severity", "severity"], "handler": "_on_severity_changed", "slider": [1.0, 4.0]},
+]
+
+var debug: Node = null
+# Counts up each time the story starts or stops. A story that's playing
+# gives up as soon as this changes (it was stopped, or started over).
+var run := 0
+var message: Label
+var message_tween: Tween = null
+
+
+func _ready() -> void:
+	layer = 4  # over the game, under the debug panel
+	add_to_group("story")  # how the debug panel finds it
+	build_message()
+	if GameMode.story:
+		# Story mode is on (it was on before Restart): play from the top, once
+		# the rest of the scene (and split screen) has set itself up.
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		start()
+
+
+# Plays the story from the top (stopping it first if it's already going).
+func start() -> void:
+	GameMode.story = true
+	run += 1
+	debug = get_tree().get_first_node_in_group("debug")  # debug.gd
+	if debug == null:
+		push_warning("Story: no debug panel in the scene, so the story can't change anything.")
+		return
+	play(read_story(), run)
+
+
+# Stops the story where it is, and takes down any message.
+func stop() -> void:
+	GameMode.story = false
+	run += 1
+	if message_tween:
+		message_tween.kill()
+	message.hide()
+
+
+# The names of all the stories in the folder, in alphabetical order
+# ("normal", "storm", ...).
+func story_names() -> PackedStringArray:
+	var names := PackedStringArray()
+	for file_name in DirAccess.get_files_at(stories_folder):
+		if file_name.get_extension() == "txt":
+			names.append(file_name.get_basename())
+	names.sort()
+	return names
+
+
+# The story's lines, with their line numbers: [[number, text], ...].
+func read_story() -> Array:
+	var path := story_file if story_file != "" else stories_folder.path_join(GameMode.story_name + ".txt")
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null and story_file == "" and GameMode.story_name != DEFAULT_STORY:
+		# The story picked last time has gone (renamed or deleted): play the
+		# default one instead, and pick it from now on.
+		push_warning("Story: can't open %s; playing \"%s\" instead." % [path, DEFAULT_STORY])
+		GameMode.story_name = DEFAULT_STORY
+		GameMode.save_setting("story", "name", DEFAULT_STORY)
+		return read_story()
+	if file == null:
+		push_warning("Story: can't open %s." % path)
+		return []
+	var lines := []
+	var number := 0
+	while not file.eof_reached():
+		number += 1
+		var line := file.get_line().split("#")[0].strip_edges()  # drop notes
+		if line != "":
+			lines.append([number, line])
+	return lines
+
+
+# Plays the lines in order, waiting where the story says to.
+# `this_run` is the value of `run` it started with: when that changes, it
+# stops.
+func play(lines: Array, this_run: int) -> void:
+	var index := 0
+	var waited := false  # since the top of the story (see "repeat")
+	while index < lines.size():
+		var number: int = lines[index][0]
+		var line: String = lines[index][1]
+		index += 1
+		var words := words_of(line)
+		var amount = number_in(line)
+		if starts_with_any(words, ["repeat", "again"]):
+			if not waited:
+				push_warning("Story line %d: 'repeat' with no waiting would never end; stopping." % number)
+				return
+			index = 0
+			waited = false
+		elif starts_with_any(words, SAY_WORDS):
+			say(text_after_first_word(line))
+		elif amount != null and (words.size() == 1 or starts_with_any(words, WAIT_WORDS) \
+				or (words.size() == 2 and words[1] in ["s", "sec", "secs", "second", "seconds"])):
+			waited = true
+			await get_tree().create_timer(amount).timeout
+			if run != this_run:
+				return  # stopped (or started over) while waiting
+		elif not do_setting(words, amount, this_run):
+			push_warning("Story line %d: don't understand '%s'; skipped." % [number, line])
+
+
+# Switches or sets the setting named in `words`. False if it names none.
+func do_setting(words: PackedStringArray, amount, this_run: int) -> bool:
+	var setting := find_setting(words)
+	if setting.is_empty():
+		return false
+	var handler: String = setting["handler"]
+	if setting.has("slider"):
+		if amount == null:
+			return false  # a slider needs a number
+		var low: float = setting["slider"][0]
+		var high: float = setting["slider"][1]
+		var value: float = clampf(amount, low, high) * setting.get("scale", 1.0)
+		debug.call(handler, value)
+		return true
+	var on := true
+	for word in words:
+		if word in OFF_WORDS:
+			on = false
+	debug.call(handler, on)
+	if amount != null:
+		# "storm on for 30": switch it back the other way after that long,
+		# without holding up the story (unless the story is stopped first).
+		get_tree().create_timer(amount).timeout.connect(
+			func(): if run == this_run and is_instance_valid(debug): debug.call(handler, not on))
+	return true
+
+
+# The setting whose name appears in `words`. The longest name wins, so
+# "wind speed 150" is the slider, not the wind switch.
+func find_setting(words: PackedStringArray) -> Dictionary:
+	var line := " " + " ".join(words) + " "
+	var best := {}
+	var best_length := 0
+	for setting in SETTINGS:
+		for setting_name: String in setting["names"]:
+			if line.contains(" " + setting_name + " ") and setting_name.length() > best_length:
+				best = setting
+				best_length = setting_name.length()
+	return best
+
+
+# The line in lower case, split into words, punctuation dropped
+# ("Turn ON the storm!" -> ["turn", "on", "the", "storm"]).
+func words_of(line: String) -> PackedStringArray:
+	var clean := ""
+	for character in line.to_lower():
+		clean += character if (character >= "a" and character <= "z") or (character >= "0" and character <= "9") or character == "." else " "
+	# Full stops only count inside numbers ("2.5"), not at the end of a word.
+	var words := PackedStringArray()
+	for word in clean.split(" ", false):
+		word = word.trim_prefix(".").trim_suffix(".")
+		if word != "":
+			words.append(word)
+	return words
+
+
+# The first number in the line ("wait 2.5 seconds" -> 2.5), or null.
+func number_in(line: String):
+	var found := RegEx.create_from_string("\\d+(\\.\\d+)?").search(line)
+	if found == null:
+		return null
+	return found.get_string().to_float()
+
+
+func starts_with_any(words: PackedStringArray, starts: Array) -> bool:
+	var line := " ".join(words) + " "
+	return starts.any(func(prefix: String): return line.begins_with(prefix + " "))
+
+
+# Everything after the first word, as written ("say Beware!" -> "Beware!"),
+# without surrounding quotes.
+func text_after_first_word(line: String) -> String:
+	var space := line.find(" ")
+	var text := line.substr(space + 1).strip_edges() if space >= 0 else ""
+	return text.trim_prefix("\"").trim_suffix("\"")
+
+
+# =============================================================================
+# MESSAGES
+# =============================================================================
+
+# Shows `text` at the top of the screen for "Message Time" seconds.
+func say(text: String) -> void:
+	if message_tween:
+		message_tween.kill()
+	message.text = text
+	message.modulate.a = 1.0
+	message.show()
+	message_tween = create_tween()
+	message_tween.tween_interval(message_time)
+	message_tween.tween_property(message, "modulate:a", 0.0, 0.6)
+	message_tween.tween_callback(message.hide)
+
+
+func build_message() -> void:
+	message = Label.new()
+	message.add_theme_font_size_override("font_size", font_size)
+	message.add_theme_color_override("font_outline_color", Color.BLACK)
+	message.add_theme_constant_override("outline_size", 10)
+	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	message.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	message.position.y = 150  # below the wind and kraken dials and other banners
+	message.hide()
+	add_child(message)

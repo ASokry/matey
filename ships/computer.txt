@@ -1,0 +1,26 @@
+# THE COMPUTER'S SHIP
+# In a one player game, Player 2's ship is sailed by the computer. This file
+# sets it up: one setting per line, the name and then its value. Capitals
+# don't matter, and anything after a # is a note that's skipped. A setting
+# left out keeps the normal value (the same as your ship).
+#
+#   top speed    : how fast it can sail, in units a second. Normal: 4.
+#   cannon power : how many hits each of its cannonballs does. Normal: 1.
+#   color        : its sails and flags. A colour name (red, blue, green,
+#                  gold, purple, orange, black, white, dark green...) or a
+#                  hex code like #3080ff.
+#   personality  : how it behaves:
+#                    aggressive : comes straight for you and fires broadsides
+#                    friendly   : sails along beside you and never fires
+#                                 first; hit it and it fights back for 20
+#                                 seconds
+#                    explorer   : roams the sea picking up bottles and leaves
+#                                 you alone, unless you hit it: then it
+#                                 fights back for 20 seconds
+#                  The debug menu's "Computer" list can change it during a
+#                  game.
+
+top speed 4
+cannon power 1
+color #4080ff
+personality explorer

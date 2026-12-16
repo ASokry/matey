@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://tentacle.gd" id="1_tentacle"]
+[ext_resource type="Script" path="res://scripts/tentacle.gd" id="1_tentacle"]
 [ext_resource type="PackedScene" path="res://models/quaternius/tentacle.glb" id="2_model"]
 
 [sub_resource type="CapsuleShape3D" id="Shape"]
