@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dxemfmn5spens"
-path.s3tc="res://.godot/imported/skybox.jpg-b08558aeb7bac4cc0afd4d9f85c5739d.s3tc.ctex"
+uid="uid://dedicdssrpjf8"
+path.s3tc="res://.godot/imported/Panorama_Ocean.png-a5efd01674214103799bbbe5e9c8a17c.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://skybox.jpg"
-dest_files=["res://.godot/imported/skybox.jpg-b08558aeb7bac4cc0afd4d9f85c5739d.s3tc.ctex"]
+source_file="res://Panorama_Ocean.png"
+dest_files=["res://.godot/imported/Panorama_Ocean.png-a5efd01674214103799bbbe5e9c8a17c.s3tc.ctex"]
 
 [params]
 

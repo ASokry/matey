@@ -609,7 +609,7 @@ func fire_cannon(direction: Vector3) -> void:
 	ball.set_meta("power", cannon_power)  # hits it does (see _on_hitbox_body_entered)
 	ball.water_level = water.water_height  # where it sinks (cannonball.gd)
 	SMOKE_TRAIL.attach(ball)
-	Audio.play_sfx_3d("placeholder_cannon", ball.global_position)  # sound: audio/sfx/placeholder_cannon.*
+	Audio.play_sfx_3d("cannon_fire", ball.global_position)  # sound: audio/sfx/FILE_NAME.*
 	# Tidy up: remove it after a while so they don't pile up.
 	get_tree().create_timer(cannonball_lifetime).timeout.connect(ball.queue_free)
 	# Recoil: the ship is shoved the opposite way to the shot. Added on top of
@@ -833,7 +833,7 @@ func take_hit(where: Vector3, attacker: Node3D = null) -> void:
 		last_attacker = attacker
 	hits += 1
 	hit_flash()
-	Audio.play_sfx_3d("placeholder_hit_wood", where)  # sound: audio/sfx/placeholder_hit_wood.*
+	Audio.play_sfx_3d("hit_wood", where)  # sound: audio/sfx/FILE_NAME.*
 	# Splinters: reuse the water's splash effect at the point of impact.
 	if water.splash_scene:
 		var splinters = water.splash_scene.instantiate()
@@ -930,7 +930,7 @@ func turn_back() -> void:
 func sink() -> void:
 	sinking = true
 	trail.emitting = false
-	Audio.play_sfx_3d("placeholder_burning", global_position)  # sound: audio/sfx/placeholder_burning.*
+	Audio.play_sfx_3d("burning", global_position)  # sound: audio/sfx/FILE_NAME.*
 	sank.emit()
 
 	var fire := make_fire()

@@ -33,17 +33,17 @@ extends Node
 
 ## Music that starts when the game launches (a file name in audio/music/).
 ## Leave "" for none.
-const DEFAULT_MUSIC := "placeholder_pirates"
+const DEFAULT_MUSIC := "pirate_indenture"
 ## Ambient loops that start when the game launches (file names in audio/ambience/).
 ## You can have several at once, e.g. ["waves", "gulls"].
-const DEFAULT_AMBIENCE := ["placeholder_waves"]
+const DEFAULT_AMBIENCE := ["waves"]
 ## Start the music and ambience automatically on launch.
 const AUTO_START := true
 
 ## Starting volumes from 0.0 (silent) to 1.0 (full).
 const START_VOLUMES := {
 	"Master": 1.0,
-	"Music": 0.6,
+	"Music": 0.5,
 	"Ambience": 0.6,
 	"SFX": 1.0,
 }
