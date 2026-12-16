@@ -229,7 +229,7 @@ func make_rumble() -> void:
 	rumble = AudioStreamPlayer3D.new()
 	rumble.stream = stream
 	rumble.bus = "Ambience"
-	rumble.unit_size = radius * 10.0  # adjust volume based on radius
+	rumble.unit_size = radius * 8.0  # adjust volume based on radius
 	add_child(rumble)
 
 
