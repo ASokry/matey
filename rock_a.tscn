@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://d12d16jtsy3mv"]
 
 [ext_resource type="Script" path="res://rock.gd" id="1_rock"]
-[ext_resource type="PackedScene" path="res://models/kenney_pirate_kit/rocks-a.glb" id="2_model"]
+[ext_resource type="PackedScene" uid="uid://bmidwpo7hyo2h" path="res://models/kenney_pirate_kit/rocks-a.glb" id="2_model"]
 
-[node name="Rock" type="Node3D"]
+[node name="Rock" type="Node3D" unique_id=634153879]
 script = ExtResource("1_rock")
 
-[node name="Model" parent="." instance=ExtResource("2_model")]
+[node name="Model" parent="." unique_id=2036527460 instance=ExtResource("2_model")]

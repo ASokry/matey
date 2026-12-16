@@ -41,8 +41,8 @@ extends CanvasLayer
 ##                 be dragged under and damaged ("Middle Radius" in
 ##                 whirlpool.gd), 0.5 to 4; 1.5 at the start.
 ##
-## Use the mouse on the panel. Its controls never take the keyboard, so the
-## arrow keys keep sailing Player 1 while it's open. Each time it opens, it
+## Use the mouse on the panel. Its controls never take the keyboard, so both
+## players keep sailing while it's open (the arrow keys included). Each time it opens, it
 ## reads the game's current settings, so it always shows what's in play.
 ## Settings last until the game restarts (Restart reloads everything).
 ##

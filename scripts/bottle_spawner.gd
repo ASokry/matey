@@ -22,7 +22,7 @@ extends Node3D
 ##   Add a Node3D to the main scene and put this script on it.
 
 ## What gets dropped.
-@export var bottle_scene: PackedScene = preload("res://bottle.tscn")
+@export var bottle_scene: PackedScene = preload("res://scenes/bottle.tscn")
 ## Drop bottles or not. Starts off; the debug panel switches it.
 @export var enabled := false:
 	set(on):

@@ -215,7 +215,7 @@ func set_strength(value: float) -> void:
 # A flat square on the water, as wide as the whirlpool, drawn by the shader.
 func make_disc() -> void:
 	material = ShaderMaterial.new()
-	material.shader = preload("res://whirlpool.gdshader")
+	material.shader = preload("res://shaders/whirlpool.gdshader")
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2(radius * 2.0, radius * 2.0)
 	mesh.material = material

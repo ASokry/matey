@@ -10,15 +10,15 @@
 [ext_resource type="Script" uid="uid://dmwiioflbxia5" path="res://scripts/wind.gd" id="8_choun"]
 [ext_resource type="Script" uid="uid://dth4ltxc44g2v" path="res://scripts/restart.gd" id="9_choun"]
 [ext_resource type="Script" uid="uid://drk12prnp3ym0" path="res://scripts/fullscreen.gd" id="10_0ld40"]
-[ext_resource type="Script" uid="uid://cp0wssjbc0kfm" path="res://exit.gd" id="11_exit"]
-[ext_resource type="Script" uid="uid://cj1a10j6w4nhs" path="res://debug.gd" id="12_debug"]
-[ext_resource type="PackedScene" path="res://island.tscn" id="13_island"]
-[ext_resource type="Script" uid="uid://dmo5wkag5uhxo" path="res://bottle_spawner.gd" id="14_bottles"]
-[ext_resource type="PackedScene" path="res://rock_a.tscn" id="15_rock_a"]
-[ext_resource type="PackedScene" path="res://rock_b.tscn" id="16_rock_b"]
-[ext_resource type="PackedScene" path="res://rock_c.tscn" id="17_rock_c"]
-[ext_resource type="Script" uid="uid://b3ifiydxq72de" path="res://kraken.gd" id="18_kraken"]
-[ext_resource type="Script" path="res://whirlpool.gd" id="19_whirlpool"]
+[ext_resource type="Script" uid="uid://cp0wssjbc0kfm" path="res://scripts/exit.gd" id="11_exit"]
+[ext_resource type="Script" uid="uid://cj1a10j6w4nhs" path="res://scripts/debug.gd" id="12_debug"]
+[ext_resource type="PackedScene" path="res://scenes/island.tscn" id="13_island"]
+[ext_resource type="Script" uid="uid://dmo5wkag5uhxo" path="res://scripts/bottle_spawner.gd" id="14_bottles"]
+[ext_resource type="PackedScene" path="res://scenes/rock_a.tscn" id="15_rock_a"]
+[ext_resource type="PackedScene" path="res://scenes/rock_b.tscn" id="16_rock_b"]
+[ext_resource type="PackedScene" path="res://scenes/rock_c.tscn" id="17_rock_c"]
+[ext_resource type="Script" uid="uid://b3ifiydxq72de" path="res://scripts/kraken.gd" id="18_kraken"]
+[ext_resource type="Script" uid="uid://bn0s2piedh5vw" path="res://scripts/whirlpool.gd" id="19_whirlpool"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_efxa6"]
 panorama = ExtResource("1_choun")
@@ -187,7 +187,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2, 0)
 shape = SubResource("BoxShape3D_h45xw")
 
 [node name="Boat" type="Node3D" parent="." unique_id=1716522829 node_paths=PackedStringArray("water")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.05, 0)
 script = ExtResource("6_choun")
 water = NodePath("../WaterVolume")
 
@@ -203,7 +203,7 @@ process_material = SubResource("ParticleProcessMaterial_h45xw")
 draw_pass_1 = SubResource("SphereMesh_80iay")
 
 [node name="Blue" type="Node3D" parent="." unique_id=1167129338 node_paths=PackedStringArray("water")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.05, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
 script = ExtResource("6_choun")
 water = NodePath("../WaterVolume")
 player = 2
@@ -257,5 +257,5 @@ transform = Transform3D(0.6, 0, 1.0392, 0, 1.2, 0, -1.0392, 0, 0.6, 22, -1.5, 14
 script = ExtResource("18_kraken")
 water = NodePath("../WaterVolume")
 
-[node name="Whirlpool" type="Node3D" parent="."]
+[node name="Whirlpool" type="Node3D" parent="." unique_id=1626171556]
 script = ExtResource("19_whirlpool")

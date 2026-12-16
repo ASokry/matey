@@ -20,14 +20,16 @@ sinks.
 
 | | Player 1 | Player 2 | Controller (either player) |
 |---|---|---|---|
-| Sail forward | Up arrow | W | Left stick up, D-pad up, right trigger |
-| Back the sails (slow reverse) | Down arrow | S | Left stick down, D-pad down, left trigger |
-| Turn left | Left arrow | A | Left stick left, D-pad left |
-| Turn right | Right arrow | D | Left stick right, D-pad right |
-| Fire left cannons | , (comma) | Z | Left shoulder (LB / L1) |
-| Fire right cannons | . (period) | X | Right shoulder (RB / R1) |
+| Sail forward | W | Up arrow | Left stick up, D-pad up, right trigger |
+| Back the sails (slow reverse) | S | Down arrow | Left stick down, D-pad down, left trigger |
+| Turn left | A | Left arrow | Left stick left, D-pad left |
+| Turn right | D | Right arrow | Left stick right, D-pad right |
+| Fire left cannons | Z | , (comma) | Left shoulder (LB / L1) |
+| Fire right cannons | X | . (period) | Right shoulder (RB / R1) |
 
-The first controller plugged in is Player 1 and the second is Player 2.
+Player 1 (white sails) starts on the left and Player 2 (blue sails) on the
+right, matching their sides of the keyboard. The first controller plugged in
+is Player 1 and the second is Player 2.
 The cannons fire out of the **sides** of the ship, so turn side-on to aim.
 
 ### Other keys
@@ -79,8 +81,8 @@ These all start **switched off**. Turn them on from the debug menu.
 ## The debug menu
 
 Press **1** to open the debug menu in the top-left corner, and **1** again
-to close it. Use the mouse on it. While it's open, the arrow keys still sail
-Player 1. Settings last until you press Restart, except Split screen.
+to close it. Use the mouse on it. While it's open, both players can still
+sail. Settings last until you press Restart, except Split screen.
 
 | Setting | What it does |
 |---|---|

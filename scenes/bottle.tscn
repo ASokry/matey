@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://bottle.gd" id="1_bottle"]
+[ext_resource type="Script" path="res://scripts/bottle.gd" id="1_bottle"]
 [ext_resource type="PackedScene" path="res://models/kenney_pirate_kit/bottle.glb" id="2_model"]
 
 [sub_resource type="CapsuleShape3D" id="Shape"]

@@ -206,12 +206,15 @@ extends Node3D
 # others) work as soon as they're plugged in.
 #
 #                player 1          player 2          controller (either player)
-#   forward      Up arrow          W                 left stick up, D-pad up, right trigger
-#   back         Down arrow        S                 left stick down, D-pad down, left trigger
-#   left         Left arrow        A                 left stick left, D-pad left
-#   right        Right arrow       D                 left stick right, D-pad right
-#   fire_left    , (comma)         Z                 left shoulder (LB / L1)
-#   fire_right   . (period)        X                 right shoulder (RB / R1)
+#   forward      W                 Up arrow          left stick up, D-pad up, right trigger
+#   back         S                 Down arrow        left stick down, D-pad down, left trigger
+#   left         A                 Left arrow        left stick left, D-pad left
+#   right        D                 Right arrow       left stick right, D-pad right
+#   fire_left    Z                 , (comma)         left shoulder (LB / L1)
+#   fire_right   X                 . (period)        right shoulder (RB / R1)
+#
+# Player 1 is on the left of the keyboard (and starts on the left of the
+# screen); Player 2 is on the right.
 #
 # To change a key, edit the tables below. To add a key, add it to the list.
 # The stick and triggers are analog: push a little to go or turn slowly.
@@ -221,12 +224,12 @@ extends Node3D
 # Settings > Input Map, and this script will leave yours alone.
 const KEYBOARD := {
 	1: {
-		"forward": [KEY_UP], "back": [KEY_DOWN], "left": [KEY_LEFT], "right": [KEY_RIGHT],
-		"fire_left": [KEY_COMMA], "fire_right": [KEY_PERIOD],
-	},
-	2: {
 		"forward": [KEY_W], "back": [KEY_S], "left": [KEY_A], "right": [KEY_D],
 		"fire_left": [KEY_Z], "fire_right": [KEY_X],
+	},
+	2: {
+		"forward": [KEY_UP], "back": [KEY_DOWN], "left": [KEY_LEFT], "right": [KEY_RIGHT],
+		"fire_left": [KEY_COMMA], "fire_right": [KEY_PERIOD],
 	},
 }
 # For each control: controller buttons, and stick/trigger axes as

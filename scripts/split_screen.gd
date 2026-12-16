@@ -136,7 +136,7 @@ func make_half(player: int) -> SubViewportContainer:
 	view.screen_space_aa = get_viewport().screen_space_aa
 	container.add_child(view)
 
-	var camera := preload("res://split_camera.gd").new() as Camera3D
+	var camera := preload("res://scripts/split_camera.gd").new() as Camera3D
 	camera.ship = ship_for(player)
 	view.add_child(camera)
 	camera.current = true  # the camera for this half (each SubViewport has its own)
