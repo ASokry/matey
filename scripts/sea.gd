@@ -17,7 +17,7 @@ const OPEN_WATER_DEPTH := 1.4
 ## from the tops of the rocks to the seabed.
 const RAY_TOP := 10.0
 const RAY_BOTTOM := -20.0
-## A ray may pass through this many floating things (cannonballs, bottles)
+## A ray may pass through this many floating things (bottles, cannonballs)
 ## before giving up.
 const MAX_FLOATING_IN_THE_WAY := 4
 

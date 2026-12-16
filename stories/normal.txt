@@ -1,0 +1,63 @@
+# NORMAL
+#
+# A story for Story mode (switched on in the debug menu, which also picks
+# which story). It plays one line at a time, from the top. This file's name
+# is the story's name: "normal". To make another story, add another .txt
+# file to this folder.
+#
+# Write it in plain English, one thing per line. Anything after a # is a
+# note and is skipped.
+#
+#   20                      a number on its own: wait 20 seconds
+#   wait 20 seconds         the same
+#   storm on                switch something on (or just "storm")
+#   turn off the storm      switch it off
+#   kraken on for 30        on, then off again 30 seconds later
+#                           (the story doesn't wait for it)
+#   storm severity 3        set a slider to a number
+#   say Beware!             show a message on screen
+#   repeat                  start again from the top
+#
+# A number means seconds, except when setting a slider.
+#
+# Switches: split screen, wind, bottles, bottle beacon, kraken,
+#           kraken slayer, whirlpool, storm, french ship
+# Sliders:  wind speed (percent, 100 = normal), cannon knockback,
+#           bottle time (seconds), max bottles, middle radius,
+#           storm severity (1 to 4)
+
+say Calm seas, captains. Fight well!
+20
+
+say The wind is picking up...
+wind on
+wind speed 120
+25
+
+say Messages in bottles! Red heals, blue speeds, yellow shields.
+bottle beacon on
+bottles on
+bottle time 15
+30
+
+say Something stirs beneath the waves...
+kraken slayer on
+kraken on
+45
+
+say Storm clouds gather!
+storm severity 3
+storm on
+40
+
+say Waterspouts! Keep clear!
+storm severity 4
+30
+
+say A French ship approaches...
+french ship on
+60
+
+say The storm passes.
+storm off
+whirlpool on for 30

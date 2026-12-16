@@ -18,6 +18,10 @@
 [ext_resource type="PackedScene" path="res://scenes/rock_c.tscn" id="17_rock_c"]
 [ext_resource type="Script" uid="uid://b3ifiydxq72de" path="res://scripts/kraken.gd" id="18_kraken"]
 [ext_resource type="Script" uid="uid://bn0s2piedh5vw" path="res://scripts/whirlpool.gd" id="19_whirlpool"]
+[ext_resource type="Script" path="res://scripts/french_ship_spawner.gd" id="20_french"]
+[ext_resource type="Script" uid="uid://ct76slsf0cpxh" path="res://scripts/game_mode.gd" id="21_mode"]
+[ext_resource type="Script" uid="uid://dggnjddyan8cs" path="res://scripts/storm.gd" id="22_storm"]
+[ext_resource type="Script" path="res://scripts/story.gd" id="23_story"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_efxa6"]
 panorama = ExtResource("1_choun")
@@ -255,3 +259,17 @@ water = NodePath("../WaterVolume")
 
 [node name="Whirlpool" type="Node3D" parent="." unique_id=1626171556]
 script = ExtResource("19_whirlpool")
+
+[node name="FrenchShip" type="Node3D" parent="." node_paths=PackedStringArray("water")]
+script = ExtResource("20_french")
+water = NodePath("../WaterVolume")
+
+[node name="GameMode" type="Node" parent="."]
+script = ExtResource("21_mode")
+
+[node name="Storm" type="Node3D" parent="." node_paths=PackedStringArray("water")]
+script = ExtResource("22_storm")
+water = NodePath("../WaterVolume")
+
+[node name="Story" type="CanvasLayer" parent="."]
+script = ExtResource("23_story")

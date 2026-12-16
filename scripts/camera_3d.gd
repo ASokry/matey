@@ -3,7 +3,9 @@ extends Camera3D
 ##
 ## FOLLOWING
 ##   The camera follows every node in the "ships" group (each ship adds itself
-##   in boat.gd).
+##   in boat.gd), except the computer's French ship (french_ship.gd) while
+##   it's peaceful: it may be off across the sea. Once it hoists the Jolly
+##   Roger it's in the fight, and the camera keeps it in view too.
 ##     One ship  : rides behind it like a chase camera, swinging round as it turns.
 ##     Two or more: looks at the middle of the group from a fixed direction
 ##                  (from +Z, the side the scene starts viewed from), pulling
@@ -36,7 +38,7 @@ var placed := false
 # Runs on the physics tick, the same tick the ships move on. Following at a
 # different rate would make the ships jitter on screen.
 func _physics_process(delta: float) -> void:
-	var ships := get_tree().get_nodes_in_group("ships")
+	var ships := get_tree().get_nodes_in_group("ships").filter(is_in_the_fight)
 	if ships.is_empty():
 		return
 
@@ -61,6 +63,11 @@ func _physics_process(delta: float) -> void:
 		# makes the glide feel the same at any frame rate.
 		global_position = global_position.lerp(target, 1.0 - exp(-follow_smoothness * delta))
 	look_at(focus + Vector3.UP * look_height)
+
+
+# A player's ship, or the French ship once it has turned pirate.
+func is_in_the_fight(ship: Node3D) -> bool:
+	return ship.player > 0 or ship.get("hostile") == true
 
 
 # The spot behind and above one ship, based on which way it's facing.

@@ -13,7 +13,8 @@ extends Node3D
 ##                 In the very middle (`middle_radius`) a ship dips below
 ##                 the surface and takes a hit, at most one every 2 seconds
 ##                 (boat.gd asks is_in_middle()).
-##     Floating things (cannonballs, bottles): carried round and pulled in.
+##     Floating things (bottles): carried round and pulled in. (Cannonballs
+##                 sink as soon as they hit the water, see cannonball.gd.)
 ##   The whirlpool itself drifts slowly from one open-water spot to another,
 ##   never over the island or the rocks.
 ##

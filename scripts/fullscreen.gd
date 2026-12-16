@@ -2,7 +2,7 @@ extends CanvasLayer
 ## Switches the game between a window and full screen.
 ##
 ## HOW TO SWITCH
-##   Press F (or F11), or click the small square button in the top-right
+##   Press F11, or click the small square button in the top-right
 ##   corner. Press again (or Esc in a web browser) to go back to a window.
 ##   Works on desktop and in the web build. A browser only allows full screen
 ##   right after a key press or click, which is exactly when this asks for it.
@@ -10,9 +10,10 @@ extends CanvasLayer
 ## HOW TO USE
 ##   Add a CanvasLayer node to the main scene and put this script on it.
 
-## Keys that switch full screen on and off. (F11 alone doesn't work on most
-## Macs, where it shows the desktop, so F is the main one.)
-const KEYS := [KEY_F, KEY_F11]
+## Keys that switch full screen on and off. (F used to be here too, but it's
+## now Player 1's fire-left key. F11 doesn't work on most Macs, where it
+## shows the desktop: use the button there.)
+const KEYS := [KEY_F11]
 ## How far the button sits in from the top-right corner, in pixels.
 const MARGIN := 12.0
 
