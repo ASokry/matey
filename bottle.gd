@@ -100,6 +100,7 @@ func pick_up(ship: Node3D) -> void:
 	taken = true
 	ship.heal(repair)
 	show_popup(ship)
+	Audio.play_sfx_3d("pickup", ship.global_position)
 	queue_free()
 
 

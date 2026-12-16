@@ -26,24 +26,39 @@ License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/z
 
 ## Sounds
 
-**Cannon fire sound** (`audio/sfx/cannon_fire.wav`)
+**Cannon fire sfx** (`audio/sfx/cannon_fire.wav`)
 Cannon5.wav by [Isaac200000](https://freesound.org/s/184651/), from
 [freesound](https://freesound.org)
 License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
 
-**Wood fire sound** (`audio/sfx/burning.wav`)
+**Wood fire sfx** (`audio/sfx/burning.wav`)
 wood fire 1 by [TimBahrij](https://freesound.org/s/191579/), from
 [freesound](https://freesound.org)
 License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
 
-**Hit wood sound** (`audio/sfx/hit_wood.wav`)
+**Hit wood sfx** (`audio/sfx/hit_wood.wav`)
 R09-50-Explosion with Debris by [craigsmith](https://freesound.org/s/483278/), from
 [freesound](https://freesound.org)
 License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
 
-**Splash sound** (`audio/sfx/splash.wav`)
+**Splash sfx** (`audio/sfx/splash.wav`)
 Water Splash by [felix](https://freesound.org/s/434978/), from
 [freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
+**Pickup sfx** (`audio/sfx/pickup.wav`)
+Game Pickup by [IENBA](https://freesound.org/s/698768/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
+**Waves ambience** (`audio/ambience/waves.ogg`)
+Sea Waves Ambience by [BROOT](https://brooto.itch.io/gentle-sea-waves), from
+[itch](https://itch.io)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
+**Pirate indenture music** (`audio/music/pirate_indenture.ogg`)
+Pirate Indenture by [Eldritch Grim](https://opengameart.org/node/160257), from
+[opengameart](https://opengameart.org)
 License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
 
 Thank you, Kenney and Quaternius!
