@@ -1,7 +1,12 @@
 extends Camera3D
-## The game camera. It follows both ships.
+## The game camera. It follows both ships; in a 1 player game, yours.
 ##
-## FOLLOWING
+## 1 PLAYER (game_mode.gd)
+##   It chases Player 1's ship alone, riding behind it and swinging round as
+##   it turns, so "forward" is always up the screen, like a split screen
+##   half. The computer's ship isn't kept in view.
+##
+## FOLLOWING (2 players)
 ##   The camera follows every node in the "ships" group (each ship adds itself
 ##   in boat.gd), except the computer's French ship (french_ship.gd) while
 ##   it's peaceful: it may be off across the sea. Once it hoists the Jolly
@@ -39,6 +44,10 @@ var placed := false
 # different rate would make the ships jitter on screen.
 func _physics_process(delta: float) -> void:
 	var ships := get_tree().get_nodes_in_group("ships").filter(is_in_the_fight)
+	if GameMode.players == 1:
+		var yours := ships.filter(func(ship): return ship.player == 1)
+		if not yours.is_empty():
+			ships = yours  # chase only your ship
 	if ships.is_empty():
 		return
 

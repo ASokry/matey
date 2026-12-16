@@ -51,9 +51,9 @@ extends Node3D
 		if is_inside_tree():
 			for bottle in get_tree().get_nodes_in_group("pickups"):
 				bottle.set_beacon(on)
-## Bottles land somewhere within this distance of the middle of the sea
-## (the sea is 60 x 60, so 24 keeps them off the very edge).
-@export var spread := 24.0
+## Bottles land somewhere within this distance of the middle of the sea.
+## The whole sea, keeping off the walls (see sea.gd).
+@export var spread := Sea.SPOT_EXTENT
 ## Never closer than this to a ship.
 @export var min_distance_from_ships := 6.0
 ## How high above the water it's dropped from (high enough to splash).

@@ -1,0 +1,22 @@
+# KRAKEN AMBUSH
+# A calm start, then the kraken wakes. Later the wind picks up and a
+# whirlpool comes and goes for 30 seconds. Then the whole story repeats.
+# (How to write a story: see the notes at the top of normal.txt.)
+
+say Calm seas, captains.
+30
+
+# The kraken's green timer starts counting down when it's switched on.
+say Something stirs below... watch the green timer!
+kraken on
+90
+
+say The wind picks up!
+wind on
+wind speed 150
+30
+
+whirlpool on for 30
+30
+
+repeat

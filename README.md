@@ -1,244 +1,158 @@
 # matey
 
-A pirate ship battle for one keyboard (or two controllers), made in Godot
-4.8, for one player against the computer or two players against each other.
-Sail around the sea, fire your cannons broadside, and be the last ship
-afloat.
+A pirate ship battle made in Godot 4.8: one player against the computer, or
+two players on one keyboard. Fire broadsides and be the last ship afloat.
 
-## Running the game
+## Running it
 
-- **In Godot:** open this folder in Godot 4.8 and press **F5** (Play).
-- **In a browser:** the web build is in `web/`. It has to be opened through a
-  web server, not straight from the file (for example, open `web/index.html`
-  from a local server).
+- **Godot:** open this folder in Godot 4.8 and press **F5**.
+- **Browser:** serve the `web/` folder from a web server and open
+  `index.html` (opening the file directly won't work).
 
-## How to play
+## Starting a game
 
-### The start menu
+| Key | Mode |
+|---|---|
+| **1** | Single player: you against a ship the computer sails. The camera follows your ship. |
+| **2** | Two players, split screen. Starts by itself after **5 seconds**. |
 
-The game opens on the title screen and waits there for you to choose:
+You can also choose with the arrow keys and Enter, Space or A. Restart keeps the
+same mode.
 
-- **single player** (press **1**): you sail Player 1's ship against the
-  computer's French ship (see [The French ship](#extra-hazards-and-pickups)).
-  It's peaceful at first, then hoists the Jolly Roger and comes for you.
-  Sink it to win.
-- **2 Players** (press **2**), the normal game: Player 1 against Player 2,
-  in split screen. Each player sails one ship; hit the other ship with
-  cannonballs until it sinks.
+## Controls
 
-The key counts when you let go of it. You can also pick a button with the
-arrow keys or joystick and press Enter, Space or A. If nobody chooses within
-**5 seconds**, the normal 2 player game starts by itself; pressing any other
-key starts the countdown over. Restart keeps the same mode.
-
-### Controls
-
-| | Player 1 | Player 2 | Controller (either player) |
+| | Player 1 | Player 2 | Controller |
 |---|---|---|---|
-| Sail forward | W | Up arrow | Left stick up, D-pad up, right trigger |
-| Back the sails (slow reverse) | S | Down arrow | Left stick down, D-pad down, left trigger |
-| Turn left | A | Left arrow | Left stick left, D-pad left |
-| Turn right | D | Right arrow | Left stick right, D-pad right |
-| Fire left cannons | F | K | Left shoulder (LB / L1) |
-| Fire right cannons | G | L | Right shoulder (RB / R1) |
+| Sail forward | W | Up | Left stick / D-pad up, right trigger |
+| Slow reverse | S | Down | Left stick / D-pad down, left trigger |
+| Turn | A / D | Left / Right | Left stick / D-pad |
+| Fire left / right | F / G | K / L | LB / RB |
 
-Player 1 (white sails) starts on the left and Player 2 (blue sails) on the
-right, matching their sides of the keyboard. The first controller plugged in
-is Player 1 and the second is Player 2.
-The cannons fire out of the **sides** of the ship, so turn side-on to aim.
+Player 1 has white sails and starts on the left; Player 2 has blue sails and
+starts on the right. Cannons fire out of the **sides**, so turn side-on to aim.
 
-### Other keys
-
-| Key | What it does |
+| Other keys | |
 |---|---|
-| **F11**, or the button in the top-right corner | Full screen on/off (F11 doesn't work on most Macs: use the button) |
-| **1** | Open or close the debug menu (see below) |
-| **1 and 2 held together** | Quit the game (works anywhere, including the start menu) |
+| **F11** or the top-right button | Full screen (use the button on most Macs) |
+| **1** | Debug menu |
+| **1 + 2** together | Quit, from anywhere |
 
-### Rules
+## Rules
 
-- **Damage:** a ship sinks after **6 hits**. On the 3rd hit its rear sail
-  comes down, and on the 5th the front sail goes. Each lost sail makes the
-  ship slower, but it can always turn.
-- **Ramming:** sailing into the other ship's **side** at speed does 1 hit to
-  the ship that's struck. Bow-to-bow or bow-to-stern bumps do no damage.
-- **Recoil:** every shot pushes your ship sideways, away from the side that
-  fired.
-- **Land:** ships can't sail onto the island or the rocks.
-- **Winning:** when a player's ship sinks (or, in a 1 player game, the
-  French ship), the game says who won and shows a **Restart** button (click it, or press Enter or Space) to start a new
-  battle.
+- **6 hits** sink a ship. The rear sail falls at 3 hits and the front sail
+  at 5, each making the ship slower.
+- **Ramming** another ship's side at speed does 1 hit to that ship.
+- **Recoil:** each shot pushes your ship away from the side that fired.
+- The sea is 180 × 180, ringed by walls and dotted with islands and
+  rocks. Ships can't sail through the walls or onto the islands or rocks,
+  and the walls stop cannonballs.
+- The last player ship afloat wins; press **Restart** to play again.
 
-## Extra hazards and pickups
+## The computer's ship
 
-These all start **switched off**, except the bottles, which are on from the start. Turn them on and off from the debug menu.
-
-- **Wind:** the arrow at the top shows where the wind is blowing. Half of a
-  ship's speed is its own; the other half comes from the wind. Straight into
-  the wind you make about half speed; with the wind on your side or behind
-  you at an angle, full speed. So zigzagging is quicker than heading
-  straight upwind. The wind also pushes ships a little sideways.
-- **Messages in bottles:** bottles drop into the sea now and then, each with
-  a beam of light in its colour. Sail into one to pick it up:
-  - **Red:** repairs 1 hit (even past full health), which can put a fallen
-    sail back up.
-  - **Blue:** your ship sails **50% faster** for 30 seconds.
-  - **Yellow:** your ship takes **no damage** from anything for 30 seconds.
-
-  While a blue or yellow bottle's effect lasts, your ship glows softly in
-  that colour, and the glow blinks for the last 3 seconds before it wears
-  off. Picking up the same colour again starts its 30 seconds over, and you
-  can have both at once.
-- **The kraken:** a green timer at the top counts down (1 minute at first,
-  then 2 minutes between visits). At zero, a tentacle rises near the ships.
-  - If nobody touches it, it feels around for a while, then sinks back
-    down. If it touches a ship, it strikes once (1 hit) and leaves.
-  - It has 10 HP: a cannonball does 1 damage and ramming it does 2. Once
-    it's hit, it chases the last ship that hit it and strikes every 2
-    seconds until it sinks a ship or is beaten.
-  - Beating it switches the kraken off.
-- **Whirlpool:** a swirling whirlpool drifts around the sea, dragging ships,
-  cannonballs and bottles round and in. In its very middle a ship is pulled
-  under the surface and takes 1 hit every 2 seconds. At full sail you can
-  break free.
-- **Storm:** builds up in stages, one every 12 seconds, as far as the
-  storm's **severity** (1 to 4):
-  1. **Clouds and rain:** the sky darkens, clouds roll in and it rains.
-  2. **Swirling winds:** the wind gets stronger and gustier and keeps
-     turning round (the wind arrow shows it). The sea gets rough.
-  3. **Lightning and thunder:** bolts strike every few seconds. Most hit the
-     sea, but now and then one hits a ship for **1 hit**.
-  4. **Waterspout:** now and then a waterspout forms and drifts around the
-     sea. Sail into it and your ship is lifted up, spun round and thrown
-     across the sea, taking **1 hit** when it lands. You can't steer or
-     fire while you're in the air. Stay clear!
-- **The French ship:** a third ship, sailed by the computer, appears away
-  from the players flying French colours: blue, white and red flags, and
-  sails striped like the French flag. At
-  first it ignores everyone and cruises around the sea. After 30 seconds it
-  **hoists the Jolly Roger**: black flags, dark sails, and a banner across
-  the screen. Then it hunts the nearest player, firing broadsides, until
-  that ship sinks (then it goes after the other one) or it's sunk itself.
-  It takes **10 hits** to sink and follows the same rules as your ships
-  (wind, ramming, land). It doesn't count towards winning: the battle is
-  still won by the last player afloat.
-
-## Story mode
-
-A story is a script for a battle. Instead of everything being on (or off)
-from the first second, a story decides **what happens and when**: it can
-start the battle calm, bring in the wind a minute later, warn the players
-with a message, send the kraken, build a storm, and finally send the French
-pirates. The same sea and the same ships give a different battle each
-time, depending on the story.
-
-### What a story can be
-
-A story is just a list of things that happen, so it can be almost anything
-the game can do:
-
-- **A slow build-up:** start simple and add one hazard at a time, so the
-  battle gets harder the longer it lasts.
-- **A themed event:** a whole battle around one thing, such as a storm that
-  gathers, rages and passes, or a sea full of bottles and a kraken.
-- **A boss fight:** a quiet start, a warning, then the French ship hoists the
-  Jolly Roger.
-- **A tutorial:** messages that explain each thing as it appears ("Sail into
-  a bottle to pick it up!"), with time to try it before the next one.
-- **A short burst:** a hazard that comes and goes, such as a whirlpool for
-  30 seconds or the kraken for a minute.
-- **Endless play:** `repeat` at the end starts the story again from the top,
-  so the cycle never stops.
-
-### The stories that come with the game
-
-Stories are text files in the **`stories/`** folder, and each file's name is
-the story's name.
-
-- **normal** (`stories/normal.txt`): builds up over about four minutes: wind,
-  then bottles, the kraken, a storm, waterspouts and finally the French ship.
-- **storm** (`stories/storm.txt`): switches split screen on, then after a calm
-  minute a storm builds all the way to waterspouts, rages for 40 seconds and
-  dies away a stage at a time. Over in about three minutes.
-
-A story plays from the top when it starts, and again from the top after
-Restart. Whatever it has switched on stays on until it switches it off.
-
-### Writing a story
-
-Open a story in any text editor, or make a new `.txt` file in `stories/`
-to add a story of your own. Write it in plain English, one thing per line,
-from top to bottom. Capitals and full stops don't matter, and anything
-after a `#` is a note that's skipped.
-
-Here's a short one:
+In single player the computer sails Player 2's ship by the same rules as
+yours. Set it up in **`ships/computer.txt`**:
 
 ```
-# A kraken ambush
-say Calm seas, captains.
-30
-say Something stirs below... watch the green timer!
+top speed 4            # your ship's top speed is 4
+cannon power 1         # hits per cannonball
+color #4080ff          # a name (red, gold, dark green...) or a hex code
+personality aggressive # aggressive, friendly or explorer
+```
+
+- **aggressive:** hunts you and fires broadsides.
+- **friendly:** sails beside you and never fires first.
+- **explorer:** roams the sea and picks up bottles.
+
+Hit a friendly ship or an explorer and it fights back for 20 seconds. Any
+computer ship turns on whatever damaged it last (a ship or the kraken); the
+weather doesn't count. The debug menu's **Computer** list can override the
+file's personality, and the game remembers that choice; choose **from file**
+to undo it.
+
+## Hazards and pickups
+
+All of these are off at the start except the bottles. Switch them in the
+debug menu or with a story.
+
+- **Wind:** half your speed is your own and half comes from the wind. Sailing
+  straight into the wind gives about half speed, so zigzag upwind. The arrow
+  at the top shows the wind's direction.
+- **Bottles:** sail into one to pick it up.
+  - **Red** repairs 1 hit.
+  - **Blue** makes you **50% faster** for 30 seconds.
+  - **Yellow** blocks **all damage** for 30 seconds.
+
+  While a blue or yellow effect lasts, your ship glows that colour.
+- **Kraken:** when the green timer runs out, a tentacle rises near the ships.
+  - If a ship touches it, it strikes for 1 hit.
+  - It has 10 HP: a cannonball does 1 and a ram does 2.
+  - Once hit, it chases its attacker and strikes every 2 seconds until it
+	sinks a ship or is beaten.
+- **Whirlpool:** drags ships and cannonballs round and in. Its middle does
+  1 hit every 2 seconds; at full sail you can break free.
+- **Storm:** it builds a stage every 12 seconds, up to its severity (1–4):
+  1. Rain.
+  2. Swirling winds.
+  3. Lightning: now and then it hits a ship for 1 hit.
+  4. Waterspouts: one throws your ship across the sea for 1 hit.
+- **French ship:** a computer ship that cruises peacefully under French
+  colours. After 30 seconds it **hoists the Jolly Roger** and hunts the
+  nearest player. It takes 10 hits to sink and doesn't count towards winning.
+
+## Stories
+
+A story scripts a battle: what switches on, when, and what messages appear.
+Use one to build the battle up slowly, stage an event such as a storm, set up
+a boss fight, or write a tutorial. Stories are text files in **`stories/`**:
+
+- **normal:** builds up over about 4 minutes: wind, bottles, kraken, storm,
+  then the French ship.
+- **storm:** split screen; after a calm minute, a full storm that passes again.
+- **kraken_ambush:** kraken, wind and a whirlpool, repeating forever.
+
+To make your own, add a `.txt` file to `stories/` with one instruction per
+line, in plain English:
+
+```
+say Calm seas, captains.   # a message on screen
+30                         # wait 30 seconds
 kraken on
-90
-say The wind picks up!
-wind on
-wind speed 150
-30
-whirlpool on for 30
-30
-repeat
+wind speed 150             # set an amount
+whirlpool on for 30        # on, and off again 30 seconds later
+repeat                     # start again from the top
 ```
 
-| Line | What it does |
-|---|---|
-| `20` | A number on its own: wait 20 seconds |
-| `wait 20 seconds` | The same |
-| `storm on` (or just `storm`) | Switch something on |
-| `turn off the storm` | Switch it off |
-| `kraken on for 30` | On, then off again 30 seconds later (the story carries on meanwhile) |
-| `storm severity 3` | Set an amount |
-| `say Beware the kraken!` | Show a message at the top of the screen |
-| `repeat` | Start the story again from the top |
+- **Switches:** split screen, wind, bottles, bottle beacon, kraken, kraken
+  slayer, whirlpool, storm, french ship.
+- **Amounts:** wind speed (%), cannon knockback, bottle time, max bottles,
+  middle radius, storm severity.
+- **Turning off:** write `off`, `stop` or similar, e.g. `storm off`.
 
-**A number always means seconds**, except when setting an amount.
+Capitals don't matter and `#` starts a note. Godot's Output panel names
+any line the story doesn't understand.
 
-- **Things to switch:** split screen, wind, bottles, bottle beacon, kraken,
-  kraken slayer, whirlpool, storm, french ship (or "pirates").
-- **Amounts to set:** wind speed (a percentage, 100 = normal), cannon
-  knockback, bottle time (seconds), max bottles, middle radius (how close to
-  the whirlpool's middle hurts), storm severity (1 to 4).
-- **Words for on:** on, start, begin, enable, add, show, appears, comes.
-  **For off:** off, stop, end, disable, remove, hide, calms, clears.
+## Debug menu
 
-Nothing happens between waits, so put a number after each step to give the
-players time before the next one. A line the story doesn't understand is
-skipped, and Godot's Output panel says which line.
-
-## The debug menu
-
-Press **1** to open the debug menu in the top-left corner, and **1** again
-to close it. Use the mouse on it. While it's open, both players can still
-sail. Settings last until you press Restart, except Split screen.
+Press **1** to open or close it, and use the mouse. Your settings are saved:
+they stay through Restart and the game starts with them next time, along
+with full screen. Split screen is the exception: the start menu sets it.
+Changes a story makes aren't saved. To go back to the defaults, delete
+`settings.cfg` from the game's data folder (on a Mac,
+`~/Library/Application Support/Godot/app_userdata/MateyGodot/`).
 
 | Setting | What it does |
 |---|---|
-| **Split screen** | Both players on one display, side by side: Player 1 on the left, Player 2 on the right, each with a camera behind their own ship. Stays on through Restart. Not available in a 1 player game. |
-| **Story mode** | Plays the story picked below from the top (see [Story mode](#story-mode)); off stops it where it is. Stays on through Restart. |
-| **Story** | Which story Story mode plays: every file in `stories/`, by name ("normal" at the start). |
-| **Wind** | Wind on or off. Off: ships sail at full speed in every direction. |
-| **Wind speed** | How strong the wind is: 100% is normal, 0% is a flat calm (ships make half speed), 200% a gale (up to one and a half times normal speed). |
-| **Cannon knockback** | How hard each shot pushes the firing ship sideways (0 = none, normal is 2.5). |
-| **Bottles** | Messages in bottles on or off; on at the start. Each is red (heal), blue (speed) or yellow (shield) at random, and they turn up at random times. |
-| **Bottle time** | Average seconds between bottles; each gap is random, from half to one and a half times this (30 at the start). |
-| **Max bottles** | The most bottles in the sea at once (3 at the start). |
-| **Bottle beacon** | A beam of light over each bottle in its colour, so they're easy to spot. |
-| **Kraken** | The kraken on or off. Off pauses its countdown and sends a tentacle back under. Flips off by itself when the kraken is beaten. |
-| **Kraken slayer** | When on, the ship that deals the kraken its final blow gets red sails. |
-| **Whirlpool** | The whirlpool on or off. |
-| **Middle radius** | How close to the whirlpool's middle a ship must be to be pulled under and damaged (1.5 at the start). |
-| **Storm** | The storm on or off. On, it builds up a stage every 12 seconds; off, it clears. |
-| **Storm severity** | How far the storm builds: 1 clouds and rain, 2 swirling winds, 3 lightning, 4 waterspouts (4 at the start). Lowering it calms the storm straight away. |
-| **French ship** | The computer's French ship on or off. On brings in a new one; off removes it. Flips off by itself once it sinks. |
+| **Split screen** | Two players side by side (2 player only) |
+| **Computer** | The computer's personality (1 player only; remembered between launches) |
+| **Story mode / Story** | Play the chosen story from the top |
+| **Wind / Wind speed** | Wind on or off; 0–200% strength |
+| **Cannon knockback** | Recoil per shot (normal 2.5) |
+| **Bottles / Bottle time / Max bottles / Bottle beacon** | Bottles on or off (on at the start); the average gap between them (30 s); the most at once (3); light beams over them |
+| **Kraken / Kraken slayer** | Kraken on or off; the ship that beats it gets red sails |
+| **Whirlpool / Middle radius** | Whirlpool on or off; how close to its middle hurts (1.5) |
+| **Storm / Storm severity** | Storm on or off; how far it builds (1–4) |
+| **French ship** | The French ship on or off |
 
 ## Credits
 

@@ -71,8 +71,8 @@ const CLEARANCE := 3.0
 const AWAY_FROM_SHIPS := 9.0
 # Random spots to try when looking for somewhere to appear or drift to.
 const TRIES := 100
-# The sea is 60 x 60; it wanders within this distance of the middle.
-const SEA_EXTENT := 22.0
+# It wanders anywhere on the sea, keeping off the walls (see sea.gd).
+const SEA_EXTENT := Sea.SPOT_EXTENT
 
 # 0 = not there, 1 = full strength. Fades in and out; scales everything.
 var strength := 0.0

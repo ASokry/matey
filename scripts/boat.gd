@@ -9,8 +9,10 @@ extends Node3D
 ##             "sail-a", "sail-b" and some "flag-..." meshes (see PARTS below).
 ##     Trail : a GPUParticles3D for the foam trail, at the stern.
 ##   Set "Water" to the WaterVolume node and pick a Player (1 or 2).
-##   (Player 0 is a ship the computer sails: french_ship.gd builds on this
-##   script and only swaps the controls for its own decisions.)
+##   A ship the computer sails has a captain (computer_captain.gd) as a
+##   child, set as its `captain`: then the captain's decisions replace the
+##   keys. That's Player 2's ship in a one player game (game_mode.gd adds
+##   the captain) and the French ship (player 0, french_ship.gd).
 ##   Every setting shows up in the Inspector, grouped by topic; hover over one
 ##   to see what it does.
 ##
@@ -136,6 +138,13 @@ extends Node3D
 ## and the controller (player 1 = first controller, player 2 = second).
 ## 0 means nobody: the computer sails it (see french_ship.gd).
 @export_range(0, 2) var player := 1
+## The computer's captain sailing this ship (computer_captain.gd), or null
+## for a player sailing it with the keys. Set in code, not the Inspector.
+var captain: Node = null
+## The ship or kraken tentacle that last damaged this ship, or null. Hits
+## with nobody behind them (lightning, waterspouts, the whirlpool) leave it
+## as it was. The computer's captain fights back against it.
+var last_attacker: Node3D = null
 
 @export_group("Looks")
 ## Colour for the sails and flags. White keeps the model's own colours.
@@ -167,6 +176,8 @@ extends Node3D
 @export var cannon_lift := 2.5
 ## Seconds before the same side can fire again.
 @export var cannon_cooldown := 0.4
+## How many hits each of this ship's cannonballs does to the ship it hits.
+@export_range(0, 5) var cannon_power := 1
 ## Seconds a cannonball lasts before it's removed.
 @export var cannonball_lifetime := 6.0
 ## How high above the ship's origin the cannons are (about deck level).
@@ -595,6 +606,7 @@ func fire_cannon(direction: Vector3) -> void:
 	ball.linear_velocity = direction * cannon_speed + Vector3.UP * cannon_lift + velocity
 	# Remember who fired it, so a ship's own cannonballs never count as hits on it.
 	ball.set_meta("shooter", self)
+	ball.set_meta("power", cannon_power)  # hits it does (see _on_hitbox_body_entered)
 	ball.water_level = water.water_height  # where it sinks (cannonball.gd)
 	SMOKE_TRAIL.attach(ball)
 	Audio.play_sfx_3d("placeholder_cannon", ball.global_position)  # sound: audio/sfx/placeholder_cannon.*
@@ -746,10 +758,10 @@ func collide_with(other: Node3D, my_pos: Vector3, my_basis: Basis, motion: Vecto
 	var contact := (touch[0] + touch[1]) / 2.0 + Vector3.UP * (global_position.y + HITBOX_RAISE)
 	if is_side_contact(other.global_basis, -toward_them):
 		for i in ram_hits:
-			other.take_hit(contact)
+			other.take_hit(contact, self)
 	if is_side_contact(my_basis, toward_them):
 		for i in ram_hits:
-			take_hit(contact)
+			take_hit(contact, other)
 
 
 # True if `direction` (from a ship's centre line toward the point of contact)
@@ -798,18 +810,27 @@ func _on_hitbox_body_entered(body: Node3D) -> void:
 	if sinking or not body.has_meta("shooter") or body.get_meta("shooter") == self:
 		return
 	var where := body.global_position
+	var power: int = body.get_meta("power", 1)  # the firing ship's Cannon Power
+	var shooter: Variant = body.get_meta("shooter")
+	if not is_instance_valid(shooter):
+		shooter = null  # its ship has gone since it fired
 	body.queue_free()  # the ball is spent
-	take_hit(where)
+	for i in power:
+		take_hit(where, shooter)
 
 
 # Counts one hit and does whatever that hit number causes:
 # splinters always, a sail coming down at some counts, sinking at the last.
-func take_hit(where: Vector3) -> void:
+# `attacker` is the ship or kraken tentacle that did it, if any (see
+# last_attacker).
+func take_hit(where: Vector3, attacker: Node3D = null) -> void:
 	if sinking:
 		return  # already going down: further hits change nothing
 	if has_effect("shield"):
 		shield_flare = 1.0  # a yellow bottle: blocked, no damage
 		return
+	if attacker:
+		last_attacker = attacker
 	hits += 1
 	hit_flash()
 	Audio.play_sfx_3d("placeholder_hit_wood", where)  # sound: audio/sfx/placeholder_hit_wood.*
@@ -1132,21 +1153,27 @@ func make_wind_chart() -> Curve:
 
 # THE CONTROLS, AS THE SHIP READS THEM
 # sail() and fire_cannons() ask these three, never the keyboard directly.
-# Here they read the player's keys and controller. A ship the computer sails
-# (french_ship.gd) replaces them with its own decisions.
+# Here they read the player's keys and controller, or, if the computer sails
+# this ship, its captain's decisions (computer_captain.gd).
 
 # How much sail to set: 1 = full ahead, 0 = none, -1 = back astern.
 func read_throttle() -> float:
+	if captain:
+		return captain.throttle_wish
 	return Input.get_axis(act("back"), act("forward"))
 
 
 # Which way to turn: 1 = hard left, 0 = straight, -1 = hard right.
 func read_steer() -> float:
+	if captain:
+		return captain.steer_wish
 	return Input.get_axis(act("right"), act("left"))
 
 
 # True on the frame the player presses "fire_left" or "fire_right".
 func wants_to_fire(control: String) -> bool:
+	if captain:
+		return control == captain.fire_wish
 	return Input.is_action_just_pressed(act(control))
 
 
@@ -1190,9 +1217,9 @@ func setup_controls() -> void:
 # Recolours the sails and flags. Each of those parts gets its own copy of its
 # material with a colour tint. The tint multiplies the texture, so the white
 # sails come out the tint colour and keep their shading.
+# Can run again after sail_color changes (game_mode.gd does, for the
+# computer's ship): white puts the model's own materials back.
 func paint_sails() -> void:
-	if sail_color == Color.WHITE:
-		return
 	# The last argument (owned = false) makes it also search inside the
 	# imported model, whose parts belong to the model rather than to this node.
 	for part in find_children("*", "MeshInstance3D", true, false):
@@ -1201,7 +1228,9 @@ func paint_sails() -> void:
 		var mesh_part := part as MeshInstance3D
 		for surface in mesh_part.mesh.get_surface_count():
 			var material := mesh_part.mesh.surface_get_material(surface)
-			if material is StandardMaterial3D:
+			if sail_color == Color.WHITE:
+				mesh_part.set_surface_override_material(surface, null)
+			elif material is StandardMaterial3D:
 				var tinted := material.duplicate() as StandardMaterial3D
 				tinted.albedo_color = sail_color
 				mesh_part.set_surface_override_material(surface, tinted)

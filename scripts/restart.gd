@@ -5,9 +5,10 @@ extends CanvasLayer
 ## HOW TO USE
 ##   Add a CanvasLayer node to the main scene and put this script on it.
 ##   It finds every ship by itself (the "ships" group, see boat.gd), so there
-##   is nothing to connect up. Only the players' ships count: the computer's
-##   French ship (french_ship.gd, player 0) sinking doesn't end the battle,
-##   except in a 1 player game (game_mode.gd), where it's the opponent.
+##   is nothing to connect up. Only Player 1's and Player 2's ships count
+##   (in a 1 player game the computer sails Player 2's, see game_mode.gd):
+##   the French ship (french_ship.gd, player 0) sinking doesn't end the
+##   battle.
 ##
 ## PRESSING RESTART
 ##   Click it, or press Enter or Space, or the A / Cross button on a
@@ -30,12 +31,8 @@ func _ready() -> void:
 	# "ships" group before we look for them.
 	await get_tree().process_frame
 	for ship in get_tree().get_nodes_in_group("ships"):
-		if ship.player > 0:  # the computer's French ship doesn't count...
+		if ship.player > 0:  # the French ship doesn't count
 			ship.sank.connect(_on_ship_sank)
-	# ...except in a 1 player game, where it's your opponent (game_mode.gd).
-	var spawner := get_tree().get_first_node_in_group("french_ship_spawner")
-	if GameMode.players == 1 and spawner:
-		spawner.ship_sank.connect(_on_ship_sank)
 
 
 # A ship has taken its last hit.
@@ -50,17 +47,17 @@ func _on_ship_sank() -> void:
 
 
 # "Player 1 wins!", or a draw if nobody is left afloat.
-# Only the players' ships count, never the computer's French ship, except
-# in a 1 player game: then it's you against it.
+# Only the players' ships count, never the French ship. In a 1 player game
+# Player 2's ship is the computer's: then it's you against it.
 func winner_text() -> String:
-	if GameMode.players == 1:
-		var you := get_tree().get_nodes_in_group("ships").filter(
-			func(ship): return ship.player == 1 and not ship.sinking)
-		if you.is_empty():
-			return "Your ship sank! Game over."
-		return "You sank the French ship! You win!"
 	var afloat := get_tree().get_nodes_in_group("ships").filter(
 		func(ship): return ship.player > 0 and not ship.sinking)
+	if GameMode.players == 1:
+		if afloat.is_empty():
+			return "Both ships sank! It's a draw."
+		if afloat.size() == 1 and afloat[0].player == 1:
+			return "You sank the computer's ship! You win!"
+		return "Your ship sank! Game over."
 	if afloat.size() == 1:
 		return "Player %d wins!" % afloat[0].player
 	if afloat.is_empty():

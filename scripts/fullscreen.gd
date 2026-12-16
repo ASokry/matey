@@ -7,6 +7,11 @@ extends CanvasLayer
 ##   Works on desktop and in the web build. A browser only allows full screen
 ##   right after a key press or click, which is exactly when this asks for it.
 ##
+## REMEMBERED
+##   Full screen or not is saved (GameMode.save_setting), and the game opens
+##   the same way next time. Not in a browser, which only allows full screen
+##   after a click or key press.
+##
 ## HOW TO USE
 ##   Add a CanvasLayer node to the main scene and put this script on it.
 
@@ -32,6 +37,10 @@ func _ready() -> void:
 	button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	button.pressed.connect(toggle)
 	add_child(button)
+	# Open the way it was left last time.
+	if GameMode.saved_setting("view", "fullscreen", false) and not is_fullscreen() \
+			and not OS.has_feature("web"):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 
 # Key presses the rest of the game didn't use.
@@ -48,6 +57,7 @@ func toggle() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	else:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	GameMode.save_setting("view", "fullscreen", is_fullscreen())
 
 
 func is_fullscreen() -> bool:

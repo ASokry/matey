@@ -41,7 +41,7 @@ signal ship_sank
 @export var min_distance_from_ships := 10.0
 
 # It appears within this distance of the middle of the sea.
-const SEA_EXTENT := 18.0
+const SEA_EXTENT := Sea.SPOT_EXTENT
 # Room it needs around its starting spot (see Sea.has_room).
 const CLEARANCE := 2.5
 const TRIES := 40

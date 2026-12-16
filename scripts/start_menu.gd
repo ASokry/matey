@@ -3,8 +3,8 @@ extends Control
 ## someone picks one.
 ##
 ## Made for an arcade cabinet, so no mouse is needed:
-##   1 key : single player (you against the computer's French ship, see
-##           game_mode.gd)
+##   1 key : single player (you against a ship the computer sails, set up
+##           from ships/computer.txt, see game_mode.gd)
 ##   2 key : 2 players, the normal game: Player 1 against Player 2, in split
 ##           screen
 ##   (Story mode is switched on from the debug panel during a battle.)
@@ -51,9 +51,10 @@ var combo := false
 
 
 func _ready() -> void:
-	# Fullscreen when running as an exported game, but stay windowed while
-	# playtesting from the Godot editor.
-	if not OS.has_feature("editor"):
+	# Full screen or not as it was left last time (fullscreen.gd saves it).
+	# Never changed yet: full screen when running as an exported game, but
+	# windowed while playtesting from the Godot editor.
+	if GameMode.saved_setting("view", "fullscreen", not OS.has_feature("editor")):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	
 	if hide_mouse:
@@ -107,7 +108,6 @@ func start_game(choice: int) -> void:
 		return  # two presses at once would load the game twice
 	started = true
 	GameMode.players = choice
-	GameMode.story = false  # story mode is switched on from the debug panel
 	SplitScreen.remembered = GameMode.players == 2  # switched on as the battle starts
 	get_tree().change_scene_to_file(game_scene)
 

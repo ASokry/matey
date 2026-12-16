@@ -9,6 +9,14 @@ extends CanvasLayer
 ##                 camera chasing their own ship (split_screen.gd). It
 ##                 stays on through Restart (so does Story mode).
 ##                 Greyed out in a 1 player game (game_mode.gd).
+##   Computer    : the personality of the ship the computer sails in a 1
+##                 player game (computer_captain.gd): aggressive (hunts you),
+##                 friendly (sails beside you, fights back only when hit) or
+##                 explorer (roams and picks up bottles, fights back only
+##                 when hit). "from file" uses the one in ships/computer.txt.
+##                 A change takes effect at once and is saved for next time
+##                 (GameMode.save_setting).
+##                 Greyed out in a 2 player game.
 ##   Story mode  : plays the story picked below (story.gd): a list of
 ##                 plain-English lines that switch these settings on and off
 ##                 over time. On: starts it from the top. Off: stops it where it is
@@ -75,7 +83,12 @@ extends CanvasLayer
 ## Use the mouse on the panel. Its controls never take the keyboard, so both
 ## players keep sailing while it's open (the arrow keys included). Each time it opens, it
 ## reads the game's current settings, so it always shows what's in play.
-## Settings last until the game restarts (Restart reloads everything).
+## SAVED BETWEEN LAUNCHES
+##   Every switch and slider you change here is saved (GameMode.save_setting)
+##   and put back as each battle starts: after Restart, and the next time
+##   the game is launched. Split screen isn't (the start menu decides it).
+##   Changes a story makes aren't saved, and neither are switches that flip
+##   themselves (the kraken when beaten, the French ship when it sinks).
 ##
 ## THE 1 KEY AND THE EXIT COMBO
 ##   Holding 1 and 2 together quits the game (exit.gd). Pressing 1 with 2
@@ -120,6 +133,7 @@ var panel: PanelContainer
 var scroller: ScrollContainer
 # The controls, in the order they appear on the panel.
 var split_toggle: CheckButton
+var computer_list: OptionButton
 var wind_toggle: CheckButton
 var speed_slider: HSlider
 var knockback_slider: HSlider
@@ -138,6 +152,9 @@ var story_list: OptionButton
 var severity_slider: HSlider
 # The number shown after each slider: {slider: its Label}.
 var number_labels := {}
+# The controls whose settings are saved between launches:
+# {control: [its name in the settings file, its handler]}.
+var saved_controls := {}
 
 
 func _ready() -> void:
@@ -149,6 +166,7 @@ func _ready() -> void:
 	# reloaded scene (the ships especially) has set itself up.
 	if SplitScreen.remembered and GameMode.players == 2:
 		SplitScreen.set_on.call_deferred(get_tree(), true)
+	restore_saved()
 
 
 # While the panel is open, keep the Kraken and French ship switches in step
@@ -214,6 +232,14 @@ func find_french() -> Node:
 func refresh() -> void:
 	split_toggle.set_pressed_no_signal(SplitScreen.is_on(get_tree()))
 	split_toggle.disabled = GameMode.players == 1  # only one ship to show
+
+	var captain := GameMode.computer_captain(get_tree())
+	computer_list.disabled = captain == null
+	# The first item is the ship file's own choice; the rest are the
+	# personalities, in order.
+	var from_file: String = ComputerCaptain.read_ship_file().get("personality", "aggressive")
+	computer_list.set_item_text(0, "from file (%s)" % from_file)
+	computer_list.select(ComputerCaptain.PERSONALITIES.find(GameMode.computer_personality) + 1)
 
 	var wind := find_wind()
 	wind_toggle.disabled = wind == null
@@ -290,6 +316,18 @@ func refresh() -> void:
 
 func _on_split_toggled(on: bool) -> void:
 	SplitScreen.set_on(get_tree(), on)
+
+
+func _on_computer_picked(index: int) -> void:
+	# Item 0 is "from file": no pick of our own.
+	GameMode.computer_personality = "" if index == 0 else ComputerCaptain.PERSONALITIES[index - 1]
+	GameMode.save_setting("computer", "personality", GameMode.computer_personality)
+	var captain := GameMode.computer_captain(get_tree())
+	if captain:
+		if GameMode.computer_personality == "":
+			captain.personality = ComputerCaptain.read_ship_file().get("personality", "aggressive")
+		else:
+			captain.personality = GameMode.computer_personality
 
 
 # --- Wind ---
@@ -400,10 +438,12 @@ func _on_story_toggled(on: bool) -> void:
 		story.start()
 	else:
 		story.stop()
+	GameMode.save_setting("story", "on", on)
 
 
 func _on_story_picked(index: int) -> void:
 	GameMode.story_name = story_list.get_item_text(index)
+	GameMode.save_setting("story", "name", GameMode.story_name)
 	var story := find_story()
 	if story and GameMode.story:
 		story.start()  # already playing one: switch to this one, from the top
@@ -439,6 +479,38 @@ func _on_french_toggled(on: bool) -> void:
 
 
 # =============================================================================
+# SAVED BETWEEN LAUNCHES
+# =============================================================================
+
+# Marks `control` as one whose setting is saved: each time you change it on
+# the panel, its new value goes into the settings file under `key`
+# (GameMode.save_setting). Changes a story makes call the handlers directly,
+# not the controls, so they're never saved.
+func remember(control: Control, key: String, handler: Callable) -> void:
+	saved_controls[control] = [key, handler]
+	var save := func(value: Variant) -> void: GameMode.save_setting("debug", key, value)
+	if control is CheckButton:
+		control.toggled.connect(save)
+	elif control is HSlider:
+		control.value_changed.connect(save)
+
+
+# Puts back every saved setting, as if it had just been changed on the
+# panel. Runs as each battle starts (including after Restart). Waits two
+# physics frames first, like game_mode.gd, so the sea's rocks and islands are
+# in place for anything that needs open water (the French ship, the
+# whirlpool).
+func restore_saved() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	for control in saved_controls:
+		var key: String = saved_controls[control][0]
+		var value: Variant = GameMode.saved_setting("debug", key, null)
+		if value != null:
+			saved_controls[control][1].call(value)
+
+
+# =============================================================================
 # BUILDING THE PANEL
 # =============================================================================
 
@@ -471,6 +543,10 @@ func build_panel() -> void:
 	rows.add_child(title)
 
 	split_toggle = add_switch(rows, "Split screen", _on_split_toggled)
+	computer_list = add_choice(rows, "Computer", _on_computer_picked)
+	computer_list.add_item("from file")
+	for personality in ComputerCaptain.PERSONALITIES:
+		computer_list.add_item(personality)
 	story_toggle = add_switch(rows, "Story mode", _on_story_toggled)
 	story_list = add_choice(rows, "Story", _on_story_picked)
 	wind_toggle = add_switch(rows, "Wind", _on_wind_toggled)
@@ -487,6 +563,23 @@ func build_panel() -> void:
 	storm_toggle = add_switch(rows, "Storm", _on_storm_toggled)
 	severity_slider = add_slider(rows, "Storm severity", 1, 4, 1.0, _on_severity_changed)
 	french_toggle = add_switch(rows, "French ship", _on_french_toggled)
+
+	# Saved between launches (see remember). Split screen isn't: the start
+	# menu decides it. Story mode, Story and Computer save themselves.
+	remember(wind_toggle, "wind", _on_wind_toggled)
+	remember(speed_slider, "wind speed", _on_speed_changed)
+	remember(knockback_slider, "cannon knockback", _on_knockback_changed)
+	remember(bottles_toggle, "bottles", _on_bottles_toggled)
+	remember(bottle_time_slider, "bottle time", _on_bottle_time_changed)
+	remember(max_bottles_slider, "max bottles", _on_max_bottles_changed)
+	remember(beacon_toggle, "bottle beacon", _on_beacon_toggled)
+	remember(kraken_toggle, "kraken", _on_kraken_toggled)
+	remember(slayer_toggle, "kraken slayer", _on_slayer_toggled)
+	remember(whirlpool_toggle, "whirlpool", _on_whirlpool_toggled)
+	remember(middle_slider, "middle radius", _on_middle_changed)
+	remember(storm_toggle, "storm", _on_storm_toggled)
+	remember(severity_slider, "storm severity", _on_severity_changed)
+	remember(french_toggle, "french ship", _on_french_toggled)
 
 
 # Makes the panel as tall as its rows, but no taller than the window
