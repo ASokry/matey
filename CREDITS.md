@@ -24,4 +24,26 @@ License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/z
 Rigged and animated (Idle, Poke, Attack, Attack2).
 License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
 
+## Sounds
+
+**Cannon fire sound** (`audio/sfx/cannon_fire.wav`)
+Cannon5.wav by [Isaac200000](https://freesound.org/s/184651/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
+**Wood fire sound** (`audio/sfx/burning.wav`)
+wood fire 1 by [TimBahrij](https://freesound.org/s/191579/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
+**Hit wood sound** (`audio/sfx/hit_wood.wav`)
+R09-50-Explosion with Debris by [craigsmith](https://freesound.org/s/483278/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
+**Splash sound** (`audio/sfx/splash.wav`)
+Water Splash by [felix](https://freesound.org/s/434978/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
 Thank you, Kenney and Quaternius!
