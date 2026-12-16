@@ -147,7 +147,7 @@ func build_screen() -> void:
 
 	countdown_label = Label.new()
 	countdown_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	countdown_label.add_theme_font_size_override("font_size", button_size / 2)
+	countdown_label.add_theme_font_size_override("font_size", roundi(button_size / 2.0))
 	box.add_child(countdown_label)
 
 

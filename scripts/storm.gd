@@ -517,7 +517,7 @@ func draw_bolt(point: Vector3) -> void:
 	var path := jagged_line(top, point, BOLT_SEGMENTS, BOLT_JITTER)
 	add_segments(bolt, path, BOLT_WIDTH, look)
 	# A branch splitting off partway down.
-	var fork := path[randi_range(2, BOLT_SEGMENTS / 2)]
+	var fork := path[randi_range(2, floori(BOLT_SEGMENTS / 2.0))]
 	var fork_end := fork + Vector3(randf_range(-5, 5), -randf_range(5, 9), randf_range(-5, 5))
 	add_segments(bolt, jagged_line(fork, fork_end, 4, BOLT_JITTER * 0.7), BOLT_WIDTH * 0.6, look)
 	# A burst of light where it lands.

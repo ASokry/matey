@@ -18,11 +18,11 @@
 [ext_resource type="PackedScene" path="res://scenes/rock_c.tscn" id="17_rock_c"]
 [ext_resource type="Script" uid="uid://b3ifiydxq72de" path="res://scripts/kraken.gd" id="18_kraken"]
 [ext_resource type="Script" uid="uid://bn0s2piedh5vw" path="res://scripts/whirlpool.gd" id="19_whirlpool"]
-[ext_resource type="Script" path="res://scripts/french_ship_spawner.gd" id="20_french"]
+[ext_resource type="Script" uid="uid://48ah5pounkw" path="res://scripts/french_ship_spawner.gd" id="20_french"]
 [ext_resource type="Script" uid="uid://ct76slsf0cpxh" path="res://scripts/game_mode.gd" id="21_mode"]
 [ext_resource type="Script" uid="uid://dggnjddyan8cs" path="res://scripts/storm.gd" id="22_storm"]
-[ext_resource type="Script" path="res://scripts/story.gd" id="23_story"]
-[ext_resource type="Script" path="res://scripts/sea_walls.gd" id="24_walls"]
+[ext_resource type="Script" uid="uid://bhj05c7a176ft" path="res://scripts/story.gd" id="23_story"]
+[ext_resource type="Script" uid="uid://dxwgjapllc7vo" path="res://scripts/sea_walls.gd" id="24_walls"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_efxa6"]
 panorama = ExtResource("1_choun")
@@ -261,93 +261,93 @@ water = NodePath("../WaterVolume")
 [node name="Whirlpool" type="Node3D" parent="." unique_id=1626171556]
 script = ExtResource("19_whirlpool")
 
-[node name="FrenchShip" type="Node3D" parent="." node_paths=PackedStringArray("water")]
+[node name="FrenchShip" type="Node3D" parent="." unique_id=1671706649 node_paths=PackedStringArray("water")]
 script = ExtResource("20_french")
 water = NodePath("../WaterVolume")
 
-[node name="GameMode" type="Node" parent="."]
+[node name="GameMode" type="Node" parent="." unique_id=1046349805]
 script = ExtResource("21_mode")
 
-[node name="Storm" type="Node3D" parent="." node_paths=PackedStringArray("water")]
+[node name="Storm" type="Node3D" parent="." unique_id=1895344653 node_paths=PackedStringArray("water")]
 script = ExtResource("22_storm")
 water = NodePath("../WaterVolume")
 
-[node name="Story" type="CanvasLayer" parent="."]
+[node name="Story" type="CanvasLayer" parent="." unique_id=1366485801]
 script = ExtResource("23_story")
 
-[node name="SeaWalls" type="Node3D" parent="."]
+[node name="SeaWalls" type="Node3D" parent="." unique_id=1378533639]
 script = ExtResource("24_walls")
 
-[node name="Archipelago" type="Node3D" parent="."]
+[node name="Archipelago" type="Node3D" parent="." unique_id=1333286837]
 
-[node name="Island1" parent="Archipelago" instance=ExtResource("13_island")]
+[node name="Island1" parent="Archipelago" unique_id=2014499177 instance=ExtResource("13_island")]
 transform = Transform3D(1.299, 0, 0.75, 0, 1, 0, -0.75, 0, 1.299, -50, 0, -45)
 
-[node name="Island2" parent="Archipelago" instance=ExtResource("13_island")]
+[node name="Island2" parent="Archipelago" unique_id=1390013658 instance=ExtResource("13_island")]
 transform = Transform3D(-0.2084, 0, 1.182, 0, 1, 0, -1.182, 0, -0.2084, 45, 0, -55)
 
-[node name="Island3" parent="Archipelago" instance=ExtResource("13_island")]
+[node name="Island3" parent="Archipelago" unique_id=991536802 instance=ExtResource("13_island")]
 transform = Transform3D(-1.504, 0, -0.5472, 0, 1, 0, 0.5472, 0, -1.504, 60, 0, 30)
 
-[node name="Island4" parent="Archipelago" instance=ExtResource("13_island")]
+[node name="Island4" parent="Archipelago" unique_id=1480567488 instance=ExtResource("13_island")]
 transform = Transform3D(0.65, 0, 1.126, 0, 1, 0, -1.126, 0, 0.65, -55, 0, 40)
 
-[node name="Island5" parent="Archipelago" instance=ExtResource("13_island")]
+[node name="Island5" parent="Archipelago" unique_id=1878952098 instance=ExtResource("13_island")]
 transform = Transform3D(-0.9526, 0, 0.55, 0, 1, 0, -0.55, 0, -0.9526, 5, 0, 60)
 
-[node name="Island6" parent="Archipelago" instance=ExtResource("13_island")]
+[node name="Island6" parent="Archipelago" unique_id=1689774941 instance=ExtResource("13_island")]
 transform = Transform3D(-0.342, 0, -0.9397, 0, 1, 0, 0.9397, 0, -0.342, -10, 0, -65)
 
-[node name="Island7" parent="Archipelago" instance=ExtResource("13_island")]
+[node name="Island7" parent="Archipelago" unique_id=162863302 instance=ExtResource("13_island")]
 transform = Transform3D(0.9848, 0, 0.1736, 0, 1, 0, -0.1736, 0, 0.9848, -70, 0, -5)
 
-[node name="Island8" parent="Archipelago" instance=ExtResource("13_island")]
+[node name="Island8" parent="Archipelago" unique_id=560878243 instance=ExtResource("13_island")]
 transform = Transform3D(0.6894, 0, -0.5785, 0, 1, 0, 0.5785, 0, 0.6894, 42, 0, -8)
 
-[node name="Rock1" parent="Archipelago" instance=ExtResource("15_rock_a")]
+[node name="Rock1" parent="Archipelago" unique_id=1549594751 instance=ExtResource("15_rock_a")]
 transform = Transform3D(0.9397, 0, 0.342, 0, 1, 0, -0.342, 0, 0.9397, -35, -1.5, -20)
 
-[node name="Rock2" parent="Archipelago" instance=ExtResource("16_rock_b")]
+[node name="Rock2" parent="Archipelago" unique_id=1348731783 instance=ExtResource("16_rock_b")]
 transform = Transform3D(-0.6894, 0, 0.5785, 0, 0.9, 0, -0.5785, 0, -0.6894, -40, -1.5, -28)
 
-[node name="Rock3" parent="Archipelago" instance=ExtResource("17_rock_c")]
+[node name="Rock3" parent="Archipelago" unique_id=1291240454 instance=ExtResource("17_rock_c")]
 transform = Transform3D(0.2847, 0, 1.063, 0, 1.1, 0, -1.063, 0, 0.2847, 25, -1.5, -35)
 
-[node name="Rock4" parent="Archipelago" instance=ExtResource("15_rock_a")]
+[node name="Rock4" parent="Archipelago" unique_id=240638409 instance=ExtResource("15_rock_a")]
 transform = Transform3D(-1.222, 0, -0.4446, 0, 1.3, 0, 0.4446, 0, -1.222, 30, -1.5, -40)
 
-[node name="Rock5" parent="Archipelago" instance=ExtResource("16_rock_b")]
+[node name="Rock5" parent="Archipelago" unique_id=181457635 instance=ExtResource("16_rock_b")]
 transform = Transform3D(1.182, 0, 0.2084, 0, 1.2, 0, -0.2084, 0, 1.182, 70, -1.5, -20)
 
-[node name="Rock6" parent="Archipelago" instance=ExtResource("17_rock_c")]
+[node name="Rock6" parent="Archipelago" unique_id=46505293 instance=ExtResource("17_rock_c")]
 transform = Transform3D(-0.1736, 0, -0.9848, 0, 1, 0, 0.9848, 0, -0.1736, -25, -1.5, 30)
 
-[node name="Rock7" parent="Archipelago" instance=ExtResource("15_rock_a")]
+[node name="Rock7" parent="Archipelago" unique_id=1766673165 instance=ExtResource("15_rock_a")]
 transform = Transform3D(-0.4104, 0, 1.128, 0, 1.2, 0, -1.128, 0, -0.4104, -30, -1.5, 55)
 
-[node name="Rock8" parent="Archipelago" instance=ExtResource("16_rock_b")]
+[node name="Rock8" parent="Archipelago" unique_id=1389904772 instance=ExtResource("16_rock_b")]
 transform = Transform3D(0.5, 0, -0.866, 0, 1, 0, 0.866, 0, 0.5, 20, -1.5, 40)
 
-[node name="Rock9" parent="Archipelago" instance=ExtResource("17_rock_c")]
+[node name="Rock9" parent="Archipelago" unique_id=1938136878 instance=ExtResource("17_rock_c")]
 transform = Transform3D(0.9192, 0, 0.9192, 0, 1.3, 0, -0.9192, 0, 0.9192, 50, -1.5, 55)
 
-[node name="Rock10" parent="Archipelago" instance=ExtResource("15_rock_a")]
+[node name="Rock10" parent="Archipelago" unique_id=986419059 instance=ExtResource("15_rock_a")]
 transform = Transform3D(-0.8863, 0, 0.1563, 0, 0.9, 0, -0.1563, 0, -0.8863, 65, -1.5, 62)
 
-[node name="Rock11" parent="Archipelago" instance=ExtResource("16_rock_b")]
+[node name="Rock11" parent="Archipelago" unique_id=1859026945 instance=ExtResource("16_rock_b")]
 transform = Transform3D(-0.7071, 0, -0.8426, 0, 1.1, 0, 0.8426, 0, -0.7071, -65, -1.5, 65)
 
-[node name="Rock12" parent="Archipelago" instance=ExtResource("17_rock_c")]
+[node name="Rock12" parent="Archipelago" unique_id=61592994 instance=ExtResource("17_rock_c")]
 transform = Transform3D(-0.1046, 0, 1.195, 0, 1.2, 0, -1.195, 0, -0.1046, -62, -1.5, -60)
 
-[node name="Rock13" parent="Archipelago" instance=ExtResource("15_rock_a")]
+[node name="Rock13" parent="Archipelago" unique_id=1430170163 instance=ExtResource("15_rock_a")]
 transform = Transform3D(0.866, 0, -0.5, 0, 1, 0, 0.5, 0, 0.866, 0, -1.5, -40)
 
-[node name="Rock14" parent="Archipelago" instance=ExtResource("16_rock_b")]
+[node name="Rock14" parent="Archipelago" unique_id=2072286120 instance=ExtResource("16_rock_b")]
 transform = Transform3D(1.256, 0, 0.3365, 0, 1.3, 0, -0.3365, 0, 1.256, -20, -1.5, 72)
 
-[node name="Rock15" parent="Archipelago" instance=ExtResource("17_rock_c")]
+[node name="Rock15" parent="Archipelago" unique_id=776494842 instance=ExtResource("17_rock_c")]
 transform = Transform3D(-1, 0, 1.225e-16, 0, 1, 0, -1.225e-16, 0, -1, 72, -1.5, -66)
 
-[node name="Rock16" parent="Archipelago" instance=ExtResource("15_rock_a")]
+[node name="Rock16" parent="Archipelago" unique_id=994708441 instance=ExtResource("15_rock_a")]
 transform = Transform3D(0.191, 0, -1.083, 0, 1.1, 0, 1.083, 0, 0.191, -78, -1.5, 25)

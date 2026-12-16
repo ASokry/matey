@@ -242,10 +242,10 @@ func find_setting(words: PackedStringArray) -> Dictionary:
 	var best := {}
 	var best_length := 0
 	for setting in SETTINGS:
-		for name: String in setting["names"]:
-			if line.contains(" " + name + " ") and name.length() > best_length:
+		for setting_name: String in setting["names"]:
+			if line.contains(" " + setting_name + " ") and setting_name.length() > best_length:
 				best = setting
-				best_length = name.length()
+				best_length = setting_name.length()
 	return best
 
 
@@ -267,12 +267,14 @@ func words_of(line: String) -> PackedStringArray:
 # The first number in the line ("wait 2.5 seconds" -> 2.5), or null.
 func number_in(line: String):
 	var found := RegEx.create_from_string("\\d+(\\.\\d+)?").search(line)
-	return found.get_string().to_float() if found else null
+	if found == null:
+		return null
+	return found.get_string().to_float()
 
 
 func starts_with_any(words: PackedStringArray, starts: Array) -> bool:
 	var line := " ".join(words) + " "
-	return starts.any(func(start: String): return line.begins_with(start + " "))
+	return starts.any(func(prefix: String): return line.begins_with(prefix + " "))
 
 
 # Everything after the first word, as written ("say Beware!" -> "Beware!"),
