@@ -70,6 +70,8 @@ extends CanvasLayer
 @export var font_size := 34
 
 # Words that mean "switch it on" and "switch it off".
+# The story played when none has been picked, or the picked one has gone.
+const DEFAULT_STORY := "normal"
 const ON_WORDS := ["on", "start", "starts", "begin", "begins", "enable", "add",
 	"show", "appear", "appears", "come", "comes", "arrive", "arrives"]
 const OFF_WORDS := ["off", "stop", "stops", "end", "ends", "disable", "remove",
@@ -156,6 +158,13 @@ func story_names() -> PackedStringArray:
 func read_story() -> Array:
 	var path := story_file if story_file != "" else stories_folder.path_join(GameMode.story_name + ".txt")
 	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null and story_file == "" and GameMode.story_name != DEFAULT_STORY:
+		# The story picked last time has gone (renamed or deleted): play the
+		# default one instead, and pick it from now on.
+		push_warning("Story: can't open %s; playing \"%s\" instead." % [path, DEFAULT_STORY])
+		GameMode.story_name = DEFAULT_STORY
+		GameMode.save_setting("story", "name", DEFAULT_STORY)
+		return read_story()
 	if file == null:
 		push_warning("Story: can't open %s." % path)
 		return []

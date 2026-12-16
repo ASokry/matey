@@ -70,9 +70,11 @@ func make_computer_ship(ship: Node3D) -> void:
 # A setting saved between launches, or `default` if it was never saved.
 static func saved_setting(section: String, key: String, default: Variant) -> Variant:
 	var settings := ConfigFile.new()
-	if settings.load(SETTINGS_FILE) != OK:
+	# Check it's there first: ConfigFile complains about a missing setting
+	# when the default is null (debug.gd's "nothing saved" marker).
+	if settings.load(SETTINGS_FILE) != OK or not settings.has_section_key(section, key):
 		return default
-	return settings.get_value(section, key, default)
+	return settings.get_value(section, key)
 
 
 # Saves a setting for next time, keeping the others in the file.
