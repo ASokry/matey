@@ -10,7 +10,6 @@
 [ext_resource type="Script" uid="uid://dmwiioflbxia5" path="res://scripts/wind.gd" id="8_choun"]
 [ext_resource type="Script" uid="uid://dth4ltxc44g2v" path="res://scripts/restart.gd" id="9_choun"]
 [ext_resource type="Script" uid="uid://drk12prnp3ym0" path="res://scripts/fullscreen.gd" id="10_0ld40"]
-[ext_resource type="Script" uid="uid://cp0wssjbc0kfm" path="res://scripts/exit.gd" id="11_exit"]
 [ext_resource type="Script" uid="uid://cj1a10j6w4nhs" path="res://scripts/debug.gd" id="12_debug"]
 [ext_resource type="PackedScene" path="res://scenes/island.tscn" id="13_island"]
 [ext_resource type="Script" uid="uid://dmo5wkag5uhxo" path="res://scripts/bottle_spawner.gd" id="14_bottles"]
@@ -228,9 +227,6 @@ script = ExtResource("9_choun")
 
 [node name="Fullscreen" type="CanvasLayer" parent="." unique_id=1202416150]
 script = ExtResource("10_0ld40")
-
-[node name="Exit" type="CanvasLayer" parent="." unique_id=64054491]
-script = ExtResource("11_exit")
 
 [node name="Debug" type="CanvasLayer" parent="." unique_id=1109036340]
 script = ExtResource("12_debug")

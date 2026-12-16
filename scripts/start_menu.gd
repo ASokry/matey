@@ -44,6 +44,10 @@ func _input(event: InputEvent) -> void:
 	var pressed := false
 	if event is InputEventKey:
 		pressed = event.pressed and not event.echo  # ignore a held key repeating
+		# Except 1 and 2: holding both quits the game (exit.gd), so pressing
+		# one of them on its way to the combo mustn't start a battle.
+		if event.physical_keycode in [KEY_1, KEY_2]:
+			pressed = false
 	elif event is InputEventJoypadButton:
 		pressed = event.pressed
 	if pressed:

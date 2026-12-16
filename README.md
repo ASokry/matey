@@ -38,7 +38,7 @@ The cannons fire out of the **sides** of the ship, so turn side-on to aim.
 |---|---|
 | **F** (or F11), or the button in the top-right corner | Full screen on/off |
 | **1** | Open or close the debug menu (see below) |
-| **1 and 2 held together** | Quit the game |
+| **1 and 2 held together** | Quit the game (works anywhere, including the start menu) |
 
 ### Rules
 
