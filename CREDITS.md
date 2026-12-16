@@ -24,4 +24,46 @@ License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/z
 Rigged and animated (Idle, Poke, Attack, Attack2).
 License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
 
+## Sounds
+
+**Cannon fire sfx** (`audio/sfx/cannon_fire.wav`)
+Cannon5.wav by [Isaac200000](https://freesound.org/s/184651/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
+**Wood fire sfx** (`audio/sfx/burning.wav`)
+wood fire 1 by [TimBahrij](https://freesound.org/s/191579/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
+**Hit wood sfx** (`audio/sfx/hit_wood.wav`)
+R09-50-Explosion with Debris by [craigsmith](https://freesound.org/s/483278/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
+**Splash sfx** (`audio/sfx/splash.wav`)
+Water Splash by [felix](https://freesound.org/s/434978/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
+**Pickup sfx** (`audio/sfx/pickup.wav`)
+Game Pickup by [IENBA](https://freesound.org/s/698768/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
+**Waves ambience** (`audio/ambience/waves.ogg`)
+Wilkies Pools Waterfalls by [laughatlantic](https://freesound.org/s/565737/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
+**Whirlpool ambience** (`audio/ambience/whirlpool.ogg`)
+Dystopian Winds by [Alien_I_Trust](https://freesound.org/s/785818/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
+**Pirate indenture music** (`audio/music/pirate_indenture.ogg`)
+Pirate Indenture by [Eldritch Grim](https://opengameart.org/node/160257), from
+[opengameart](https://opengameart.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
 Thank you, Kenney and Quaternius!
