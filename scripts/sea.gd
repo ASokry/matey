@@ -10,6 +10,18 @@ class_name Sea
 ## The ships have their own, stricter check under the hull (is_deep_water in
 ## boat.gd), which uses the water level and their own minimum depth.
 
+## The size of the sea: a square this far from its middle to each wall
+## (sea_walls.gd builds the walls on that line). In main.tscn the Ground,
+## its collision shape, the Water and the WaterVolume are all
+## 2 x HALF_SIZE across to match: change them together.
+const HALF_SIZE := 90.0
+## Things that pick a random spot on the sea (bottles, the whirlpool,
+## waterspouts, the French ship, the computer's cruising) keep at least this
+## far inside the walls.
+const EDGE_MARGIN := 8.0
+## So they pick spots within this distance of the middle.
+const SPOT_EXTENT := HALF_SIZE - EDGE_MARGIN
+
 ## The open seabed is 1.5 below the water. Anything shallower than this is
 ## the island's beach or a rock.
 const OPEN_WATER_DEPTH := 1.4
@@ -17,7 +29,7 @@ const OPEN_WATER_DEPTH := 1.4
 ## from the tops of the rocks to the seabed.
 const RAY_TOP := 10.0
 const RAY_BOTTOM := -20.0
-## A ray may pass through this many floating things (cannonballs, bottles)
+## A ray may pass through this many floating things (bottles, cannonballs)
 ## before giving up.
 const MAX_FLOATING_IN_THE_WAY := 4
 

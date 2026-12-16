@@ -13,7 +13,8 @@ extends Node3D
 ##                 In the very middle (`middle_radius`) a ship dips below
 ##                 the surface and takes a hit, at most one every 2 seconds
 ##                 (boat.gd asks is_in_middle()).
-##     Floating things (cannonballs, bottles): carried round and pulled in.
+##     Floating things (bottles): carried round and pulled in. (Cannonballs
+##                 sink as soon as they hit the water, see cannonball.gd.)
 ##   The whirlpool itself drifts slowly from one open-water spot to another,
 ##   never over the island or the rocks.
 ##
@@ -70,8 +71,8 @@ const CLEARANCE := 3.0
 const AWAY_FROM_SHIPS := 9.0
 # Random spots to try when looking for somewhere to appear or drift to.
 const TRIES := 100
-# The sea is 60 x 60; it wanders within this distance of the middle.
-const SEA_EXTENT := 22.0
+# It wanders anywhere on the sea, keeping off the walls (see sea.gd).
+const SEA_EXTENT := Sea.SPOT_EXTENT
 
 # 0 = not there, 1 = full strength. Fades in and out; scales everything.
 var strength := 0.0
@@ -248,7 +249,7 @@ func update_rumble(value: float) -> void:
 # A flat square on the water, as wide as the whirlpool, drawn by the shader.
 func make_disc() -> void:
 	material = ShaderMaterial.new()
-	material.shader = preload("res://whirlpool.gdshader")
+	material.shader = preload("res://shaders/whirlpool.gdshader")
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2(radius * 2.0, radius * 2.0)
 	mesh.material = material

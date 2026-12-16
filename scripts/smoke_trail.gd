@@ -46,7 +46,9 @@ func follow(ball: Node3D) -> void:
 func _process(_delta: float) -> void:
 	if not following:
 		return
-	if is_instance_valid(target) and target.is_inside_tree():
+	# (A ball that has hit the sea and is sinking, cannonball.gd, makes no
+	# more smoke.)
+	if is_instance_valid(target) and target.is_inside_tree() and not target.get("sinking"):
 		global_position = target.global_position
 	else:
 		# The ball is gone: stop making puffs, let the last ones fade, then clean up.

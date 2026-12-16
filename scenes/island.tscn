@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://island.gd" id="1_island"]
+[ext_resource type="Script" path="res://scripts/island.gd" id="1_island"]
 
 [sub_resource type="StandardMaterial3D" id="Sand"]
 albedo_color = Color(0.93, 0.83, 0.6, 1)

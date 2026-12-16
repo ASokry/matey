@@ -49,8 +49,11 @@ func _physics_process(delta: float) -> void:
 
 
 # This camera's own ship while it's still there (including while it sinks),
-# otherwise any ship still in the battle.
+# otherwise any player's ship still in the battle.
 func ship_to_follow() -> Node3D:
 	if is_instance_valid(ship) and ship.visible:
 		return ship
-	return get_tree().get_first_node_in_group("ships")
+	for other in get_tree().get_nodes_in_group("ships"):
+		if other.player > 0:  # not the computer's French ship
+			return other
+	return null

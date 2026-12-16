@@ -1,0 +1,31 @@
+# STORM
+# Both players in split screen. A calm minute, then a storm builds all the
+# way up to waterspouts, rages for a while and dies away again.
+# (How to write a story: see the notes at the top of normal.txt.)
+
+split screen on
+say A calm sea... for now.
+60
+
+# The storm moves up a stage every 12 seconds, as far as its severity.
+say Dark clouds gather. Rain is coming!
+storm severity 4
+storm on
+12
+say The wind is turning!
+12
+say Lightning!
+12
+say Waterspouts! Keep clear!
+40
+
+# Dying down, a stage at a time.
+say The storm is easing...
+storm severity 3
+15
+storm severity 2
+15
+storm severity 1
+15
+storm off
+say The storm has passed.

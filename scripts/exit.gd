@@ -1,12 +1,16 @@
 extends CanvasLayer
-## Closes the game when the 1 and 2 keys are held down together, at any time
-## (in the middle of a battle, after a sinking, in full screen ...).
+## Closes the game when the 1 and 2 keys are held down together, from
+## anywhere: the start menu, the middle of a battle, after a sinking, in full
+## screen ...
 ##
 ## On desktop the game window closes. In a web browser a page can't close its
 ## own tab, so the game stops and says it's safe to close the tab.
 ##
 ## HOW TO USE
-##   Add a CanvasLayer node to the main scene and put this script on it.
+##   It's an autoload: Project > Project Settings > Globals > Autoload lists
+##   it as "Exit", so Godot keeps it running in every scene. Nothing to add
+##   to any scene. Other screens that react to "any key" (the start menu)
+##   leave 1 and 2 alone, so they don't get in the way of the combo.
 
 ## The keys to hold together. These are the 1 and 2 on the top row of the
 ## keyboard (not the number pad).
