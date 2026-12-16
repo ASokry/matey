@@ -52,8 +52,13 @@ Game Pickup by [IENBA](https://freesound.org/s/698768/), from
 License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
 
 **Waves ambience** (`audio/ambience/waves.ogg`)
-Sea Waves Ambience by [BROOT](https://brooto.itch.io/gentle-sea-waves), from
-[itch](https://itch.io)
+Wilkies Pools Waterfalls by [laughatlantic](https://freesound.org/s/565737/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
+**Whirlpool ambience** (`audio/ambience/whirlpool.ogg`)
+Dystopian Winds by [Alien_I_Trust](https://freesound.org/s/785818/), from
+[freesound](https://freesound.org)
 License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
 
 **Pirate indenture music** (`audio/music/pirate_indenture.ogg`)

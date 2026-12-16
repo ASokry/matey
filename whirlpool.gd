@@ -78,6 +78,8 @@ var strength := 0.0
 # The flat disc on the water that shows it, and the shader drawing the disc.
 var disc: MeshInstance3D
 var material: ShaderMaterial
+# The looping rumble sound that follows the whirlpool (see make_rumble).
+var rumble: AudioStreamPlayer3D
 # The open-water spot it's drifting toward.
 var wander_target := Vector3.ZERO
 # The fade in progress, if any (stopped when a new fade starts).
@@ -88,6 +90,7 @@ func _ready() -> void:
 	add_to_group("whirlpools")  # ships look for this group
 	add_to_group("whirlpool")   # the debug panel finds it with this
 	make_disc()
+	make_rumble()
 	set_strength(0.0)
 	if enabled:
 		appear()
@@ -210,6 +213,36 @@ func set_strength(value: float) -> void:
 	strength = value
 	material.set_shader_parameter("strength", value)
 	disc.visible = value > 0.0
+	update_rumble(value)
+
+
+# The whirlpool's sound: a loop that plays while it is out on the water. It is
+# a child of this node, so it moves with the whirlpool and is louder the nearer
+# the camera is. The file goes in audio/ambience/whirlpool.ogg (or .mp3/.wav).
+# No file yet = no sound, and no problem.
+func make_rumble() -> void:
+	var stream: AudioStream = Audio.load_stream("ambience", "whirlpool")
+	if stream == null:
+		return
+	Audio.set_loop(stream, true)
+	rumble = AudioStreamPlayer3D.new()
+	rumble.stream = stream
+	rumble.bus = "Ambience"
+	rumble.unit_size = radius * 10.0  # adjust volume based on radius
+	add_child(rumble)
+
+
+# Plays the sound while the whirlpool is out, as loud as it is strong, so the
+# sound fades in and out along with the whirlpool itself.
+func update_rumble(value: float) -> void:
+	if rumble == null:
+		return
+	if value > 0.0:
+		rumble.volume_db = linear_to_db(value)
+		if not rumble.playing:
+			rumble.play()
+	elif rumble.playing:
+		rumble.stop()
 
 
 # A flat square on the water, as wide as the whirlpool, drawn by the shader.
