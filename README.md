@@ -125,13 +125,35 @@ These all start **switched off**, except the bottles, which are on from the star
 
 ## Story mode
 
-Story mode plays a story during a battle. Each line of a story switches
-something from the debug menu on or off, sets one of its sliders, waits, or
-puts a message on screen.
+A story is a script for a battle. Instead of everything being on (or off)
+from the first second, a story decides **what happens and when**: it can
+start the battle calm, bring in the wind a minute later, warn the players
+with a message, send the kraken, build a storm, and finally send the French
+pirates. The same sea and the same ships give a different battle each
+time, depending on the story.
+
+### What a story can be
+
+A story is just a list of things that happen, so it can be almost anything
+the game can do:
+
+- **A slow build-up:** start simple and add one hazard at a time, so the
+  battle gets harder the longer it lasts.
+- **A themed event:** a whole battle around one thing, such as a storm that
+  gathers, rages and passes, or a sea full of bottles and a kraken.
+- **A boss fight:** a quiet start, a warning, then the French ship hoists the
+  Jolly Roger.
+- **A tutorial:** messages that explain each thing as it appears ("Sail into
+  a bottle to pick it up!"), with time to try it before the next one.
+- **A short burst:** a hazard that comes and goes, such as a whirlpool for
+  30 seconds or the kraken for a minute.
+- **Endless play:** `repeat` at the end starts the story again from the top,
+  so the cycle never stops.
+
+### The stories that come with the game
 
 Stories are text files in the **`stories/`** folder, and each file's name is
-the story's name. Edit them in any text editor; to add a story, add a `.txt`
-file there and it shows up in the debug menu's list. Two come with the game:
+the story's name.
 
 - **normal** (`stories/normal.txt`): builds up over about four minutes: wind,
   then bottles, the kraken, a storm, waterspouts and finally the French ship.
@@ -139,14 +161,33 @@ file there and it shows up in the debug menu's list. Two come with the game:
   minute a storm builds all the way to waterspouts, rages for 40 seconds and
   dies away a stage at a time. Over in about three minutes.
 
-Pick the story in the debug menu's **Story** list, and switch it on with
-**Story mode**: the story starts from the top. Picking another story while
-one is playing starts the new one from the top. Switching it off stops the story where it is; whatever it already
-switched on stays on (switch those off in the debug menu). It stays on
-through Restart, which plays the story again from the top.
+A story plays from the top when it starts, and again from the top after
+Restart. Whatever it has switched on stays on until it switches it off.
 
-Write it in plain English, one thing per line. Capitals and full stops
-don't matter, and anything after a `#` is a note that's skipped.
+### Writing a story
+
+Open a story in any text editor, or make a new `.txt` file in `stories/`
+to add a story of your own. Write it in plain English, one thing per line,
+from top to bottom. Capitals and full stops don't matter, and anything
+after a `#` is a note that's skipped.
+
+Here's a short one:
+
+```
+# A kraken ambush
+say Calm seas, captains.
+30
+say Something stirs below... watch the green timer!
+kraken on
+90
+say The wind picks up!
+wind on
+wind speed 150
+30
+whirlpool on for 30
+30
+repeat
+```
 
 | Line | What it does |
 |---|---|
@@ -155,22 +196,23 @@ don't matter, and anything after a `#` is a note that's skipped.
 | `storm on` (or just `storm`) | Switch something on |
 | `turn off the storm` | Switch it off |
 | `kraken on for 30` | On, then off again 30 seconds later (the story carries on meanwhile) |
-| `storm severity 3` | Set a slider |
+| `storm severity 3` | Set an amount |
 | `say Beware the kraken!` | Show a message at the top of the screen |
 | `repeat` | Start the story again from the top |
 
-**A number always means seconds**, except when setting a slider.
+**A number always means seconds**, except when setting an amount.
 
-- **Switches:** split screen, wind, bottles, bottle beacon, kraken, kraken
-  slayer, whirlpool, storm, french ship (or "pirates").
-- **Sliders:** wind speed (a percentage, 100 = normal), cannon knockback,
-  bottle time (seconds), max bottles, middle radius, storm severity (1 to
-  4).
+- **Things to switch:** split screen, wind, bottles, bottle beacon, kraken,
+  kraken slayer, whirlpool, storm, french ship (or "pirates").
+- **Amounts to set:** wind speed (a percentage, 100 = normal), cannon
+  knockback, bottle time (seconds), max bottles, middle radius (how close to
+  the whirlpool's middle hurts), storm severity (1 to 4).
 - **Words for on:** on, start, begin, enable, add, show, appears, comes.
   **For off:** off, stop, end, disable, remove, hide, calms, clears.
 
-A line it doesn't understand is skipped, and Godot's Output panel says
-which line.
+Nothing happens between waits, so put a number after each step to give the
+players time before the next one. A line the story doesn't understand is
+skipped, and Godot's Output panel says which line.
 
 ## The debug menu
 
