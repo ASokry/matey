@@ -1,7 +1,7 @@
 extends Node3D
 ## One kraken tentacle: rises out of the sea, feels around, and goes back
-## under. kraken.gd spawns it (don't place it by hand) and sets `water` and
-## `slayer_sails`; tweak it in scenes/tentacle.tscn.
+## under. kraken.gd spawns it (don't place it by hand) and sets `water`;
+## tweak it in scenes/tentacle.tscn.
 ##
 ## WHAT IT DOES
 ##   Rises (Poke animation), then sways (Idle) and creeps toward the nearest
@@ -58,8 +58,6 @@ const ANIM_ATTACK := "Tentacle_Attack|"  # the "|" skips Tentacle_Attack2
 
 ## The WaterVolume, for splashes and rings. Set by kraken.gd.
 var water: Area3D
-## Whether the ship that finishes it off gets red sails. Set by kraken.gd.
-var slayer_sails := false
 
 var hp := 0
 # What it's doing: "rising", "feeling" (creeping toward a ship), "striking"
@@ -205,6 +203,7 @@ func take_damage(amount: int, attacker: Node3D, where: Vector3) -> void:
 	last_attacker = attacker
 	splash(where, SPLASH_HIT * amount)
 	flinch()
+	Ranks.award(attacker, "kraken hit")
 	if hp <= 0:
 		destroy(attacker)
 
@@ -239,11 +238,12 @@ func sink_back() -> void:
 
 
 # Out of hit points: a big splash and it drops away. The ship that dealt the
-# last blow (`slayer`) gets red sails, if that reward is switched on.
+# last blow (`slayer`) gets red sails and, if a player's, a promotion.
 func destroy(slayer: Node3D) -> void:
 	state = "leaving"
-	if slayer_sails and is_instance_valid(slayer) and slayer.has_method("turn_red"):
+	if is_instance_valid(slayer) and slayer.has_method("turn_red"):
 		slayer.turn_red()
+	Ranks.promote(slayer)
 	var surface := Vector3(global_position.x, 0.0, global_position.z)
 	splash(surface, SPLASH_BIG)
 	splash(surface + Vector3(0.8, 0.0, 0.4), SPLASH_SMALL)

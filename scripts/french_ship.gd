@@ -157,12 +157,12 @@ func recolor(part_name: String, color: Color, fade_time: float) -> void:
 			create_tween().tween_property(material, "albedo_color", color, fade_time)
 
 
-# Shows BANNER_TEXT at the top of the screen for a few seconds.
-func show_banner() -> void:
+# Shows `text` at the top of the screen for a few seconds.
+func show_banner(text := BANNER_TEXT) -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 4  # over the game, under the debug panel
 	var label := Label.new()
-	label.text = BANNER_TEXT
+	label.text = text
 	label.add_theme_font_size_override("font_size", BANNER_FONT_SIZE)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 10)

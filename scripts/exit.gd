@@ -16,7 +16,7 @@ func _ready() -> void:
 
 
 # _input (not _unhandled_input) sees every key first, so the combo works
-# even while a button such as Restart has the keyboard.
+# even while a button has the keyboard.
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:

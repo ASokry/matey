@@ -1,11 +1,13 @@
 extends Node3D
-## Placeholder walls round the edge of the sea: four grey boxes whose inner
-## faces sit Sea.HALF_SIZE from the middle. Ships already can't pass the edge
-## (no seabed beyond it); the walls show where it is and stop cannonballs.
+## Placeholder walls round the edge of the sea: grey boxes whose inner faces
+## sit Sea.half_size from the middle. Ships already can't pass the edge (no
+## seabed beyond it); the walls show where it is and stop cannonballs.
+## Where land reaches the edge (a coast, seascape.gd) the wall leaves a gap,
+## so it doesn't run across the land.
 ##
 ## HOW TO USE
 ##   On a Node3D in the main scene; builds the walls on start. To move them,
-##   change Sea.HALF_SIZE (see sea.gd).
+##   change the "sea size" in the seascape file (seascapes/begin.txt).
 
 ## How tall the walls stand above the water.
 @export var height := 1.5
@@ -16,25 +18,59 @@ extends Node3D
 
 # Reaches below the seabed (-1.5) so there's no gap underneath.
 const BOTTOM := -1.8
+# Each wall is checked for land in pieces this long.
+const PIECE_LENGTH := 2.0
+# How far inside the wall to look for land.
+const LOOK_INSIDE := 1.0
+
+var material := StandardMaterial3D.new()
 
 
 func _ready() -> void:
-	var material := StandardMaterial3D.new()
 	material.albedo_color = color
-	var length := (Sea.HALF_SIZE + thickness) * 2.0  # overlap at the corners
-	var middle := Sea.HALF_SIZE + thickness / 2.0
+	# Wait for the islands and land (seascape.gd) to become solid, so the
+	# rays that look for land can hit them.
+	await get_tree().physics_frame
 	for side in [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]:
-		var size := Vector3(length, height - BOTTOM, thickness) if side.z != 0.0 \
-			else Vector3(thickness, height - BOTTOM, length)
-		var wall := MeshInstance3D.new()
-		wall.mesh = BoxMesh.new()
-		wall.mesh.size = size
-		wall.material_override = material
-		wall.position = side * middle + Vector3.UP * (BOTTOM + height) / 2.0
-		var body := StaticBody3D.new()
-		var shape := CollisionShape3D.new()
-		shape.shape = BoxShape3D.new()
-		shape.shape.size = size
-		body.add_child(shape)
-		wall.add_child(body)
-		add_child(wall)
+		build_side(side)
+
+
+# One side's wall: a box for each run of open water along it.
+func build_side(side: Vector3) -> void:
+	var along := Vector3(absf(side.z), 0.0, absf(side.x))  # across the side
+	var length := (Sea.half_size + thickness) * 2.0  # overlap at the corners
+	var pieces := ceili(length / PIECE_LENGTH)
+	var piece_length := length / pieces
+	var run_start := -1  # first piece of the run of open water so far
+	for i in pieces + 1:
+		var open := false
+		if i < pieces:
+			var offset := -length / 2.0 + (i + 0.5) * piece_length
+			var inside := side * (Sea.half_size - LOOK_INSIDE) + along * clampf(offset, -Sea.half_size + LOOK_INSIDE, Sea.half_size - LOOK_INSIDE)
+			open = Sea.is_open_water(self, inside)
+		if open and run_start < 0:
+			run_start = i
+		elif not open and run_start >= 0:
+			# The run ends: wall it, from its first piece to the one before this.
+			var from := -length / 2.0 + run_start * piece_length
+			var to := -length / 2.0 + i * piece_length
+			add_wall(side, along, from, to)
+			run_start = -1
+
+
+# A stretch of wall on `side`, from `from` to `to` along it.
+func add_wall(side: Vector3, along: Vector3, from: float, to: float) -> void:
+	var size := along * (to - from) + side.abs() * thickness + Vector3.UP * (height - BOTTOM)
+	var wall := MeshInstance3D.new()
+	wall.mesh = BoxMesh.new()
+	wall.mesh.size = size
+	wall.material_override = material
+	var middle := Sea.half_size + thickness / 2.0
+	wall.position = side * middle + along * (from + to) / 2.0 + Vector3.UP * (BOTTOM + height) / 2.0
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = size
+	body.add_child(shape)
+	wall.add_child(body)
+	add_child(wall)

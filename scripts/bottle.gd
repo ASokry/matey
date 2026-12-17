@@ -135,6 +135,7 @@ func pick_up(ship: Node3D) -> void:
 		_:
 			ship.add_effect(KIND_EFFECTS[kind], effect_time, color())
 	show_popup(ship)
+	Ranks.award(ship, "bottle")
 	Audio.play_sfx_3d("pickup", ship.global_position)
 	queue_free()
 

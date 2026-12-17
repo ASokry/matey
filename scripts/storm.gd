@@ -19,7 +19,7 @@ extends Node3D
 ##   Water/FarWater meshes by name, and the wind by its "wind" group.
 ##
 ## The Environment and water materials are shared resources (they'd stay
-## stormy after a Restart), so their original values are put back when this
+## stormy into the next battle), so their original values are put back when this
 ## node leaves the scene.
 ## Sounds: audio/ambience/placeholder_rain.wav, audio/sfx/placeholder_thunder.wav
 ## (placeholders; see audio_manager.gd).

@@ -46,8 +46,8 @@ void sky() {
 """
 
 var sky_material: ShaderMaterial
-# The Environment is shared and outlives this node (Restart reloads the
-# scene but keeps the resource), so what we change is put back on exit.
+# The Environment is shared and outlives this node (each battle loads the
+# scene again but keeps the resource), so what we change is put back on exit.
 var original_sky: Sky
 var original_sky_material: Material
 var original_background_mode: Environment.BGMode
@@ -94,7 +94,7 @@ func _ready() -> void:
 		timer.start()
 
 
-# Puts the scene's own sky back, so a Restart starts from it again.
+# Puts the scene's own sky back, so the next battle starts from it again.
 func _exit_tree() -> void:
 	if environment == null or sky_material == null:
 		return

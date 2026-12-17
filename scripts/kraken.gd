@@ -12,8 +12,8 @@ extends Node3D
 ##   ships (the pie turns red and shows its hit points). When the tentacle
 ##   is gone the countdown restarts. Beating a tentacle switches the kraken
 ##   off. Switched off, the countdown pauses and any tentacle sinks back.
-##   With "Slayer Sails" on, the ship that lands a tentacle's last blow gets
-##   red sails (turn_red() in boat.gd); off puts every ship's sails back.
+##   The ship that lands a tentacle's last blow gets red sails (turn_red()
+##   in boat.gd).
 
 ## The WaterVolume node, for the tentacle's splashes.
 @export var water: Area3D
@@ -29,13 +29,6 @@ extends Node3D
 		enabled = on
 		if not on and tentacle != null and tentacle.state != "leaving":
 			tentacle.sink_back()
-## On = the ship that finishes off a tentacle gets red sails. Off puts red sails back.
-@export var slayer_sails := false:
-	set(on):
-		slayer_sails = on
-		if not on and is_inside_tree():
-			for ship in get_tree().get_nodes_in_group("ships"):
-				ship.turn_back()
 
 @export_group("Where it appears")
 ## Minimum distance from the middle of the ships.
@@ -89,7 +82,6 @@ func send_tentacle() -> void:
 		return
 	tentacle = tentacle_scene.instantiate()
 	tentacle.water = water
-	tentacle.slayer_sails = slayer_sails
 	tentacle.position = spot
 	tentacle.rotation.y = randf() * TAU
 	get_parent().add_child(tentacle)
@@ -125,14 +117,15 @@ func find_spot():
 
 
 # ---------------------------------------------------------------------------
-# The pie timer at the top centre, beside the wind arrow if it's showing.
+# The pie timer at the top centre, beside a lone wind sock (wind.gd), or
+# between two players' socks.
 # Green while counting down (shrinks clockwise), red with the tentacle's
 # hit points while one is up.
 # ---------------------------------------------------------------------------
 class KrakenTimer extends Control:
 	var kraken: Node
 	const RADIUS := 30.0
-	# Lined up with the wind arrow (wind.gd): same centre height, and SPACING
+	# Lined up with the wind socks (wind.gd): same centre height, and SPACING
 	# apart centre to centre.
 	const CENTER_Y := 46.0
 	const CAPTION_Y := 52.0  # caption baseline below the centre
@@ -153,10 +146,11 @@ class KrakenTimer extends Control:
 	func _draw() -> void:
 		if not kraken.enabled:
 			return
-		# Top centre; shifted right to make room when the wind arrow shows.
+		# Top centre; shifted right to make room for a lone wind sock (two
+		# players' socks sit either side of it instead).
 		var center := Vector2(size.x / 2.0, CENTER_Y)
 		var wind := get_tree().get_first_node_in_group("wind")  # wind.gd
-		if wind and wind.enabled and wind.show_arrow:
+		if wind and wind.enabled and wind.show_socks and GameMode.players < 2:
 			center.x += SPACING / 2.0
 		draw_circle(center, RADIUS, Color(0, 0, 0, 0.35))  # the empty circle
 

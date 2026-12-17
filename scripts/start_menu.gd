@@ -11,7 +11,7 @@ extends Control
 ##
 ## HOW TO USE
 ##   start_menu.tscn is the main scene (Project Settings > Application > Run).
-##   It loads main.tscn; Restart reloads main.tscn, not this menu.
+##   It loads main.tscn. After a battle, pressing 1 comes back here (restart.gd).
 
 ## The scene that holds the game.
 @export_file("*.tscn") var game_scene := "res://scenes/main.tscn"

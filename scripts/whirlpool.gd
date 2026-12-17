@@ -52,7 +52,6 @@ const GRIP := 2.0
 const CLEARANCE := 3.0
 const AWAY_FROM_SHIPS := 9.0  # appears at least this far from every ship
 const TRIES := 100  # random spots to try when appearing or picking a target
-const SEA_EXTENT := Sea.SPOT_EXTENT  # keeps off the walls (sea.gd)
 
 # 0 = not there, 1 = full strength. Fades in and out; scales everything.
 var strength := 0.0
@@ -239,4 +238,5 @@ func make_disc() -> void:
 
 # A random spot somewhere on the sea (not checked for open water).
 func random_spot() -> Vector3:
-	return Vector3(randf_range(-SEA_EXTENT, SEA_EXTENT), 0.0, randf_range(-SEA_EXTENT, SEA_EXTENT))
+	var extent := Sea.spot_extent()  # keeps off the walls
+	return Vector3(randf_range(-extent, extent), 0.0, randf_range(-extent, extent))

@@ -21,7 +21,7 @@ extends Node3D
 ##   it every "Whirlpool Hit Gap" seconds.
 ##   Bottle effects (add_effect): "speed", "shield" (no damage) and "repair"
 ##   make the ship glow in the bottle's colour, blinking before they run out.
-##   Kraken slayer: turn_red() gives red sails as a badge; turn_back() undoes it.
+##   Kraken slayer: turn_red() gives red sails as a badge.
 ##   The ship points down -Z (bow); +X is starboard (right).
 
 
@@ -99,8 +99,8 @@ var last_attacker: Node3D = null
 ## How far out from the middle of the ship the cannons are (just past the hull).
 @export var cannon_offset := 0.6
 ## Sideways shove from each shot, in units per second. 0 = no recoil.
-@export var recoil_kick := 2.5
-## How quickly the recoil fades (defaults: each shot slides about 1.25 units).
+@export var recoil_kick := 3.5
+## How quickly the recoil fades (defaults: each shot slides about 2.5 units).
 @export var recoil_fade := 2.5
 ## Cap on the combined recoil from rapid fire (one shot still gets its full kick).
 @export var recoil_max := 4.0
@@ -279,9 +279,8 @@ var flash_material: ShaderMaterial = null
 var glow_material: ShaderMaterial = null
 var burn_material: ShaderMaterial = null
 var flash_tween: Tween = null
-# Red kraken-slayer sails, and each sail material's colour before: {material: colour}.
+# Has red kraken-slayer sails.
 var is_red := false
-var colors_before_red := {}
 # Bottle effects in play: {name: {"left": seconds, "total": seconds, "color": glow}}.
 var effects := {}
 # 1 when a shield blocks a hit, fading to 0.
@@ -373,7 +372,9 @@ func sail(delta: float, pools: Array[Node]) -> bool:
 
 	recoil = recoil.move_toward(Vector3.ZERO, recoil_fade * delta)
 
-	var motion := forward * speed + leeway_drift(forward, absf(throttle)) + recoil + whirl_drift
+	# No sideways drift astern (sails aren't drawing), so a ship can always
+	# back straight off a shore.
+	var motion := forward * speed + leeway_drift(forward, maxf(throttle, 0.0)) + recoil + whirl_drift
 	var new_position := global_position + motion * delta
 
 	# Running into another ship may do damage; the checks below then stop us.
@@ -688,6 +689,7 @@ func take_hit(where: Vector3, attacker: Node3D = null) -> void:
 		drop_sail(FRONT_SAIL)
 	if hits >= max_hits:
 		sink()
+	Ranks.credit_hit(attacker, self)  # rank points for whoever did it
 
 
 # Brings a sail down: it shrinks toward the yard at its base.
@@ -744,18 +746,7 @@ func turn_red() -> void:
 				continue
 			var tinted := material.duplicate() as StandardMaterial3D
 			part.set_surface_override_material(surface, tinted)
-			colors_before_red[tinted] = tinted.albedo_color
 			create_tween().tween_property(tinted, "albedo_color", SLAYER_COLOR, SLAYER_FADE_TIME)
-
-
-# Undoes turn_red: the sails fade back to the colours they had before.
-func turn_back() -> void:
-	if not is_red:
-		return
-	is_red = false
-	for tinted: StandardMaterial3D in colors_before_red:
-		create_tween().tween_property(tinted, "albedo_color", colors_before_red[tinted], SLAYER_FADE_TIME)
-	colors_before_red.clear()
 
 
 # The last hit: fire breaks out, then she tips and goes under.

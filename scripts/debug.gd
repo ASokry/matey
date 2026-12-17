@@ -1,31 +1,47 @@
 extends CanvasLayer
-## Debug panel for testing. Press 1 to open or close it, then use the mouse:
+## Debug panel for testing. Press 3 to open or close it, then use the mouse:
 ## its controls never take the keyboard, so both players keep sailing.
 ## Each time it opens it reads the game's current settings.
 ##
-## CONTROLS (switches start off, except Bottles)
-##   Split screen     both players side by side (split_screen.gd). Kept through
-##                    Restart; greyed out in a 1 player game.
+## CONTROLS, top to bottom
+##   Reset all        Wind on, every other switch off (Story mode and Mute too),
+##                    the sliders back to their defaults (see DEFAULTS),
+##                    Computer back to "from file". Leaves split screen and
+##                    the seascape.
+##   GAME
 ##   Computer         the computer ship's personality (computer_captain.gd);
 ##                    "from file" uses ships/computer.txt. Greyed out with 2 players.
 ##   Story mode       plays the picked story (story.gd). On: from the top. Off:
-##                    stops where it is. Kept through Restart, which starts it over.
+##                    stops where it is. Kept for the next battle, which starts it over.
 ##   Story            which story: every .txt file in stories/ ("normal" at first).
-##   Wind             wind on or off (wind.gd). Off = full speed every way.
-##   Wind speed       wind strength: 100% normal, 0% flat calm, 200% gale.
+##   Story Maker      leaves the battle for the Story Maker (tools/story_maker.tscn).
+##   SHIPS
 ##   Cannon knockback sideways shove per shot, for every ship (boat.gd).
-##   Bottles          message bottles drop in now and then (bottle_spawner.gd).
-##   Bottle time      average seconds between bottles.
-##   Max bottles      most bottles at sea at once (1 to 10).
-##   Bottle beacon    the bottles' coloured beams of light (bottle.gd).
-##   Kraken           the kraken (kraken.gd). Off pauses its countdown.
-##   Kraken slayer    red sails for whoever lands the last blow on a tentacle.
+##   French ship      a third ship the computer sails, in from the edge (french_ship_spawner.gd).
+##   Royal fleet      the Royal Battle Fleet of King Louis XIV (royal_fleet.gd):
+##                    one royal ship sails in and stops, then 4 to 8 more.
+##   WEATHER
+##   Wind / speed     wind on or off (wind.gd); 100% normal, 0% calm, 200% gale.
+##   Storm / severity a storm that builds a stage every 12 s (storm.gd), up to
+##                    1 rain, 2 winds, 3 lightning, 4 waterspouts.
+##   SEA
+##   Seascape         which sea to fight in: every .txt file in seascapes/
+##                    (seascape.gd). Picking one starts a new battle there.
+##                    Reset all leaves it. Greyed out while a playing story
+##                    sets the sea (a "seascape" line, story.gd).
+##   Seascape Maker   leaves the battle for the Seascape Maker (tools/seascape_maker.tscn).
+##   (The two maker buttons only show when run from the project: exports
+##   leave tools/ out.)
 ##   Whirlpool        the whirlpool (whirlpool.gd).
-##   Middle radius    how near its middle a ship is dragged under (0.5 to 4).
-##   Storm            a storm that builds a stage every 12 s (storm.gd).
-##   Storm severity   how far it builds: 1 rain, 2 winds, 3 lightning, 4 waterspouts.
-##   French ship      a third ship the computer sails (french_ship_spawner.gd).
-##   The Kraken and French ship switch themselves off when beaten or sunk;
+##   Kraken           the kraken (kraken.gd). Off pauses its countdown. The ship
+##                    that beats a tentacle always gets red sails.
+##   BOTTLES          bottles on or off (bottle_spawner.gd), the average seconds
+##                    between them, the most at sea at once, and their beams.
+##   VIEW & SOUND
+##   Mute             silences all the game's sound (the Master audio bus).
+##   Split screen     both players side by side (split_screen.gd). The start
+##                    menu turns it on for 2 players; greyed out with 1.
+##   The Kraken, French ship and Royal fleet switch themselves off when beaten or sunk;
 ##   the panel follows.
 ##
 ## SAVED BETWEEN LAUNCHES
@@ -33,18 +49,20 @@ extends CanvasLayer
 ##   and put back as each battle starts. Not saved: Split screen (the start
 ##   menu decides it), changes a story makes, and switches that flip themselves.
 ##
-## The 1 key is ignored while 2 is held: 1 + 2 is the quit combo (exit.gd).
-##
 ## HOW TO USE
 ##   Put this script on a CanvasLayer in the main scene.
 ##   To add a control: a variable under "The controls", a line in build_panel()
 ##   (add_switch, add_slider or add_choice), its handler, a few lines in
 ##   refresh(), and a line in the list above.
 
-## The key that opens and closes the panel (the 1 on the top row).
-const TOGGLE_KEY := KEY_1
+## The key that opens and closes the panel (the 3 on the top row).
+const TOGGLE_KEY := KEY_3
+# The tools the panel can open.
+const STORY_MAKER := "res://tools/story_maker.tscn"
+const SEASCAPE_MAKER := "res://tools/seascape_maker.tscn"
 # For the names of the storm's stages.
 const StormScript := preload("res://scripts/storm.gd")
+const StoryScript := preload("res://scripts/story.gd")  # a story's seascape
 
 # Slider ranges.
 const MIN_WIND := 0.0          # wind speed: 1.0 = normal wind, 2.0 = double
@@ -55,39 +73,51 @@ const MIN_BOTTLE_TIME := 1.0   # bottle time, in seconds
 const MAX_BOTTLE_TIME := 120.0
 const MIN_MAX_BOTTLES := 1     # max bottles
 const MAX_MAX_BOTTLES := 10
-const MIN_MIDDLE := 0.5        # whirlpool middle radius, in units
-const MAX_MIDDLE := 4.0
+const MIN_SEVERITY := 1        # storm severity: the stage it builds up to
+const MAX_SEVERITY := 4
+
+# What Reset all puts the sliders back to. Keep these the same as the game's
+# own starting values (boat.gd, wind.gd, whirlpool.gd, bottle_spawner.gd).
+const DEFAULT_KNOCKBACK := 3.5
+const DEFAULT_WIND := 1.0         # 100%
+const DEFAULT_SEVERITY := 4      # waterspouts, as storm.gd starts
+const DEFAULT_BOTTLE_TIME := 30.0
+const DEFAULT_MAX_BOTTLES := 3
 
 # Panel layout, in pixels.
 const PANEL_POSITION := Vector2(12, 12)  # from the top-left corner
 const PADDING := 10                      # inside the panel's edge
-const ROW_GAP := 8                       # between rows, and within a row
+const ROW_GAP := 6                       # between rows, and within a row
 const SLIDER_WIDTH := 160
 const NUMBER_WIDTH := 48                 # room for the number after a slider
+const HEADING_COLOR := Color(1.0, 0.8, 0.4)
 
 var panel: PanelContainer
 var scroller: ScrollContainer
 # The controls, in the order they appear on the panel.
-var split_toggle: CheckButton
 var computer_list: OptionButton
+var story_toggle: CheckButton
+var story_list: OptionButton
+var seascape_list: OptionButton
+var knockback_slider: HSlider
+var french_toggle: CheckButton
+var royal_fleet_toggle: CheckButton
 var wind_toggle: CheckButton
 var speed_slider: HSlider
-var knockback_slider: HSlider
+var storm_toggle: CheckButton
+var severity_slider: HSlider
+var whirlpool_toggle: CheckButton
+var kraken_toggle: CheckButton
 var bottles_toggle: CheckButton
 var bottle_time_slider: HSlider
 var max_bottles_slider: HSlider
 var beacon_toggle: CheckButton
-var kraken_toggle: CheckButton
-var slayer_toggle: CheckButton
-var whirlpool_toggle: CheckButton
-var middle_slider: HSlider
-var french_toggle: CheckButton
-var storm_toggle: CheckButton
-var story_toggle: CheckButton
-var story_list: OptionButton
-var severity_slider: HSlider
+var mute_toggle: CheckButton
+var split_toggle: CheckButton
 # The number shown after each slider: {slider: its Label}.
 var number_labels := {}
+# What Reset all sets each slider to: {slider: value}.
+var slider_defaults := {}
 # The controls whose settings are saved between launches:
 # {control: [its name in the settings file, its handler]}.
 var saved_controls := {}
@@ -98,7 +128,7 @@ func _ready() -> void:
 	add_to_group("debug")  # how story mode (story.gd) finds the panel
 	build_panel()
 	panel.hide()
-	# Split screen stays on through Restart: put it back once the ships are set up.
+	# The start menu asked for split screen: switch it on once the ships are set up.
 	if SplitScreen.remembered and GameMode.players == 2:
 		SplitScreen.set_on.call_deferred(get_tree(), true)
 	restore_saved()
@@ -115,21 +145,23 @@ func _process(_delta: float) -> void:
 	var french := find_french()
 	if french and french_toggle.button_pressed != french.enabled:
 		french_toggle.set_pressed_no_signal(french.enabled)
+	var fleet := find_royal_fleet()
+	if fleet and royal_fleet_toggle.button_pressed != fleet.enabled:
+		royal_fleet_toggle.set_pressed_no_signal(fleet.enabled)
 
 
-# The 1 key opens and closes the panel.
+# The 3 key opens and closes the panel.
 func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo or key.physical_keycode != TOGGLE_KEY:
 		return
-	if Input.is_physical_key_pressed(KEY_2):
-		return  # 2 is held: that's the exit combo, not us
 	get_viewport().set_input_as_handled()
 	if panel.visible:
 		panel.hide()
 	else:
 		refresh()
 		panel.show()
+		fit_to_window.call_deferred()  # the rows may have changed size since last time
 
 
 # =============================================================================
@@ -159,12 +191,14 @@ func find_french() -> Node:
 	return get_tree().get_first_node_in_group("french_ship_spawner")  # french_ship_spawner.gd
 
 
+func find_royal_fleet() -> Node:
+	return get_tree().get_first_node_in_group("royal_fleet_spawner")  # royal_fleet.gd
+
+
 # Makes the controls match the game (runs each time the panel opens).
 # set_..._no_signal changes a control without touching the game.
 func refresh() -> void:
-	split_toggle.set_pressed_no_signal(SplitScreen.is_on(get_tree()))
-	split_toggle.disabled = GameMode.players == 1  # only one ship to show
-
+	# --- Game ---
 	var captain := GameMode.computer_captain(get_tree())
 	computer_list.disabled = captain == null
 	# Item 0 is the ship file's choice; the rest are the personalities in order.
@@ -172,6 +206,37 @@ func refresh() -> void:
 	computer_list.set_item_text(0, "from file (%s)" % from_file)
 	computer_list.select(ComputerCaptain.PERSONALITIES.find(GameMode.computer_personality) + 1)
 
+	var story := find_story()
+	story_toggle.disabled = story == null
+	story_toggle.set_pressed_no_signal(GameMode.story)
+	story_list.disabled = story == null
+	story_list.clear()
+	if story:
+		for story_name in story.story_names():
+			story_list.add_item(story_name)
+			if story_name == GameMode.story_name:
+				story_list.select(story_list.item_count - 1)
+
+	# --- Sea ---
+	refresh_seascape_list()
+
+	# --- Ships ---
+	var ship := get_tree().get_first_node_in_group("ships")  # boat.gd
+	knockback_slider.editable = ship != null
+	if ship:
+		knockback_slider.set_value_no_signal(ship.recoil_kick)
+		show_knockback(ship.recoil_kick)
+
+	var french := find_french()
+	french_toggle.disabled = french == null
+	if french:
+		french_toggle.set_pressed_no_signal(french.enabled)
+	var fleet := find_royal_fleet()
+	royal_fleet_toggle.disabled = fleet == null
+	if fleet:
+		royal_fleet_toggle.set_pressed_no_signal(fleet.enabled)
+
+	# --- Weather ---
 	var wind := find_wind()
 	wind_toggle.disabled = wind == null
 	speed_slider.editable = wind != null
@@ -180,12 +245,26 @@ func refresh() -> void:
 		speed_slider.set_value_no_signal(wind.strength)
 		show_speed(wind.strength)
 
-	var ship := get_tree().get_first_node_in_group("ships")  # boat.gd
-	knockback_slider.editable = ship != null
-	if ship:
-		knockback_slider.set_value_no_signal(ship.recoil_kick)
-		show_knockback(ship.recoil_kick)
+	var storm := find_storm()
+	storm_toggle.disabled = storm == null
+	severity_slider.editable = storm != null
+	if storm:
+		storm_toggle.set_pressed_no_signal(storm.enabled)
+		severity_slider.set_value_no_signal(storm.severity)
+		show_severity(storm.severity)
 
+	# --- Sea ---
+	var whirlpool := find_whirlpool()
+	whirlpool_toggle.disabled = whirlpool == null
+	if whirlpool:
+		whirlpool_toggle.set_pressed_no_signal(whirlpool.enabled)
+
+	var kraken := find_kraken()
+	kraken_toggle.disabled = kraken == null
+	if kraken:
+		kraken_toggle.set_pressed_no_signal(kraken.enabled)
+
+	# --- Bottles ---
 	var spawner := find_spawner()
 	bottles_toggle.disabled = spawner == null
 	bottle_time_slider.editable = spawner != null
@@ -199,55 +278,34 @@ func refresh() -> void:
 		show_max_bottles(spawner.max_bottles)
 		beacon_toggle.set_pressed_no_signal(spawner.beacon)
 
-	var kraken := find_kraken()
-	kraken_toggle.disabled = kraken == null
-	slayer_toggle.disabled = kraken == null
-	if kraken:
-		kraken_toggle.set_pressed_no_signal(kraken.enabled)
-		slayer_toggle.set_pressed_no_signal(kraken.slayer_sails)
-
-	var whirlpool := find_whirlpool()
-	whirlpool_toggle.disabled = whirlpool == null
-	middle_slider.editable = whirlpool != null
-	if whirlpool:
-		whirlpool_toggle.set_pressed_no_signal(whirlpool.enabled)
-		middle_slider.set_value_no_signal(whirlpool.middle_radius)
-		show_middle(whirlpool.middle_radius)
-
-	var story := find_story()
-	story_toggle.disabled = story == null
-	story_toggle.set_pressed_no_signal(GameMode.story)
-	story_list.disabled = story == null
-	story_list.clear()
-	if story:
-		for story_name in story.story_names():
-			story_list.add_item(story_name)
-			if story_name == GameMode.story_name:
-				story_list.select(story_list.item_count - 1)
-
-	var storm := find_storm()
-	storm_toggle.disabled = storm == null
-	severity_slider.editable = storm != null
-	if storm:
-		storm_toggle.set_pressed_no_signal(storm.enabled)
-		severity_slider.set_value_no_signal(storm.severity)
-		show_severity(storm.severity)
-
-	var french := find_french()
-	french_toggle.disabled = french == null
-	if french:
-		french_toggle.set_pressed_no_signal(french.enabled)
+	# --- View & sound ---
+	mute_toggle.set_pressed_no_signal(AudioServer.is_bus_mute(0))
+	split_toggle.set_pressed_no_signal(SplitScreen.is_on(get_tree()))
+	split_toggle.disabled = GameMode.players == 1  # only one ship to show
 
 
 # =============================================================================
 # WHAT EACH CONTROL DOES (in panel order)
 # =============================================================================
 
-# --- View ---
+# Reset all: wind on, every other switch off, every slider at its default. Changing the controls themselves
+# runs their handlers and saves the new values, just as clicking them would.
+# Story mode goes first, so a playing story can't switch anything back on.
+func _on_reset_pressed() -> void:
+	refresh()  # start from what the game is doing now
+	var switches: Array[CheckButton] = [story_toggle, french_toggle, royal_fleet_toggle,
+		storm_toggle, whirlpool_toggle, kraken_toggle, bottles_toggle, beacon_toggle,
+		mute_toggle]
+	for switch in switches:
+		switch.button_pressed = false
+	wind_toggle.button_pressed = true  # wind is on at the start (wind.gd)
+	for slider: HSlider in slider_defaults:
+		slider.value = slider_defaults[slider]
+	computer_list.select(0)
+	_on_computer_picked(0)
 
-func _on_split_toggled(on: bool) -> void:
-	SplitScreen.set_on(get_tree(), on)
 
+# --- Game ---
 
 func _on_computer_picked(index: int) -> void:
 	# Item 0 is "from file": no pick of our own.
@@ -261,7 +319,52 @@ func _on_computer_picked(index: int) -> void:
 			captain.personality = GameMode.computer_personality
 
 
-# --- Wind ---
+func _on_story_toggled(on: bool) -> void:
+	var story := find_story()
+	if story == null:
+		return
+	if on:
+		story.start()
+	else:
+		story.stop()
+	GameMode.save_setting("story", "on", on)
+	refresh_seascape_list()
+
+
+func _on_story_picked(index: int) -> void:
+	GameMode.story_name = story_list.get_item_text(index)
+	GameMode.save_setting("story", "name", GameMode.story_name)
+	var story := find_story()
+	if story and GameMode.story:
+		story.start()  # already playing one: switch to this one, from the top
+	refresh_seascape_list()
+
+
+# --- Ships ---
+
+func _on_knockback_changed(value: float) -> void:
+	for ship in get_tree().get_nodes_in_group("ships"):
+		ship.recoil_kick = value
+	show_knockback(value)
+
+
+func show_knockback(value: float) -> void:
+	show_number(knockback_slider, "%.1f" % value)
+
+
+func _on_french_toggled(on: bool) -> void:
+	var french := find_french()
+	if french:
+		french.enabled = on
+
+
+func _on_royal_fleet_toggled(on: bool) -> void:
+	var fleet := find_royal_fleet()
+	if fleet:
+		fleet.enabled = on
+
+
+# --- Weather ---
 
 func _on_wind_toggled(on: bool) -> void:
 	var wind := find_wind()
@@ -280,16 +383,58 @@ func show_speed(value: float) -> void:
 	show_number(speed_slider, "%d%%" % roundi(value * 100.0))
 
 
-# --- Cannons (every ship) ---
-
-func _on_knockback_changed(value: float) -> void:
-	for ship in get_tree().get_nodes_in_group("ships"):
-		ship.recoil_kick = value
-	show_knockback(value)
+func _on_storm_toggled(on: bool) -> void:
+	var storm := find_storm()
+	if storm:
+		storm.enabled = on
 
 
-func show_knockback(value: float) -> void:
-	show_number(knockback_slider, "%.1f" % value)
+func _on_severity_changed(value: float) -> void:
+	var storm := find_storm()
+	if storm:
+		storm.severity = int(value)
+	show_severity(value)
+
+
+# "3 lightning": the number and what that level goes up to.
+func show_severity(value: float) -> void:
+	var names: Array = StormScript.STAGE_NAMES
+	show_number(severity_slider, "%d %s" % [int(value), names[int(value)]])
+
+
+# --- Sea ---
+
+# Shows the sea this battle is in. A playing story set in a seascape decides
+# the sea, so the list is greyed out meanwhile.
+func refresh_seascape_list() -> void:
+	seascape_list.clear()
+	for seascape_name in Seascape.seascape_names():
+		seascape_list.add_item(seascape_name)
+		if seascape_name == Seascape.built_name:
+			seascape_list.select(seascape_list.item_count - 1)
+	var story_sets_sea := GameMode.story and StoryScript.story_seascape(GameMode.story_name) != ""
+	seascape_list.disabled = story_sets_sea
+	seascape_list.tooltip_text = "Set by the story" if story_sets_sea else ""
+
+
+# A new seascape needs a new battle: the islands and walls are built as one
+# starts. Split screen and the debug settings carry over.
+func _on_seascape_picked(index: int) -> void:
+	GameMode.seascape_name = seascape_list.get_item_text(index)
+	GameMode.save_setting("sea", "seascape", GameMode.seascape_name)
+	get_tree().reload_current_scene()
+
+
+func _on_whirlpool_toggled(on: bool) -> void:
+	var whirlpool := find_whirlpool()
+	if whirlpool:
+		whirlpool.enabled = on
+
+
+func _on_kraken_toggled(on: bool) -> void:
+	var kraken := find_kraken()
+	if kraken:
+		kraken.enabled = on
 
 
 # --- Bottles: all four controls change the bottle spawner's settings ---
@@ -326,87 +471,15 @@ func _on_beacon_toggled(on: bool) -> void:
 	set_spawner("beacon", on)
 
 
-# --- Kraken ---
+# --- View & sound ---
 
-func _on_kraken_toggled(on: bool) -> void:
-	var kraken := find_kraken()
-	if kraken:
-		kraken.enabled = on
-
-
-func _on_slayer_toggled(on: bool) -> void:
-	var kraken := find_kraken()
-	if kraken:
-		kraken.slayer_sails = on
+# Bus 0 is Master, which every other bus (music, ambience, effects) feeds.
+func _on_mute_toggled(on: bool) -> void:
+	AudioServer.set_bus_mute(0, on)
 
 
-# --- Whirlpool ---
-
-func _on_whirlpool_toggled(on: bool) -> void:
-	var whirlpool := find_whirlpool()
-	if whirlpool:
-		whirlpool.enabled = on
-
-
-func _on_middle_changed(value: float) -> void:
-	var whirlpool := find_whirlpool()
-	if whirlpool:
-		whirlpool.middle_radius = value
-	show_middle(value)
-
-
-func show_middle(value: float) -> void:
-	show_number(middle_slider, "%.1f" % value)
-
-
-# --- Story ---
-
-func _on_story_toggled(on: bool) -> void:
-	var story := find_story()
-	if story == null:
-		return
-	if on:
-		story.start()
-	else:
-		story.stop()
-	GameMode.save_setting("story", "on", on)
-
-
-func _on_story_picked(index: int) -> void:
-	GameMode.story_name = story_list.get_item_text(index)
-	GameMode.save_setting("story", "name", GameMode.story_name)
-	var story := find_story()
-	if story and GameMode.story:
-		story.start()  # already playing one: switch to this one, from the top
-
-
-# --- Storm ---
-
-func _on_storm_toggled(on: bool) -> void:
-	var storm := find_storm()
-	if storm:
-		storm.enabled = on
-
-
-func _on_severity_changed(value: float) -> void:
-	var storm := find_storm()
-	if storm:
-		storm.severity = int(value)
-	show_severity(value)
-
-
-# "3 lightning": the number and what that level goes up to.
-func show_severity(value: float) -> void:
-	var names: Array = StormScript.STAGE_NAMES
-	show_number(severity_slider, "%d %s" % [int(value), names[int(value)]])
-
-
-# --- French ship ---
-
-func _on_french_toggled(on: bool) -> void:
-	var french := find_french()
-	if french:
-		french.enabled = on
+func _on_split_toggled(on: bool) -> void:
+	SplitScreen.set_on(get_tree(), on)
 
 
 # =============================================================================
@@ -441,8 +514,8 @@ func restore_saved() -> void:
 # BUILDING THE PANEL
 # =============================================================================
 
-# Builds the panel in code: a box in the top-left corner, a title, then one
-# row per control.
+# Builds the panel in code: a box in the top-left corner, a title row with
+# the Reset button, then the controls in headed groups.
 func build_panel() -> void:
 	panel = PanelContainer.new()
 	panel.position = PANEL_POSITION
@@ -464,48 +537,79 @@ func build_panel() -> void:
 	fit_to_window.call_deferred()
 	get_viewport().size_changed.connect(fit_to_window)
 
+	var title_row := HBoxContainer.new()
+	rows.add_child(title_row)
 	var title := Label.new()
-	title.text = "DEBUG  (press 1 to close)"
-	rows.add_child(title)
+	title.text = "DEBUG  (3 closes)"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_row.add_child(title)
+	var reset := Button.new()
+	reset.text = "Reset all"
+	reset.tooltip_text = "Wind on, everything else off, sliders back to their defaults"
+	reset.focus_mode = Control.FOCUS_NONE  # keep the keyboard for sailing
+	reset.pressed.connect(_on_reset_pressed)
+	title_row.add_child(reset)
 
-	split_toggle = add_switch(rows, "Split screen", _on_split_toggled)
+	add_heading(rows, "Game")
 	computer_list = add_choice(rows, "Computer", _on_computer_picked)
 	computer_list.add_item("from file")
 	for personality in ComputerCaptain.PERSONALITIES:
 		computer_list.add_item(personality)
 	story_toggle = add_switch(rows, "Story mode", _on_story_toggled)
 	story_list = add_choice(rows, "Story", _on_story_picked)
+	add_tool_button(rows, "Open the Story Maker", STORY_MAKER)
+
+	add_heading(rows, "Ships")
+	knockback_slider = add_slider(rows, "Cannon knockback", MIN_KNOCKBACK, MAX_KNOCKBACK, 0.5, _on_knockback_changed)
+	french_toggle = add_switch(rows, "French ship", _on_french_toggled)
+	royal_fleet_toggle = add_switch(rows, "Royal fleet", _on_royal_fleet_toggled)
+
+	add_heading(rows, "Weather")
 	wind_toggle = add_switch(rows, "Wind", _on_wind_toggled)
 	speed_slider = add_slider(rows, "Wind speed", MIN_WIND, MAX_WIND, 0.1, _on_speed_changed)
-	knockback_slider = add_slider(rows, "Cannon knockback", MIN_KNOCKBACK, MAX_KNOCKBACK, 0.5, _on_knockback_changed)
+	storm_toggle = add_switch(rows, "Storm", _on_storm_toggled)
+	severity_slider = add_slider(rows, "Storm severity", MIN_SEVERITY, MAX_SEVERITY, 1.0, _on_severity_changed)
+
+	add_heading(rows, "Sea")
+	seascape_list = add_choice(rows, "Seascape", _on_seascape_picked)
+	add_tool_button(rows, "Open the Seascape Maker", SEASCAPE_MAKER)
+	whirlpool_toggle = add_switch(rows, "Whirlpool", _on_whirlpool_toggled)
+	kraken_toggle = add_switch(rows, "Kraken", _on_kraken_toggled)
+
+	add_heading(rows, "Bottles")
 	bottles_toggle = add_switch(rows, "Bottles", _on_bottles_toggled)
 	bottle_time_slider = add_slider(rows, "Bottle time", MIN_BOTTLE_TIME, MAX_BOTTLE_TIME, 1.0, _on_bottle_time_changed)
 	max_bottles_slider = add_slider(rows, "Max bottles", MIN_MAX_BOTTLES, MAX_MAX_BOTTLES, 1.0, _on_max_bottles_changed)
 	beacon_toggle = add_switch(rows, "Bottle beacon", _on_beacon_toggled)
-	kraken_toggle = add_switch(rows, "Kraken", _on_kraken_toggled)
-	slayer_toggle = add_switch(rows, "Kraken slayer", _on_slayer_toggled)
-	whirlpool_toggle = add_switch(rows, "Whirlpool", _on_whirlpool_toggled)
-	middle_slider = add_slider(rows, "Middle radius", MIN_MIDDLE, MAX_MIDDLE, 0.1, _on_middle_changed)
-	storm_toggle = add_switch(rows, "Storm", _on_storm_toggled)
-	severity_slider = add_slider(rows, "Storm severity", 1, 4, 1.0, _on_severity_changed)
-	french_toggle = add_switch(rows, "French ship", _on_french_toggled)
+
+	add_heading(rows, "View & sound")
+	mute_toggle = add_switch(rows, "Mute", _on_mute_toggled)
+	split_toggle = add_switch(rows, "Split screen", _on_split_toggled)
+
+	slider_defaults = {
+		knockback_slider: DEFAULT_KNOCKBACK,
+		speed_slider: DEFAULT_WIND,
+		severity_slider: DEFAULT_SEVERITY,
+		bottle_time_slider: DEFAULT_BOTTLE_TIME,
+		max_bottles_slider: DEFAULT_MAX_BOTTLES,
+	}
 
 	# Saved between launches (see remember). Split screen isn't: the start
-	# menu decides it. Story mode, Story and Computer save themselves.
+	# menu decides it. Story mode, Story, Computer and Seascape save themselves.
+	remember(knockback_slider, "cannon knockback", _on_knockback_changed)
+	remember(french_toggle, "french ship", _on_french_toggled)
+	remember(royal_fleet_toggle, "royal fleet", _on_royal_fleet_toggled)
 	remember(wind_toggle, "wind", _on_wind_toggled)
 	remember(speed_slider, "wind speed", _on_speed_changed)
-	remember(knockback_slider, "cannon knockback", _on_knockback_changed)
+	remember(storm_toggle, "storm", _on_storm_toggled)
+	remember(severity_slider, "storm severity", _on_severity_changed)
+	remember(whirlpool_toggle, "whirlpool", _on_whirlpool_toggled)
+	remember(kraken_toggle, "kraken", _on_kraken_toggled)
 	remember(bottles_toggle, "bottles", _on_bottles_toggled)
 	remember(bottle_time_slider, "bottle time", _on_bottle_time_changed)
 	remember(max_bottles_slider, "max bottles", _on_max_bottles_changed)
 	remember(beacon_toggle, "bottle beacon", _on_beacon_toggled)
-	remember(kraken_toggle, "kraken", _on_kraken_toggled)
-	remember(slayer_toggle, "kraken slayer", _on_slayer_toggled)
-	remember(whirlpool_toggle, "whirlpool", _on_whirlpool_toggled)
-	remember(middle_slider, "middle radius", _on_middle_changed)
-	remember(storm_toggle, "storm", _on_storm_toggled)
-	remember(severity_slider, "storm severity", _on_severity_changed)
-	remember(french_toggle, "french ship", _on_french_toggled)
+	remember(mute_toggle, "mute", _on_mute_toggled)
 
 
 # Makes the panel as tall as its rows, but no taller than the window.
@@ -517,6 +621,15 @@ func fit_to_window() -> void:
 	var bar := scroller.get_v_scroll_bar().get_combined_minimum_size().x + ROW_GAP
 	scroller.custom_minimum_size.x = rows.get_combined_minimum_size().x + bar
 	panel.reset_size()
+
+
+# Adds a group heading: a coloured label with a line under it.
+func add_heading(rows: VBoxContainer, text: String) -> void:
+	var heading := Label.new()
+	heading.text = text.to_upper()
+	heading.add_theme_color_override("font_color", HEADING_COLOR)
+	rows.add_child(heading)
+	rows.add_child(HSeparator.new())
 
 
 # Adds an on/off switch; `on_toggled(on)` runs when it's flipped.
@@ -543,6 +656,18 @@ func add_choice(rows: VBoxContainer, text: String, on_picked: Callable) -> Optio
 	list.item_selected.connect(on_picked)
 	row.add_child(list)
 	return list
+
+
+# Adds a button that leaves the battle for a tool scene, if the tool is
+# there (exports leave tools/ out, so there it adds nothing).
+func add_tool_button(rows: VBoxContainer, text: String, scene_path: String) -> void:
+	if not ResourceLoader.exists(scene_path):
+		return
+	var tool_button := Button.new()
+	tool_button.text = text
+	tool_button.focus_mode = Control.FOCUS_NONE  # keep the keyboard for sailing
+	tool_button.pressed.connect(func(): get_tree().change_scene_to_file(scene_path))
+	rows.add_child(tool_button)
 
 
 # Adds a label, a slider and the number after it (see show_number);

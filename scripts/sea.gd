@@ -1,6 +1,7 @@
 class_name Sea
 ## The sea's size and helpers for picking a spot of open water (bottles,
-## kraken, whirlpool, storm). Ships use their own stricter check
+## kraken, whirlpool, storm), and for where a new ship sails in from the
+## edge (French ship, Royal fleet). Ships use their own stricter check
 ## (is_deep_water in boat.gd).
 ##
 ## HOW TO USE
@@ -8,14 +9,21 @@ class_name Sea
 ##       if Sea.has_room(self, spot, 2.0): ...
 ##   (the node is only needed to reach the physics world and the ships).
 
-## The sea is a square this far from its middle to each wall (sea_walls.gd).
-## In main.tscn the Ground, its collision, the Water and the WaterVolume are
-## 2 x HALF_SIZE across to match: change them together.
-const HALF_SIZE := 90.0
+## The sea's width when a seascape file doesn't say (seascapes/begin.txt).
+const DEFAULT_SIZE := 180.0
 ## Random spots on the sea keep at least this far inside the walls.
 const EDGE_MARGIN := 8.0
-## So random spots are within this distance of the middle.
-const SPOT_EXTENT := HALF_SIZE - EDGE_MARGIN
+
+## The sea is a square this far from its middle to each wall (sea_walls.gd).
+## Set by seascape.gd from the seascape file's "sea size" as each battle
+## starts, before the walls are built.
+static var half_size := DEFAULT_SIZE / 2.0
+
+
+## How far from the middle a random spot on the sea may be, so it keeps
+## EDGE_MARGIN inside the walls.
+static func spot_extent() -> float:
+	return half_size - EDGE_MARGIN
 
 ## The open seabed is 1.5 below the water; shallower is beach or rock.
 const OPEN_WATER_DEPTH := 1.4
@@ -66,3 +74,57 @@ static func is_away_from_ships(node: Node, spot: Vector3, distance: float) -> bo
 ## Distance between two points seen from above (heights are ignored).
 static func flat_distance(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+# =============================================================================
+# SAILING IN FROM THE EDGE
+# =============================================================================
+
+# Spots along each wall are tried this far apart, this far inside it.
+const ENTRY_STEP := 3.0
+const ENTRY_INSIDE := 5.0
+const WALLS := [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]
+
+
+## Where a new ship can sail in: the spot just inside a wall nearest `near`
+## with `room` of open water round it and no ship within `away`. Returns
+## {spot, inward (the way into the sea), side (the wall, as a direction out
+## of the sea)}, or {} if there's none. `sides` limits which walls (empty:
+## all four).
+static func find_entry(node: Node3D, near: Vector3, room: float, away: float, sides: Array = []) -> Dictionary:
+	var best := {}
+	var best_distance := INF
+	for side: Vector3 in (sides if not sides.is_empty() else WALLS):
+		var along := Vector3(absf(side.z), 0.0, absf(side.x))
+		var reach := half_size - ENTRY_INSIDE
+		var offset := -reach
+		while offset <= reach:
+			var spot := side * reach + along * offset
+			offset += ENTRY_STEP
+			var distance := flat_distance(spot, near)
+			if distance >= best_distance:
+				continue
+			if has_room(node, spot, room) and is_away_from_ships(node, spot, away):
+				best = {"spot": spot, "inward": -side, "side": side}
+				best_distance = distance
+	return best
+
+
+## The turn (rotation.y) that points a ship's bow (-Z) along `direction`.
+static func facing(direction: Vector3) -> float:
+	return atan2(-direction.x, -direction.z)
+
+
+## The middle of the players' ships still afloat (the middle of the sea if none).
+static func players_middle(node: Node) -> Vector3:
+	var total := Vector3.ZERO
+	var count := 0
+	for ship in node.get_tree().get_nodes_in_group("ships"):
+		if ship.player > 0 and not ship.sinking:
+			total += ship.global_position
+			count += 1
+	if count == 0:
+		return Vector3.ZERO
+	total /= count
+	total.y = 0.0
+	return total

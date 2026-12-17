@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/french_ship.tscn" id="1_french"]
+[ext_resource type="Script" path="res://scripts/royal_ship.gd" id="2_royal"]
+
+[node name="RoyalShip" instance=ExtResource("1_french")]
+script = ExtResource("2_royal")

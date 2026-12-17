@@ -36,8 +36,6 @@ extends Node3D
 		if is_inside_tree():
 			for bottle in get_tree().get_nodes_in_group("pickups"):
 				bottle.set_beacon(on)
-## Bottles land within this distance of the middle of the sea (see sea.gd).
-@export var spread := Sea.SPOT_EXTENT
 ## Never closer than this to a ship.
 @export var min_distance_from_ships := 6.0
 ## How high above the water it's dropped from (high enough to splash).
@@ -93,7 +91,8 @@ func drop_bottle() -> void:
 # A random spot of open water away from the ships, or null if none found.
 func find_open_water():
 	for attempt in TRIES:
-		var spot := Vector3(randf_range(-spread, spread), 0.0, randf_range(-spread, spread))
+		var extent := Sea.spot_extent()  # anywhere on the sea, off the walls
+		var spot := Vector3(randf_range(-extent, extent), 0.0, randf_range(-extent, extent))
 		if Sea.is_open_water(self, spot) and Sea.is_away_from_ships(self, spot, min_distance_from_ships):
 			return spot
 	return null

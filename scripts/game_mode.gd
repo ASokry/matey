@@ -9,7 +9,7 @@ extends Node
 ##
 ## HOW TO USE
 ##   Put this script on a Node in the main scene. The choice lives in the
-##   static GameMode.players, so it lasts through Restart.
+##   static GameMode.players, so it outlives the start menu that sets it.
 ##
 ## SAVED SETTINGS
 ##   save_setting() and saved_setting() write and read SETTINGS_FILE (browser
@@ -26,6 +26,9 @@ static var players := 2
 static var story: bool = saved_setting("story", "on", false)
 ## Which story plays: a file name in stories/, without ".txt".
 static var story_name: String = saved_setting("story", "name", "normal")
+## Which seascape the battle is fought in (seascape.gd): a file name in
+## seascapes/, without ".txt". Picked in the debug panel.
+static var seascape_name: String = saved_setting("sea", "seascape", "begin")
 ## The computer ship's personality, picked in the debug panel; "" = the one
 ## in the ship file.
 static var computer_personality: String = saved_setting("computer", "personality", "")

@@ -33,7 +33,6 @@ const TOP_RADIUS := 3.0
 const BOTTOM_RADIUS := 0.4
 const FADE_TIME := 2.0        # seconds to appear, and to die away
 const OPACITY := 0.85
-const SEA_EXTENT := Sea.SPOT_EXTENT  # stays inside the walls (sea.gd)
 const NEW_TARGET_TIME := 6.0  # picks a new target at least this often
 const LIFT_TIME := 1.5        # seconds going up and round...
 const LIFT_TURNS := 1.5       # ...going round this many times
@@ -112,12 +111,13 @@ func pick_target() -> void:
 	target_timer = NEW_TARGET_TIME
 	var ships := get_tree().get_nodes_in_group("ships")
 	var spot: Vector3
+	var extent := Sea.spot_extent()  # stays inside the walls
 	if not ships.is_empty() and randf() < 0.7:
 		spot = ships.pick_random().global_position + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4))
 	else:
-		spot = Vector3(randf_range(-SEA_EXTENT, SEA_EXTENT), 0, randf_range(-SEA_EXTENT, SEA_EXTENT))
-	spot.x = clampf(spot.x, -SEA_EXTENT, SEA_EXTENT)
-	spot.z = clampf(spot.z, -SEA_EXTENT, SEA_EXTENT)
+		spot = Vector3(randf_range(-extent, extent), 0, randf_range(-extent, extent))
+	spot.x = clampf(spot.x, -extent, extent)
+	spot.z = clampf(spot.z, -extent, extent)
 	spot.y = 0.0
 	target = spot
 
@@ -205,7 +205,7 @@ func landing_spot(ship: Node3D, middle: Vector3) -> Vector3:
 		var angle := randf() * TAU
 		var distance := randf_range(throw_distance_min, throw_distance_max)
 		var spot := middle + Vector3(sin(angle), 0.0, cos(angle)) * distance
-		if absf(spot.x) > SEA_EXTENT or absf(spot.z) > SEA_EXTENT:
+		if absf(spot.x) > Sea.spot_extent() or absf(spot.z) > Sea.spot_extent():
 			continue
 		spot.y = float_height
 		if Sea.has_room(self, spot, LANDING_CLEARANCE) and Sea.is_away_from_ships(self, spot, 3.0) \

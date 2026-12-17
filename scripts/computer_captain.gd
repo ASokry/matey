@@ -15,7 +15,16 @@ extends Node
 ##   friendly   : sails beside you, never fires first. Hit it and it fights
 ##                back for "Grudge Time" seconds.
 ##   explorer   : roams the sea and chases bottles. Fights back like friendly.
+##   fleet      : the Royal Battle Fleet (royal_ship.gd). Cruises, and fights
+##                only a kraken tentacle, a pirate (a ship that has hoisted
+##                the Jolly Roger) or whoever attacks any ship of the fleet:
+##                the whole fleet turns on them for "Grudge Time" seconds.
 ##   While `peaceful` is true it only cruises and never fires, whatever happens.
+##
+## SAILING IN
+##   Set `destination` and it sails there before anything else it would
+##   rather do (fighting still comes first). With `hold_at_destination` it
+##   then stops there until `destination` is cleared; without, it carries on.
 ##
 ## TARGETS
 ##   It fights whatever damaged it last (the ship's last_attacker: a ship or a
@@ -26,7 +35,12 @@ extends Node
 ##   Far off it sails straight at the target; within "Broadside Range" it turns
 ##   side-on and fires when the target is within "Aim Angle" of abeam, aiming
 ##   "Lead Time" ahead. If the wind won't allow a course it tacks (sailable()).
-##   Stuck for "Stuck Time", it backs off, then sails off at an angle a while.
+##
+## STEERING CLEAR
+##   It looks "Look Ahead" units along its course and turns to the nearest
+##   clear course if land is in the way (steer_clear()). Stuck anyway for
+##   "Stuck Time", it backs straight off, then sails off at an angle a while.
+##   An explorer that gets stuck going for a bottle leaves that bottle alone.
 
 const PERSONALITIES := ["aggressive", "friendly", "explorer"]
 ## Where the computer's ship is set up for a one player game.
@@ -42,8 +56,8 @@ const SHIP_FILE := "res://ships/computer.txt"
 @export_range(0.0, 1.0) var attack_throttle := 0.6
 ## Seconds of barely moving that count as stuck.
 @export var stuck_time := 2.0
-## Cruising waypoints are picked within this distance of the middle of the sea.
-@export var wander_extent := Sea.SPOT_EXTENT
+## How far ahead it looks for land, in units.
+@export var look_ahead := 4.5
 
 @export_group("Fighting")
 ## Within this distance it turns side-on to fight; farther, it sails straight at the target.
@@ -73,11 +87,25 @@ const WAYPOINT_CLEARANCE := 2.5
 const WAYPOINT_TRIES := 30
 # Slower than this (units/s) while trying to sail counts as stuck.
 const STUCK_SPEED := 0.4
-# Getting unstuck: back off for BACK_OFF_TIME, then sail TACK_ANGLE off
-# course until TACK_TIME is up.
+# Getting unstuck: back straight off for BACK_OFF_TIME, then sail TACK_ANGLE
+# off course until TACK_TIME is up.
 const TACK_TIME := 3.5
-const BACK_OFF_TIME := 1.0
+const BACK_OFF_TIME := 1.5
 const TACK_ANGLE := deg_to_rad(70.0)
+# Steering clear: land is looked for at LOOK_POINTS points along a course,
+# each also LOOK_WIDTH either side (a little wider than the hull), and
+# courses up to LOOK_TURN_STEPS × LOOK_TURN either side are tried. It looks
+# again every LOOK_INTERVAL seconds, keeping the same turn in between.
+const LOOK_POINTS := 3
+const LOOK_WIDTH := 0.7
+const LOOK_TURN := deg_to_rad(20.0)
+const LOOK_TURN_STEPS := 8
+const LOOK_INTERVAL := 0.1
+# Once it has turned one way round something, it keeps to that side for
+# KEEP_SIDE_TIME so it doesn't dither between the two.
+const KEEP_SIDE_TIME := 3.0
+# Seconds an explorer leaves alone a bottle it got stuck going for.
+const GIVE_UP_TIME := 20.0
 # Courses this far off (radians) or more get full rudder; less gets less,
 # so it eases onto its course instead of wobbling past it.
 const FULL_RUDDER_ANGLE := 0.4
@@ -93,6 +121,14 @@ const SAME_WIND := 0.15
 
 ## While true it only cruises: never fires, never fights back.
 var peaceful := false
+## Where to sail first (see SAILING IN), or null.
+var destination = null
+## True: stop at `destination` and wait there.
+var hold_at_destination := false
+# The fleet's group of captains, so one ship's attacker becomes all of theirs.
+const FLEET_GROUP := "fleet_captains"
+# Fleet: who attacked the fleet (fought while grudge_left lasts).
+var grudge_target: Node3D = null
 var ship: Node3D = null  # the ship it sails (its parent)
 var target: Node3D = null  # what it's fighting, or null
 var waypoint := Vector3.ZERO  # where it's cruising to
@@ -110,10 +146,26 @@ var tack_side := 1.0
 var grudge_left := 0.0
 # The ship's hit count last tick, to notice new hits.
 var hits_before := 0
+# Explorer: a bottle it got stuck going for, and seconds left leaving it alone.
+var given_up_bottle: Node3D = null
+var give_up_left := 0.0
+# How far off what it's heading for is, so it doesn't look for land past it.
+# Set by cruise(), explore(), hunt() and escort().
+var goal_distance := INF
+# Steering clear: the side it last turned to (1 left, -1 right, 0 none) and
+# seconds left keeping to it.
+var clear_side := 0.0
+var keep_side_left := 0.0
+# Steering clear: the turn off course it picked last look, and seconds to
+# the next look.
+var clear_turn := 0.0
+var next_look_left := 0.0
 
 
 func _ready() -> void:
 	ship = get_parent()
+	if personality == "fleet":
+		add_to_group(FLEET_GROUP)
 	# Think before the ship moves each tick, so it sails on fresh wishes.
 	process_physics_priority = -1
 	hits_before = ship.hits
@@ -136,13 +188,21 @@ func _physics_process(delta: float) -> void:
 # Works out this tick's wishes.
 func think(delta: float) -> void:
 	notice_hits(delta)
+	give_up_left = maxf(give_up_left - delta, 0.0)
+	keep_side_left = maxf(keep_side_left - delta, 0.0)
+	next_look_left -= delta
+	goal_distance = INF
 
 	var course: Vector3
 	if wants_a_fight():
-		if not is_still_a_target(target):
-			target = nearest_enemy()
+		if not is_still_a_target(target) or not may_fight(target):
+			target = enemy_to_fight()
 		course = hunt() if target else cruise()
-	elif peaceful:
+	elif destination != null:
+		target = null  # nothing to fight (a fleet's grudge has passed)
+		course = sail_in()
+	elif peaceful or personality == "fleet":
+		target = null
 		course = cruise()
 	elif personality == "friendly":
 		course = escort()
@@ -155,13 +215,17 @@ func think(delta: float) -> void:
 
 	# Getting unstuck overrides that for a while.
 	watch_for_stuck(delta)
+	if tack_left > TACK_TIME - BACK_OFF_TIME:
+		# Backing off first, straight: turning could swing an end into land.
+		tack_left -= delta
+		throttle_wish = -1.0
+		steer_wish = 0.0
+		return
 	if tack_left > 0.0:
 		tack_left -= delta
 		course = course.rotated(Vector3.UP, TACK_ANGLE * tack_side)
-		if tack_left > TACK_TIME - BACK_OFF_TIME:
-			throttle_wish = -1.0  # backing off first
-		else:
-			throttle_wish = 1.0
+		throttle_wish = 1.0
+	course = steer_clear(course)
 
 	# Steer toward the course, easing off the sail for a sharp turn.
 	var off_course := flat(-ship.global_transform.basis.z).signed_angle_to(course, Vector3.UP)
@@ -175,14 +239,58 @@ func think(delta: float) -> void:
 func wants_a_fight() -> bool:
 	if peaceful:
 		return false
+	if personality == "fleet":
+		return fleet_enemy() != null or (grudge_left > 0.0 and is_still_a_target(grudge_target))
 	return personality == "aggressive" or grudge_left > 0.0
+
+
+# Whom to fight now: for the fleet, whoever attacked it (while the grudge
+# lasts), else a tentacle or a pirate; for the rest, the nearest enemy.
+func enemy_to_fight() -> Node3D:
+	if personality != "fleet":
+		return nearest_enemy()
+	if grudge_left > 0.0 and is_still_a_target(grudge_target):
+		return grudge_target
+	return fleet_enemy()
+
+
+# The fleet fights only tentacles, pirates, and its attacker during a grudge.
+func may_fight(other: Node3D) -> bool:
+	if personality != "fleet":
+		return true
+	if grudge_left > 0.0 and other == grudge_target:
+		return true
+	var is_tentacle := not other.is_in_group("ships")  # the only other target
+	return is_tentacle or other.get("hostile") == true
+
+
+# Fleet: a kraken tentacle that's up, else the nearest pirate, else null.
+func fleet_enemy() -> Node3D:
+	var kraken := get_tree().get_first_node_in_group("kraken")  # kraken.gd
+	if kraken and is_still_a_target(kraken.tentacle):
+		return kraken.tentacle
+	return nearest_ship(func(other): return other.get("hostile") == true)
+
+
+## Fleet: `attacker` hit one of the fleet, so this ship fights it too, for
+## "Grudge Time" seconds (called on every fleet captain at once).
+func rally(attacker: Node3D) -> void:
+	grudge_target = attacker
+	grudge_left = grudge_time
+	target = attacker
 
 
 # A new hit turns it on whoever did it (the ship's last_attacker), if it can
 # be fought, and (unless aggressive) starts or restarts the grudge.
 func notice_hits(delta: float) -> void:
 	grudge_left = maxf(grudge_left - delta, 0.0)
-	if ship.hits > hits_before and not peaceful:
+	if ship.hits > hits_before and personality == "fleet":
+		# The whole fleet turns on the attacker; a stray shot from one of
+		# its own (or damage with nobody behind it) is let go.
+		var attacker := ship.last_attacker as Node3D
+		if is_still_a_target(attacker) and not attacker.is_in_group("royal_fleet"):
+			get_tree().call_group(FLEET_GROUP, "rally", attacker)
+	elif ship.hits > hits_before and not peaceful:
 		if is_still_a_target(ship.last_attacker):
 			target = ship.last_attacker
 		elif not is_still_a_target(target):
@@ -195,11 +303,29 @@ func notice_hits(delta: float) -> void:
 # cruise(), escort(), explore() and hunt() each set throttle_wish and return
 # the course they want (a flat direction).
 
+# Sailing in to `destination` (see SAILING IN): there, it either stops and
+# waits, or forgets it and carries on as usual.
+func sail_in() -> Vector3:
+	var to_go := Sea.flat_distance(ship.global_position, destination)
+	var heading := flat(-ship.global_transform.basis.z)
+	if to_go < ARRIVED * 2.0:
+		if hold_at_destination:
+			throttle_wish = 0.0
+			goal_distance = 0.0
+			return heading  # waiting: keep pointing the same way
+		destination = null
+		return cruise()
+	throttle_wish = cruise_throttle
+	goal_distance = to_go
+	return flat(destination - ship.global_position)
+
+
 # Cruising: head for the waypoint, picking a new one on arrival.
 func cruise() -> Vector3:
 	if Sea.flat_distance(ship.global_position, waypoint) < ARRIVED:
 		pick_waypoint()
 	throttle_wish = cruise_throttle
+	goal_distance = Sea.flat_distance(ship.global_position, waypoint)
 	return flat(waypoint - ship.global_position)
 
 
@@ -212,6 +338,7 @@ func escort() -> Vector3:
 	var to_friend := flat(friend.global_position - ship.global_position)
 	var distance := Sea.flat_distance(friend.global_position, ship.global_position)
 	var heading := flat(-friend.global_transform.basis.z)
+	goal_distance = distance
 	if distance > escort_distance * 1.5:
 		throttle_wish = 1.0
 		return to_friend  # fallen behind: catch up
@@ -229,6 +356,7 @@ func explore() -> Vector3:
 	var bottle := nearest_bottle()
 	if bottle:
 		throttle_wish = 1.0
+		goal_distance = Sea.flat_distance(ship.global_position, bottle.global_position)
 		return flat(bottle.global_position - ship.global_position)
 	return cruise()
 
@@ -242,6 +370,7 @@ func hunt() -> Vector3:
 	var aim: Vector3 = target.global_position + moving * lead_time
 	var toward := flat(aim - ship.global_position)
 	var distance := Sea.flat_distance(ship.global_position, aim)
+	goal_distance = distance
 	aim_cannons(toward, distance)
 
 	if distance > broadside_range + 1.5:
@@ -307,18 +436,76 @@ func sailable(course: Vector3) -> Vector3:
 
 
 # Starts getting unstuck after "Stuck Time" of barely moving while trying
-# to sail.
+# to sail: backs off, then tacks away on whichever side has more open water.
 func watch_for_stuck(delta: float) -> void:
 	if tack_left > 0.0 or absf(throttle_wish) < 0.1 or ship.velocity.length() > STUCK_SPEED:
 		stuck_timer = 0.0
 		return
 	stuck_timer += delta
-	if stuck_timer >= stuck_time:
-		stuck_timer = 0.0
-		tack_left = TACK_TIME
-		tack_side = -tack_side
-		if not wants_a_fight():
-			pick_waypoint()  # probably something in the way: go elsewhere
+	if stuck_timer < stuck_time:
+		return
+	stuck_timer = 0.0
+	tack_left = TACK_TIME
+	var heading := flat(-ship.global_transform.basis.z)
+	tack_side = 1.0 if open_distance(heading.rotated(Vector3.UP, TACK_ANGLE)) \
+		>= open_distance(heading.rotated(Vector3.UP, -TACK_ANGLE)) else -1.0
+	if wants_a_fight():
+		return
+	if personality == "explorer" and nearest_bottle():
+		given_up_bottle = nearest_bottle()  # can't get to it: leave it a while
+		give_up_left = GIVE_UP_TIME
+	pick_waypoint()  # probably something in the way: go elsewhere
+
+
+# `course` if there's open water along it for "Look Ahead" (or up to what
+# it's heading for, if nearer), else the nearest course either side that has.
+# It tries the side it turned to last, else the side it's facing, first.
+# With no clear course at all, the one with the most open water.
+func steer_clear(course: Vector3) -> Vector3:
+	if next_look_left <= 0.0:
+		next_look_left = LOOK_INTERVAL
+		clear_turn = pick_clear_turn(course)
+	return course.rotated(Vector3.UP, clear_turn)
+
+
+# The turn off `course` that steer_clear() wants (0 = keep to it).
+func pick_clear_turn(course: Vector3) -> float:
+	var reach := minf(look_ahead, goal_distance)
+	if open_distance(course, reach) >= reach:
+		return 0.0
+	var first_side := clear_side
+	if keep_side_left <= 0.0 or first_side == 0.0:
+		first_side = signf(course.signed_angle_to(flat(-ship.global_transform.basis.z), Vector3.UP))
+		if first_side == 0.0:
+			first_side = 1.0
+	var best_turn := 0.0
+	var best_open := 0.0
+	for step in range(1, LOOK_TURN_STEPS + 1):
+		for side in [first_side, -first_side]:
+			var turn: float = LOOK_TURN * step * side
+			var open := open_distance(course.rotated(Vector3.UP, turn), look_ahead)
+			if open >= look_ahead:
+				clear_side = side
+				keep_side_left = KEEP_SIDE_TIME
+				return turn
+			if open > best_open:
+				best_turn = turn
+				best_open = open
+	return best_turn
+
+
+# How far along `direction` the water stays open, up to `reach`: land is
+# looked for at LOOK_POINTS evenly spaced points, each with one LOOK_WIDTH
+# to either side, so the hull fits through.
+func open_distance(direction: Vector3, reach: float = look_ahead) -> float:
+	var spacing := reach / LOOK_POINTS
+	var across := direction.cross(Vector3.UP) * LOOK_WIDTH
+	for i in range(1, LOOK_POINTS + 1):
+		var spot := ship.global_position + direction * spacing * i
+		for side in [Vector3.ZERO, across, -across]:
+			if not Sea.is_open_water(ship, spot + side):
+				return spacing * (i - 1)
+	return reach
 
 
 # =============================================================================
@@ -373,8 +560,8 @@ static func read_ship_file(path: String = SHIP_FILE) -> Dictionary:
 # A spot of open water to cruise to, away from where it is now.
 func pick_waypoint() -> void:
 	for attempt in WAYPOINT_TRIES:
-		var spot := Vector3(randf_range(-wander_extent, wander_extent), 0.0,
-			randf_range(-wander_extent, wander_extent))
+		var extent := Sea.spot_extent()  # anywhere on the sea, off the walls
+		var spot := Vector3(randf_range(-extent, extent), 0.0, randf_range(-extent, extent))
 		if Sea.flat_distance(spot, ship.global_position) >= MIN_WAYPOINT_DISTANCE \
 				and Sea.has_room(ship, spot, WAYPOINT_CLEARANCE):
 			waypoint = spot
@@ -408,11 +595,14 @@ func nearest_ship(wanted: Callable) -> Node3D:
 	return nearest
 
 
-# The nearest bottle within "Bottle Sight", or null.
+# The nearest bottle within "Bottle Sight", or null. Skips the one it gave
+# up on (for a while).
 func nearest_bottle() -> Node3D:
 	var nearest: Node3D = null
 	var nearest_distance := bottle_sight
 	for bottle: Node3D in get_tree().get_nodes_in_group("pickups"):
+		if bottle == given_up_bottle and give_up_left > 0.0:
+			continue
 		var distance := Sea.flat_distance(bottle.global_position, ship.global_position)
 		if distance < nearest_distance:
 			nearest = bottle
@@ -422,7 +612,9 @@ func nearest_bottle() -> Node3D:
 
 # True if `other` can still be fought: a ship that isn't sinking, or a
 # kraken tentacle that isn't leaving. Never its own ship.
-func is_still_a_target(other: Node3D) -> bool:
+# Left untyped: `other` may already be freed (a tentacle that sank), and a
+# freed object passed to a typed argument is an error before this can check.
+func is_still_a_target(other) -> bool:
 	if not is_instance_valid(other) or other == ship:
 		return false
 	if other.is_in_group("ships"):
