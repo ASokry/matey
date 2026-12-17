@@ -46,7 +46,7 @@ extends Node3D
 ## What comes up.
 @export var tentacle_scene: PackedScene = preload("res://scenes/tentacle.tscn")
 ## Seconds before the first tentacle appears.
-@export var first_wait := 5.0
+@export var first_wait := 60.0
 ## Seconds between one tentacle going and the next one appearing.
 @export var next_wait := 120.0
 ## Off = no kraken: the countdown pauses and no tentacles come up.
