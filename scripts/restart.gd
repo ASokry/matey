@@ -51,6 +51,14 @@ func _on_ship_sank(ship: Node3D) -> void:
 	if afloat.size() == 1:
 		Ranks.award(afloat[0], "win")  # only a player's own ship has a rank
 	await get_tree().create_timer(show_delay).timeout
+	message.text = winner_text()
+	message.show()
+	button.show()
+	button.grab_focus()  # so Enter / Space / controller A press it
+	# A fanfare for the winner of a 2 player match (not a draw, and not a
+	# computer match). The file goes in audio/sfx/fanfare.ogg (or .wav/.mp3).
+	if GameMode.players == 2:
+		Audio.play_sfx("fanfare")
 	if not players_afloat().any(func(other): return other.player == player):
 		sunk[player] = true  # not back already
 

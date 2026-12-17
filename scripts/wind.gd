@@ -14,10 +14,15 @@ extends Node
 ##   0 = -Z (up the screen at the start), 90 = +X, 180 = +Z, 270 = -X.
 
 @export_group("Wind")
-## On at the start. Off = ships sail at full speed every way, with no drift.
-## The debug panel flips this.
-@export var enabled := true
-## Which way the wind blows toward (see DIRECTIONS above).
+## Switch the wind off and ships sail at full speed in every direction,
+## with no sideways drift. The debug panel (debug.gd) flips this.
+## Starts off.
+## While it's on, the wind's ambient sound plays (audio/ambience/wind.*).
+@export var enabled := false:
+	set(on):
+		enabled = on
+		update_sound()
+## Which way the wind blows toward at the start (see DIRECTIONS above).
 @export_range(0.0, 360.0) var direction_degrees := 90.0
 ## How strong the wind is on average. 1.0 = normal sailing speed.
 @export_range(0.0, 2.0) var strength := 1.0
@@ -37,7 +42,13 @@ extends Node
 @export var show_socks := true
 @export_group("")
 
-# Smooth random values over time: one swings the direction, one makes gusts.
+# The wind's sound: a file name in audio/ambience/, and how loud it is
+# (0 = normal, -10 = quieter).
+const WIND_SOUND := "wind"
+const WIND_SOUND_DB := 0.0
+
+# Smooth random values over time ("noise"), one for the direction and one for
+# gusts. Noise is like a random number that changes gently instead of jumping.
 var direction_noise := FastNoiseLite.new()
 var gust_noise := FastNoiseLite.new()
 var time := 0.0
@@ -51,7 +62,7 @@ var sock_layer: CanvasLayer = null
 
 func _ready() -> void:
 	add_to_group("wind")
-	add_to_group(GameMode.PLAYERS_CHANGED)
+	update_sound()  # a restart brings a new Wind node: match the sound to it
 	direction_noise.seed = randi()
 	gust_noise.seed = randi()
 	update_wind(0.0)
@@ -76,6 +87,15 @@ func _on_players_changed() -> void:
 
 func _process(delta: float) -> void:
 	update_wind(delta)
+
+
+# Plays the wind's ambient loop while the wind is on, and fades it out when
+# it's off. The file goes in audio/ambience/wind.ogg (or .mp3/.wav).
+func update_sound() -> void:
+	if enabled:
+		Audio.play_ambience(WIND_SOUND, WIND_SOUND_DB)
+	else:
+		Audio.stop_ambience(WIND_SOUND)
 
 
 # Moves the wind along: swings the direction and varies the strength.

@@ -45,6 +45,90 @@ extends CanvasLayer
 ##   The Kraken, French ship and Royal fleet switch themselves off when
 ##   beaten or sunk; the panel follows.
 ##
+##   Split screen : both players on one display, side by side, each with a
+##                 camera chasing their own ship (split_screen.gd). It
+##                 stays on through Restart (so does Story mode).
+##                 Greyed out in a 1 player game (game_mode.gd).
+##   Computer    : the personality of the ship the computer sails in a 1
+##                 player game (computer_captain.gd): aggressive (hunts you),
+##                 friendly (sails beside you, fights back only when hit) or
+##                 explorer (roams and picks up bottles, fights back only
+##                 when hit). "from file" uses the one in ships/computer.txt.
+##                 A change takes effect at once and is saved for next time
+##                 (GameMode.save_setting).
+##                 Greyed out in a 2 player game.
+##   Story mode  : plays the story picked below (story.gd): a list of
+##                 plain-English lines that switch these settings on and off
+##                 over time. On: starts it from the top. Off: stops it where it is
+##                 (what it switched on stays on). Like Split screen, it
+##                 stays on through Restart, which starts it over.
+##   Story       : which story Story mode plays: every .txt file in the
+##                 stories/ folder, by name ("normal" at the start). Picking
+##                 another while Story mode is on starts that one from the
+##                 top. Kept through Restart.
+##   Wind        : switches the wind on and off (see wind.gd). Off = ships
+##                 sail at full speed in every direction, no sideways drift.
+##   Wind speed  : how strong the wind is ("Strength" in wind.gd), shown as a
+##                 percentage. 100% is normal; 0% is a flat calm (ships make
+##                 only their own half speed); 200% is a gale (the wind's
+##                 half counts double: up to one and a half times as fast).
+##   Cannon knockback : how hard each shot shoves the firing ship sideways
+##                 ("Recoil Kick" in boat.gd), for every ship. 0 = none;
+##                 the game starts at 2.5.
+##   Bottles     : messages in bottles on or off (bottle_spawner.gd); ON at
+##                 the start. On = a bottle drops in at random times, about
+##                 every "Bottle time" seconds, up to "Max
+##                 bottles" in the sea at once (then the next waits until one
+##                 is picked up). Off = no new ones; any out there stay.
+##   Bottle time : average seconds between bottles (each gap is random, half
+##                 to one and a half times this). Changing it takes effect
+##                 straight away; 30 at the start.
+##   Max bottles : the most bottles in the sea at once, 1 to 10; 3 at the
+##                 start. Lowering it doesn't remove bottles already out
+##                 there; new ones just wait until there's room.
+##   Bottle beacon : the bottles' beams of light and glow (in each bottle's
+##                 colour: red heal, blue speed, yellow shield), on or off
+##                 (bottle.gd). Changes the ones already out there too.
+##   Kraken      : the kraken on or off (kraken.gd). Off pauses its countdown
+##                 and sends any tentacle that's up back under; on carries
+##                 the countdown on from where it paused. Beating a tentacle
+##                 switches it off by itself, and this switch follows.
+##   Kraken slayer : on = the ship that deals a kraken tentacle its last
+##                 blow (a shot or a ram) gets red sails ("Slayer Sails" in
+##                 kraken.gd).
+##                 Off = no reward, and any red sails go back to normal.
+##   Whirlpool   : the whirlpool on or off (whirlpool.gd). On: it appears in
+##                 open water away from the ships and drags things round.
+##                 Off: it fades away.
+##   French ship : a third ship the computer sails (french_ship.gd, brought
+##                 in by french_ship_spawner.gd). On: it appears away from
+##                 the players flying French colours and cruises about,
+##                 ignoring them; 30 seconds later it hoists the Jolly Roger
+##                 and hunts the nearest player. It takes 10 hits to sink.
+##                 Off: it's removed. Once it sinks it switches itself off,
+##                 and this switch follows.
+##   Storm       : a storm on or off (storm.gd). On: it builds up a stage
+##                 every 12 seconds, as far as "Storm severity": clouds and
+##                 rain, then swirling winds (it takes over the wind), then
+##                 lightning (now and then hitting a ship for 1 hit), then
+##                 waterspouts (a caught ship is thrown across the sea and
+##                 takes 1 hit). Off: the sky clears and the wind goes back.
+##   Storm severity : how far the storm builds, 1 (clouds and rain) to 4
+##                 (waterspouts); 4 at the start. Lowering it calms the storm
+##                 down to that stage straight away.
+##   Master / Music / Ambience / Sound effects volume : the loudness of each
+##                 audio channel (audio_manager.gd, the Audio autoload), 0% to
+##                 100%. Music is the background tune, Ambience the waves and
+##                 rain, Sound effects the cannons, hits, splashes and so on.
+##                 Master is everything together. Starts at the values in
+##                 audio_manager.gd (START_VOLUMES); changes are saved.
+##   Middle radius : how close to the whirlpool's middle a ship must be to
+##                 be dragged under and damaged ("Middle Radius" in
+##                 whirlpool.gd), 0.5 to 4; 1.5 at the start.
+##
+## Use the mouse on the panel. Its controls never take the keyboard, so both
+## players keep sailing while it's open (the arrow keys included). Each time it opens, it
+## reads the game's current settings, so it always shows what's in play.
 ## SAVED BETWEEN LAUNCHES
 ##   Every switch and slider changed here is saved (GameMode.save_setting)
 ##   and put back as each battle starts. Not saved: Split screen (the start
@@ -85,6 +169,9 @@ const DEFAULT_SEVERITY := 4     # waterspouts, as storm.gd starts
 const DEFAULT_BOTTLE_TIME := 30.0
 const DEFAULT_MAX_BOTTLES := 3
 
+# The audio channels with a volume slider.
+const VOLUME_SLIDERS := ["Master", "Music", "Ambience", "SFX"]
+
 # Panel layout, in pixels.
 const PANEL_POSITION := Vector2(12, 12)  # from the top-left corner
 const PADDING := 10                      # inside the panel's edge
@@ -113,6 +200,19 @@ var bottles_toggle: CheckButton
 var bottle_time_slider: HSlider
 var max_bottles_slider: HSlider
 var beacon_toggle: CheckButton
+var kraken_toggle: CheckButton
+var slayer_toggle: CheckButton
+var whirlpool_toggle: CheckButton
+var middle_slider: HSlider
+var french_toggle: CheckButton
+var storm_toggle: CheckButton
+var story_toggle: CheckButton
+var story_list: OptionButton
+var severity_slider: HSlider
+var master_slider: HSlider
+var music_slider: HSlider
+var ambience_slider: HSlider
+var sfx_slider: HSlider
 var mute_toggle: CheckButton
 var split_toggle: CheckButton
 # The number shown after each slider: {slider: its Label}.
@@ -289,6 +389,12 @@ func refresh() -> void:
 	mute_toggle.set_pressed_no_signal(AudioServer.is_bus_mute(0))
 	split_toggle.set_pressed_no_signal(SplitScreen.is_on(get_tree()))
 	split_toggle.disabled = GameMode.player_count() < 2  # one ship to show at most
+
+	for bus_name in VOLUME_SLIDERS:
+		var slider := volume_slider(bus_name)
+		var volume: float = Audio.get_volume(bus_name)
+		slider.set_value_no_signal(volume)
+		show_volume(slider, volume)
 
 
 # =============================================================================
@@ -490,6 +596,36 @@ func _on_split_toggled(on: bool) -> void:
 	SplitScreen.set_on(get_tree(), on)
 
 
+# --- Audio volume (the Audio autoload, audio_manager.gd) ---
+
+# The sliders' channels: {channel name in audio_manager.gd: slider name}.
+func volume_slider(bus_name: String) -> HSlider:
+	return {"Master": master_slider, "Music": music_slider,
+			"Ambience": ambience_slider, "SFX": sfx_slider}[bus_name]
+
+
+func _on_master_changed(value: float) -> void:
+	set_volume("Master", value)
+
+func _on_music_changed(value: float) -> void:
+	set_volume("Music", value)
+
+func _on_ambience_changed(value: float) -> void:
+	set_volume("Ambience", value)
+
+func _on_sfx_changed(value: float) -> void:
+	set_volume("SFX", value)
+
+
+func set_volume(bus_name: String, value: float) -> void:
+	Audio.set_volume(bus_name, value)
+	show_volume(volume_slider(bus_name), value)
+
+
+func show_volume(slider: HSlider, value: float) -> void:
+	show_number(slider, "%d%%" % roundi(value * 100.0))
+
+
 # =============================================================================
 # SAVED BETWEEN LAUNCHES
 # =============================================================================
@@ -589,6 +725,17 @@ func build_panel() -> void:
 	bottle_time_slider = add_slider(rows, "Bottle time", MIN_BOTTLE_TIME, MAX_BOTTLE_TIME, 1.0, _on_bottle_time_changed)
 	max_bottles_slider = add_slider(rows, "Max bottles", MIN_MAX_BOTTLES, MAX_MAX_BOTTLES, 1.0, _on_max_bottles_changed)
 	beacon_toggle = add_switch(rows, "Bottle beacon", _on_beacon_toggled)
+	kraken_toggle = add_switch(rows, "Kraken", _on_kraken_toggled)
+	slayer_toggle = add_switch(rows, "Kraken slayer", _on_slayer_toggled)
+	whirlpool_toggle = add_switch(rows, "Whirlpool", _on_whirlpool_toggled)
+	middle_slider = add_slider(rows, "Middle radius", MIN_MIDDLE, MAX_MIDDLE, 0.1, _on_middle_changed)
+	storm_toggle = add_switch(rows, "Storm", _on_storm_toggled)
+	severity_slider = add_slider(rows, "Storm severity", 1, 4, 1.0, _on_severity_changed)
+	french_toggle = add_switch(rows, "French ship", _on_french_toggled)
+	master_slider = add_slider(rows, "Master volume", 0.0, 1.0, 0.05, _on_master_changed)
+	music_slider = add_slider(rows, "Music volume", 0.0, 1.0, 0.05, _on_music_changed)
+	ambience_slider = add_slider(rows, "Ambience volume", 0.0, 1.0, 0.05, _on_ambience_changed)
+	sfx_slider = add_slider(rows, "Sound effects volume", 0.0, 1.0, 0.05, _on_sfx_changed)
 
 	add_heading(rows, "View & sound")
 	mute_toggle = add_switch(rows, "Mute", _on_mute_toggled)
@@ -617,6 +764,17 @@ func build_panel() -> void:
 	remember(bottle_time_slider, "bottle time", _on_bottle_time_changed)
 	remember(max_bottles_slider, "max bottles", _on_max_bottles_changed)
 	remember(beacon_toggle, "bottle beacon", _on_beacon_toggled)
+	remember(kraken_toggle, "kraken", _on_kraken_toggled)
+	remember(slayer_toggle, "kraken slayer", _on_slayer_toggled)
+	remember(whirlpool_toggle, "whirlpool", _on_whirlpool_toggled)
+	remember(middle_slider, "middle radius", _on_middle_changed)
+	remember(storm_toggle, "storm", _on_storm_toggled)
+	remember(severity_slider, "storm severity", _on_severity_changed)
+	remember(french_toggle, "french ship", _on_french_toggled)
+	remember(master_slider, "master volume", _on_master_changed)
+	remember(music_slider, "music volume", _on_music_changed)
+	remember(ambience_slider, "ambience volume", _on_ambience_changed)
+	remember(sfx_slider, "sfx volume", _on_sfx_changed)
 	remember(mute_toggle, "mute", _on_mute_toggled)
 
 

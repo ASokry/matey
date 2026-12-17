@@ -1,20 +1,20 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dkb88dvwa20bm"]
 
-[ext_resource type="Script" path="res://scripts/tentacle.gd" id="1_tentacle"]
-[ext_resource type="PackedScene" path="res://models/quaternius/tentacle.glb" id="2_model"]
+[ext_resource type="Script" uid="uid://bw8dkp084nhuk" path="res://scripts/tentacle.gd" id="1_tentacle"]
+[ext_resource type="PackedScene" uid="uid://qh4tqo572oik" path="res://models/quaternius/tentacle.glb" id="2_model"]
 
 [sub_resource type="CapsuleShape3D" id="Shape"]
 radius = 0.6
 height = 5.5
 
-[node name="Tentacle" type="Node3D"]
+[node name="Tentacle" type="Node3D" unique_id=437490690]
 script = ExtResource("1_tentacle")
 
-[node name="Model" parent="." instance=ExtResource("2_model")]
+[node name="Model" parent="." unique_id=1207494419 instance=ExtResource("2_model")]
 transform = Transform3D(0.3, 0, 0, 0, 0.3, 0, 0, 0, 0.3, 0, 0, 0)
 
-[node name="Hitbox" type="Area3D" parent="."]
+[node name="Hitbox" type="Area3D" parent="." unique_id=908577940]
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Hitbox"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Hitbox" unique_id=1278052032]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.75, 0)
 shape = SubResource("Shape")

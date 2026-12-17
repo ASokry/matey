@@ -59,6 +59,26 @@ Game Pickup by [IENBA](https://freesound.org/s/698768/), from
 [freesound](https://freesound.org)
 License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
 
+**Kraken sfx** (`audio/sfx/kraken.wav`)
+Sea Creature Roar by [Bikkit99](https://freesound.org/s/837799/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
+**Whip sfx** (`audio/sfx/whip.wav`)
+whip.wav by [cupido-1](https://freesound.org/s/642837/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
+**Fanfare sfx** (`audio/sfx/fanfare.wav`)
+Success Fanfare Trumpets.mp3 by [FunWithSound](https://freesound.org/s/456966/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
+**Kraken death sfx** (`audio/sfx/kraken_death.wav`)
+Monster screams.wav by [gpag1](https://freesound.org/s/391552/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
 **Waves ambience** (`audio/ambience/waves.ogg`)
 Wilkies Pools Waterfalls by [laughatlantic](https://freesound.org/s/565737/), from
 [freesound](https://freesound.org)
@@ -66,6 +86,11 @@ License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/z
 
 **Whirlpool ambience** (`audio/ambience/whirlpool.ogg`)
 Dystopian Winds by [Alien_I_Trust](https://freesound.org/s/785818/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
+**Wind ambience** (`audio/ambience/wind.ogg`)
+wind 8 by [ZIP.Creates](https://freesound.org/s/726319/), from
 [freesound](https://freesound.org)
 License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
 

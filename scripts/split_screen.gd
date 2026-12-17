@@ -114,6 +114,7 @@ func make_half(player: int) -> SubViewportContainer:
 
 	# A SubViewport with no world of its own draws the main scene's 3D world.
 	var view := SubViewport.new()
+	view.audio_listener_enable_3d = true   # lets this half "hear" 3D sounds
 	# Same smoothing as the main window, so the halves look the same.
 	view.msaa_3d = get_viewport().msaa_3d
 	view.screen_space_aa = get_viewport().screen_space_aa
