@@ -51,6 +51,11 @@ Game Pickup by [IENBA](https://freesound.org/s/698768/), from
 [freesound](https://freesound.org)
 License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
 
+**Kraken sfx** (`audio/sfx/kraken.wav`)
+Sea Creature Roar by [Bikkit99](https://freesound.org/s/837799/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
 **Waves ambience** (`audio/ambience/waves.ogg`)
 Wilkies Pools Waterfalls by [laughatlantic](https://freesound.org/s/565737/), from
 [freesound](https://freesound.org)

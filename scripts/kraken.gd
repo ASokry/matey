@@ -125,6 +125,7 @@ func send_tentacle() -> void:
 	tentacle.rotation.y = randf() * TAU
 	get_parent().add_child(tentacle)
 	tentacle.gone.connect(_on_tentacle_gone)
+	Audio.play_sfx("kraken")
 
 
 # The tentacle is finished (gave up, struck its blow, sank a ship or was

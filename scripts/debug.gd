@@ -76,6 +76,12 @@ extends CanvasLayer
 ##   Storm severity : how far the storm builds, 1 (clouds and rain) to 4
 ##                 (waterspouts); 4 at the start. Lowering it calms the storm
 ##                 down to that stage straight away.
+##   Master / Music / Ambience / Sound effects volume : the loudness of each
+##                 audio channel (audio_manager.gd, the Audio autoload), 0% to
+##                 100%. Music is the background tune, Ambience the waves and
+##                 rain, Sound effects the cannons, hits, splashes and so on.
+##                 Master is everything together. Starts at the values in
+##                 audio_manager.gd (START_VOLUMES); changes are saved.
 ##   Middle radius : how close to the whirlpool's middle a ship must be to
 ##                 be dragged under and damaged ("Middle Radius" in
 ##                 whirlpool.gd), 0.5 to 4; 1.5 at the start.
@@ -122,6 +128,9 @@ const MAX_MAX_BOTTLES := 10
 const MIN_MIDDLE := 0.5        # whirlpool middle radius, in units
 const MAX_MIDDLE := 4.0
 
+# The audio channels with a volume slider.
+const VOLUME_SLIDERS := ["Master", "Music", "Ambience", "SFX"]
+
 # Panel layout, in pixels.
 const PANEL_POSITION := Vector2(12, 12)  # from the top-left corner
 const PADDING := 10                      # inside the panel's edge
@@ -150,6 +159,10 @@ var storm_toggle: CheckButton
 var story_toggle: CheckButton
 var story_list: OptionButton
 var severity_slider: HSlider
+var master_slider: HSlider
+var music_slider: HSlider
+var ambience_slider: HSlider
+var sfx_slider: HSlider
 # The number shown after each slider: {slider: its Label}.
 var number_labels := {}
 # The controls whose settings are saved between launches:
@@ -306,6 +319,12 @@ func refresh() -> void:
 	french_toggle.disabled = french == null
 	if french:
 		french_toggle.set_pressed_no_signal(french.enabled)
+
+	for bus_name in VOLUME_SLIDERS:
+		var slider := volume_slider(bus_name)
+		var volume: float = Audio.get_volume(bus_name)
+		slider.set_value_no_signal(volume)
+		show_volume(slider, volume)
 
 
 # =============================================================================
@@ -478,6 +497,36 @@ func _on_french_toggled(on: bool) -> void:
 		french.enabled = on
 
 
+# --- Audio volume (the Audio autoload, audio_manager.gd) ---
+
+# The sliders' channels: {channel name in audio_manager.gd: slider name}.
+func volume_slider(bus_name: String) -> HSlider:
+	return {"Master": master_slider, "Music": music_slider,
+			"Ambience": ambience_slider, "SFX": sfx_slider}[bus_name]
+
+
+func _on_master_changed(value: float) -> void:
+	set_volume("Master", value)
+
+func _on_music_changed(value: float) -> void:
+	set_volume("Music", value)
+
+func _on_ambience_changed(value: float) -> void:
+	set_volume("Ambience", value)
+
+func _on_sfx_changed(value: float) -> void:
+	set_volume("SFX", value)
+
+
+func set_volume(bus_name: String, value: float) -> void:
+	Audio.set_volume(bus_name, value)
+	show_volume(volume_slider(bus_name), value)
+
+
+func show_volume(slider: HSlider, value: float) -> void:
+	show_number(slider, "%d%%" % roundi(value * 100.0))
+
+
 # =============================================================================
 # SAVED BETWEEN LAUNCHES
 # =============================================================================
@@ -563,6 +612,10 @@ func build_panel() -> void:
 	storm_toggle = add_switch(rows, "Storm", _on_storm_toggled)
 	severity_slider = add_slider(rows, "Storm severity", 1, 4, 1.0, _on_severity_changed)
 	french_toggle = add_switch(rows, "French ship", _on_french_toggled)
+	master_slider = add_slider(rows, "Master volume", 0.0, 1.0, 0.05, _on_master_changed)
+	music_slider = add_slider(rows, "Music volume", 0.0, 1.0, 0.05, _on_music_changed)
+	ambience_slider = add_slider(rows, "Ambience volume", 0.0, 1.0, 0.05, _on_ambience_changed)
+	sfx_slider = add_slider(rows, "Sound effects volume", 0.0, 1.0, 0.05, _on_sfx_changed)
 
 	# Saved between launches (see remember). Split screen isn't: the start
 	# menu decides it. Story mode, Story and Computer save themselves.
@@ -580,6 +633,10 @@ func build_panel() -> void:
 	remember(storm_toggle, "storm", _on_storm_toggled)
 	remember(severity_slider, "storm severity", _on_severity_changed)
 	remember(french_toggle, "french ship", _on_french_toggled)
+	remember(master_slider, "master volume", _on_master_changed)
+	remember(music_slider, "music volume", _on_music_changed)
+	remember(ambience_slider, "ambience volume", _on_ambience_changed)
+	remember(sfx_slider, "sfx volume", _on_sfx_changed)
 
 
 # Makes the panel as tall as its rows, but no taller than the window

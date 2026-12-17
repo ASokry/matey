@@ -2,9 +2,9 @@
 
 [ext_resource type="Script" uid="uid://cgr6rnpnuil44" path="res://scripts/skybox_changer.gd" id="1_yc10j"]
 [ext_resource type="Shader" uid="uid://fn8ogsp7j71i" path="res://shaders/water.gdshader" id="2_choun"]
-[ext_resource type="Texture2D" uid="uid://dedicdssrpjf8" path="res://Panorama_Ocean.png" id="2_jscy8"]
+[ext_resource type="Texture2D" uid="uid://dedicdssrpjf8" path="res://images/Panorama_Ocean.png" id="2_jscy8"]
 [ext_resource type="Script" uid="uid://dq0nmesf5g6os" path="res://scripts/camera_3d.gd" id="3_choun"]
-[ext_resource type="Texture2D" uid="uid://ct1f57loo28qq" path="res://arcade-cab-controlls.png" id="3_pm3ni"]
+[ext_resource type="Texture2D" uid="uid://bawhdqgvwjck4" path="res://images/Panorama_Temperate_01-2048x1024.png" id="3_og1vs"]
 [ext_resource type="Script" uid="uid://bhl36h2ik3k16" path="res://scripts/water_volume.gd" id="4_choun"]
 [ext_resource type="PackedScene" uid="uid://bysspf8k58ds7" path="res://scenes/splash.tscn" id="5_choun"]
 [ext_resource type="Script" uid="uid://c0uvybraj8wt4" path="res://scripts/boat.gd" id="6_choun"]
@@ -149,7 +149,11 @@ height = 0.05
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1123950103]
 environment = SubResource("Environment_0xm2m")
 script = ExtResource("1_yc10j")
-skyboxes = Array[Texture2D]([ExtResource("2_jscy8"), ExtResource("3_pm3ni")])
+skyboxes = Dictionary[String, Texture2D]({
+"daytime": ExtResource("3_og1vs"),
+"sunset": ExtResource("2_jscy8")
+})
+start_skybox = "sunset"
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=995701571]
 transform = Transform3D(-0.8660254, -0.43301278, 0.25, 0, 0.49999997, 0.86602545, -0.50000006, 0.75, -0.43301266, 0, 0, 0)
