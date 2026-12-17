@@ -1,0 +1,74 @@
+# SEASCAPE: COAST
+# A long coastline across the top of the sea, with a headland on the left,
+# a sandy bay in the middle and a spit of land on the right. Reefs guard the
+# headland and the spit, a few islets lie offshore, and the open water below
+# has a scattering of rocks to hide behind.
+#
+# How to write a seascape: see begin.txt. This one also uses land:
+#
+#   land                one piece of land, shaped by its shoreline: the x z
+#     x z               points round its edge in order, one per line, either
+#     x z               way round. It closes itself. Points past the walls
+#     ...               (beyond -90 or 90) let the land run off the edge.
+#   end
+#
+#   (or all on one line: land x z x z x z ...)
+
+sea size 180
+
+# The coast, left wall to right wall along the shore, then back round
+# behind the top wall.
+land
+  -100  -62     # just past the left wall
+   -82  -60
+   -70  -52
+   -62  -46     # the headland
+   -54  -48
+   -46  -58
+   -38  -64
+   -28  -70     # into the bay
+   -16  -76
+    -4  -78
+     8  -77
+    20  -72
+    32  -68
+    44  -64
+    52  -58     # the spit runs out...
+    57  -46
+    61  -37     # ...to its tip
+    67  -36
+    71  -43
+    70  -56
+    78  -64
+    90  -66
+   400  -66     # on past the right wall
+   400 -600     # round the back, far enough to fade into the haze
+  -400 -600
+  -400  -62     # back past the left wall
+end
+
+# Offshore islets
+island   -66  -30    30  0.8
+island    26  -50   -20  0.7
+
+# Reef off the headland
+rock a   -48  -40    20  1.1
+rock b   -40  -48   -70  0.9
+rock c   -74  -42   140  1
+
+# Rocks in the mouth of the bay
+rock a    -8  -60    60  1
+rock c    12  -62   -30  1.2
+
+# Off the tip of the spit
+rock b    76  -32    90  1
+rock a    56  -28   -20  0.9
+
+# Open water, away from the start in the middle
+rock c   -40   20    45  1.2
+rock a    35   25  -120  1.1
+rock b     0   55    30  1.3
+rock c   -70   60   160  1
+rock a    70   60   -60  1.2
+rock b   -15   40   110  1
+rock c    55  -10    70  0.9

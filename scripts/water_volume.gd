@@ -1,27 +1,22 @@
 extends Area3D
-## The body of water. It does three things:
-##   1. Makes things float. That part needs no code: this Area3D's own
-##      settings in the Inspector (Gravity and Linear/Angular Damp, set to
-##      "Replace") swap normal gravity for a gentle upward pull, plus drag,
-##      for anything inside its box (which sits just under the surface).
+## The body of water. It:
+##   1. Makes things float, with no code: this Area3D's Gravity and Damp
+##      settings ("Replace") give anything in its box an upward pull and drag.
 ##   2. Splashes when something falls in fast enough.
-##   3. Keeps the list of rings spreading on the water (from splashes and ship
-##      wakes) and passes it to the water shader every frame, which draws them.
+##   3. Ages the rings spreading on the water (splashes, wakes) and sends
+##      them to the water shader every frame.
 ##
-## THE RING LIST
-##   There are MAX_IMPACTS slots, each a Vector4 packed as
-##       x = world x,  y = world z,  z = age in seconds,  w = strength
-##   (x and y hold the spot on the water's surface; the names come from
-##   Vector4 and don't mean the same as in world space).
-##   New rings overwrite the oldest slot. The water shader stops drawing a
-##   ring once its age passes ring_life, so an old ring simply fades out.
-##   The shader's `impacts` array must be the same size as MAX_IMPACTS.
-
+## Each ring slot is a Vector4: (world x, world z, age in seconds, strength).
+## New rings overwrite the oldest slot; the shader hides rings older than
+## its ring_life.
+##
+## HOW TO USE
+##   On the WaterVolume in main.tscn. Others add rings with add_impact().
 
 # How many rings can be on the water at once (must match water.gdshader).
 const MAX_IMPACTS := 32
-# The age given to empty slots, and the most any ring ages to. It's far past
-# the shader's ring_life, so these slots draw nothing.
+# Age of empty slots and the cap on ring age: far past ring_life, so they
+# draw nothing.
 const FINISHED_AGE := 100.0
 
 ## The splash effect spawned when something falls in.
@@ -35,6 +30,8 @@ const FINISHED_AGE := 100.0
 
 var impacts := PackedVector4Array()
 var next_slot := 0  # the slot the next ring goes into
+# The water's shader material. Fetched once: it is never swapped at runtime.
+@onready var water_material := water_mesh.get_surface_override_material(0) as ShaderMaterial
 
 
 func _ready() -> void:
@@ -44,14 +41,13 @@ func _ready() -> void:
 		impacts[i] = Vector4(0.0, 0.0, FINISHED_AGE, 0.0)  # empty slot
 
 
-# Every frame: age every ring, then send the whole list to the shader.
+# Ages every ring, then sends the whole list to the shader.
 func _process(delta: float) -> void:
 	for i in MAX_IMPACTS:
 		var impact := impacts[i]
 		impact.z = minf(impact.z + delta, FINISHED_AGE)
 		impacts[i] = impact
-	var material := water_mesh.get_surface_override_material(0) as ShaderMaterial
-	material.set_shader_parameter("impacts", impacts)
+	water_material.set_shader_parameter("impacts", impacts)
 
 
 # Something entered the water: if it's a physics object moving fast enough,
@@ -77,8 +73,8 @@ func _on_body_entered(body: Node3D) -> void:
 	add_impact(where, strength)
 
 
-# Starts a new ring at `pos`, overwriting the oldest one.
-# Also used by the ships for their wakes.
+## Starts a new ring at `pos`, overwriting the oldest. Also used for ship
+## wakes, the kraken and the storm.
 func add_impact(pos: Vector3, strength: float) -> void:
 	impacts[next_slot] = Vector4(pos.x, pos.z, 0.0, strength)
 	next_slot = (next_slot + 1) % MAX_IMPACTS

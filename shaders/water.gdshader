@@ -1,26 +1,13 @@
-// =============================================================================
-//  water.gdshader: the sea surface
-// =============================================================================
+// The sea surface (Water and FarWater in main.tscn). Unshaded: the colours
+// here are exactly what's drawn.
+//   Waves   : two sine waves move the surface up and down (vertex).
+//   Colour  : blue-green where shallow, dark blue where deep.
+//   Ripples : white patches from two scrolling noise textures.
+//   Foam    : a bubbly white edge where the water meets land.
+//   Rings   : circles spreading from splashes and wakes (water_volume.gd).
 //
-// Drawn on the Water plane in main.tscn. It does five things:
-//   1. Waves      (vertex)   : moves the surface up and down with two sine waves
-//   2. Depth color(fragment) : light blue-green where it's shallow, dark blue
-//                              where it's deep
-//   3. Ripples    (fragment) : white patches from two scrolling noise textures
-//   4. Foam       (fragment) : a bubbly white edge where the water meets land
-//   5. Rings      (fragment) : white circles spreading from splashes and wakes
-//                              (the list comes from water_volume.gd)
-//
-// WHERE TO TWEAK
-//   Select the Water node, open its material in the Inspector, and change the
-//   values under "Shader Parameters". The numbers written after "=" below are
-//   only defaults: the Water material in main.tscn sets its own values for
-//   several of them (for example ring_speed, ring_width, ring_life and
-//   wave_height), and those are what you see in the game.
-//
-// "unshaded" means lighting is ignored: the colours below are exactly what's
-// drawn. (So ROUGHNESS and SPECULAR at the end have no visible effect.)
-// =============================================================================
+// Tweak the values on the material in main.tscn; it overrides several of the
+// defaults below (e.g. ring_speed, ring_width, ring_life, wave_height).
 
 shader_type spatial;
 render_mode unshaded;
@@ -29,8 +16,7 @@ render_mode unshaded;
 #define MAX_IMPACTS 32
 
 // --- Rings from splashes and wakes ---
-// Each entry: x, y = position on the water (world x, z); z = age in seconds;
-// w = strength. Filled in by water_volume.gd every frame.
+// Each: (world x, world z, age in seconds, strength). Set by water_volume.gd.
 uniform vec4 impacts[MAX_IMPACTS];
 uniform float ring_speed = 2.5;   // how fast a ring spreads (scaled by strength)
 uniform float ring_width = 0.15;  // line thickness of a new ring
@@ -66,36 +52,30 @@ uniform float wave_speed = 1.0;
 // Lightens the water where you look across it at a low angle.
 uniform float rim_strength : hint_range(0.0, 1.0) = 0.3;
 
-// Godot fills this in: how far away the nearest solid surface is, per pixel.
+// Filled in by Godot: depth of the nearest solid surface per pixel.
 uniform sampler2D depth_texture : hint_depth_texture, filter_linear_mipmap;
 
 // Passed from vertex() to fragment(): this point's position in the world.
 varying vec3 world_pos;
 
 
-// Runs once per corner (vertex) of the water mesh: makes the waves.
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 
-	// Two sine waves, one rolling along x and one along z, at slightly
-	// different lengths and speeds so the pattern doesn't look too regular.
+	// One wave along x, one along z, at different lengths and speeds so the
+	// pattern doesn't look regular.
 	float wave1 = sin(world_pos.x / wave_length * TAU + TIME * wave_speed);
 	float wave2 = sin(world_pos.z / (wave_length * 0.7) * TAU + TIME * wave_speed * 0.8);
 	VERTEX.y += (wave1 + wave2) * 0.5 * wave_height;
 }
 
 
-// Runs once per pixel of water on screen: picks its colour.
 void fragment() {
-	// --- How deep is the water here? ---
-	// Find the solid thing behind this water pixel (seabed, shore, rock),
-	// then measure from the water surface down to it.
+	// --- Depth: distance from this water pixel to the solid thing behind it ---
 	float raw_depth = texture(depth_texture, SCREEN_UV).r;
-	// Turn the screen position and depth into the -1..1 range the projection
-	// math expects. The two renderers store depth differently: Forward+
-	// (desktop) already uses -1..1 style depth, while Compatibility (used for
-	// web builds) stores 0..1 and needs converting too. Without this, the web
-	// build thinks every pixel is at the shoreline and draws foam everywhere.
+	// To normalised device coordinates. Compatibility (web) stores depth as
+	// 0..1 and must be remapped too; Forward+ already matches. Getting this
+	// wrong puts foam everywhere.
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	vec3 ndc = vec3(SCREEN_UV, raw_depth) * 2.0 - 1.0;
 #else
@@ -110,26 +90,27 @@ void fragment() {
 	vec4 water = mix(shallow_color, deep_color, deepness);
 
 	// --- Ripples ---
-	// Two noise layers sliding in different directions; where their average
-	// is bright enough, draw a hard-edged white patch.
+	// Where two sliding noise layers average bright enough: a hard-edged patch.
 	vec2 uv_a = world_pos.xz * noise_scale + TIME * scroll_a;
 	vec2 uv_b = world_pos.xz * noise_scale * 1.3 + TIME * scroll_b;
 	float noise = (texture(noise_a, uv_a).r + texture(noise_b, uv_b).r) * 0.5;
 	float ripple = step(ripple_cutoff, noise);
 
 	// --- Foam ---
-	// 1.0 right at the shoreline, fading to 0.0 at foam_distance deep.
-	// Comparing that against noise breaks the edge up into bubbles.
+	// 1 at the shoreline, 0 at foam_distance deep; noise breaks it into bubbles.
 	float foam_amount = 1.0 - clamp(water_depth / foam_distance, 0.0, 1.0);
 	float foam_noise = texture(noise_a, uv_a * 3.0).r;
 	float foam = step(foam_noise, foam_amount);
 
 	// --- Rings ---
-	// Each ring grows outward with age and gets thinner until it's gone.
+	// Each ring grows with age and thins until it's gone.
 	float rings = 0.0;
 	for (int i = 0; i < MAX_IMPACTS; i++) {
 		vec4 impact = impacts[i];
 		float age = impact.z;
+		if (age >= ring_life) {
+			continue;  // finished or empty slot: would draw nothing anyway
+		}
 		float strength = impact.w;
 
 		float distance_to_center = distance(world_pos.xz, impact.xy);
@@ -137,8 +118,7 @@ void fragment() {
 		float fade = 1.0 - clamp(age / ring_life, 0.0, 1.0);
 		float width = ring_width * fade * strength;
 
-		// 1.0 if this pixel is on the ring's line. The second step() makes
-		// empty or finished slots (width 0) draw nothing.
+		// 1 if this pixel is on the ring's line; zero-width rings draw nothing.
 		float on_ring = step(abs(distance_to_center - radius), width) * step(0.0001, width);
 		rings = max(rings, on_ring);
 	}
@@ -147,13 +127,11 @@ void fragment() {
 	// --- Put it together ---
 	vec3 color = mix(water.rgb, ripple_color.rgb, ripple);
 	color = mix(color, foam_color.rgb, foam);
-	// Edge highlight: strongest where the surface is seen side-on.
+	// Edge highlight where the surface is seen side-on.
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	color = mix(color, ripple_color.rgb, rim * rim_strength);
 
 	ALBEDO = color;
 	// See-through water, but ripples and foam are solid white.
 	ALPHA = max(water.a, max(ripple, foam));
-	ROUGHNESS = 0.2;
-	SPECULAR = 0.3;
 }

@@ -1,64 +1,53 @@
 extends CanvasLayer
-## STORY MODE: plays a story, one line at a time, during a battle. Each line switches
-## something on or off from the debug panel, sets one of its sliders, waits,
-## or shows a message.
+## Story mode: plays a story during a battle, one line at a time. Each line
+## works a debug panel control (debug.gd), waits, or shows a message, so the
+## panel always shows what the story has done.
 ##
 ## ON AND OFF
-##   The debug panel's "Story mode" switch. On: the story starts from the
-##   top. Off: it stops where it is (anything it has already switched on
-##   stays on, including anything waiting to switch off after "for 30";
-##   switch those off on the panel). It stays on through Restart,
-##   which plays it again from the top. GameMode.story remembers it.
+##   The debug panel's "Story mode" switch (GameMode.story). On: plays from
+##   the top. Off: stops where it is; whatever it switched on stays on. It
+##   stays on for the next battle, which plays it again from the top.
 ##
-## STORIES AND THEIR NAMES
-##   Each story is a text file in the stories/ folder, and its file name is
-##   its name: stories/normal.txt is the story called "normal". The debug
-##   panel's "Story" list shows every story in that folder; pick one there.
-##   To add a story, add a .txt file to the folder.
+## STORIES
+##   Each story is a .txt file in stories/, named after the file
+##   (stories/normal.txt is "normal"). Pick one in the panel's "Story" list.
 ##
 ## WRITING A STORY
-##   Plain English, one thing per line. Capitals and full stops don't matter.
-##   Anything after a # is a note for people and is skipped.
+##   Plain English, one thing per line; case and full stops don't matter.
+##   Anything after a # is a note and is skipped.
 ##
-##     20                     a number on its own: wait 20 seconds
+##     20                     wait 20 seconds
 ##     wait 20 seconds        the same
-##     storm on               switch something on...
-##     turn off the storm     ...or off ("on" is the default: "storm" alone
-##                            switches it on)
-##     kraken on for 30       on, then off again by itself 30 seconds later
-##                            (the story carries straight on meanwhile)
-##     storm severity 3       set a slider to a number
-##     say Beware the kraken! show a message on screen for a few seconds
-##     repeat                 start the story again from the top
+##     storm on               switch something on ("storm" alone does too)
+##     turn off the storm     ...or off
+##     kraken on for 30       on, then off again 30 seconds later (the story
+##                            carries straight on meanwhile)
+##     storm severity 3       set a slider
+##     say Beware the kraken! show a message for a few seconds
+##     repeat                 start again from the top
+##     seascape coast         set the story in a seascape (seascapes/coast.txt)
 ##
-##   A NUMBER IS ALWAYS SECONDS, except for a slider, where it's the
-##   slider's value (wind speed is a percentage: "wind speed 150").
+##   A number is seconds, except for a slider, where it's the slider's value
+##   (wind speed is a percentage: "wind speed 150").
+##   Switches: split screen, wind, bottles, bottle beacon, kraken,
+##   whirlpool, storm, french ship, royal fleet (also "french fleet").
+##   Sliders: wind speed, cannon knockback, bottle time, max bottles,
+##   storm severity (1-4). Most have other names too (see SETTINGS).
+##   Off words: off, stop, end, disable, remove, hide, calm, clear, leave.
+##   Anything else switches on.
+##   A line it doesn't understand is skipped with a warning in Godot's Output.
 ##
-##   What it can switch (the debug panel's switches): split screen, wind,
-##   bottles, bottle beacon, kraken, kraken slayer, whirlpool, storm,
-##   french ship.
-##   What it can set (the debug panel's sliders): wind speed (percent),
-##   cannon knockback, bottle time (seconds), max bottles, middle radius,
-##   storm severity (1-4).
-##   Words for on: on, start, begin, enable, add, show, appears, comes.
-##   Words for off: off, stop, end, disable, remove, hide, calms, clears.
-##   Several names work for most things (see SETTINGS below), e.g.
-##   "pirates" for the French ship, "severity" for storm severity.
-##
-##   A line it doesn't understand is skipped, with a warning in Godot's
-##   Output panel saying which line.
-##
-## HOW IT WORKS
-##   It works the debug panel's own controls (debug.gd), so anything the
-##   story does is exactly what you'd get by clicking there, and the panel
-##   shows it when you open it.
+## SEASCAPES
+##   A "seascape" line sets the whole story in that sea, wherever the line is
+##   (put it at the top). While the story is on, it beats the debug panel's
+##   Seascape pick. Starting a story set somewhere else starts a new battle
+##   there, and the story plays from the top. A story without one is played
+##   in whatever sea the battle has.
 ##
 ## HOW TO USE
-##   Add a CanvasLayer to the main scene and put this script on it. Story
-##   mode is switched on from the debug panel (debug.gd).
-##   For the exported game, the stories must be in the export: Project >
-##   Export > Resources > "Filters to export non-resource files" has
-##   stories/*.txt.
+##   Put this script on a CanvasLayer in the main scene. For exported games,
+##   Project > Export > Resources > "Filters to export non-resource files"
+##   must include stories/*.txt.
 
 ## The folder the stories are in. Which one plays is GameMode.story_name.
 @export_dir var stories_folder := "res://stories"
@@ -69,20 +58,22 @@ extends CanvasLayer
 ## Size of the message text.
 @export var font_size := 34
 
-# Words that mean "switch it on" and "switch it off".
-# The story played when none has been picked, or the picked one has gone.
+# Played when none has been picked, or the picked one has gone.
 const DEFAULT_STORY := "normal"
-const ON_WORDS := ["on", "start", "starts", "begin", "begins", "enable", "add",
-	"show", "appear", "appears", "come", "comes", "arrive", "arrives"]
+# Words that mean "switch it off" (anything else means on).
 const OFF_WORDS := ["off", "stop", "stops", "end", "ends", "disable", "remove",
 	"hide", "calm", "calms", "clear", "clears", "leave", "leaves"]
 # Words that start a message, and words that mean wait.
 const SAY_WORDS := ["say", "show message", "message", "tell"]
 const WAIT_WORDS := ["wait", "pause"]
+const SEASCAPE_WORDS := ["seascape", "set in"]
+# Where the stories are, for finding a story's seascape before the battle
+# is built (Seascape reads it; see story_seascape).
+const DEFAULT_FOLDER := "res://stories"
 
-# Everything the story can change. Each one: the names it goes by, the
-# debug panel's handler (debug.gd), and for a slider, its lowest and
-# highest value and what to multiply the number by first.
+# Everything a story can change: its names, the debug panel handler it calls
+# (debug.gd), and for a slider, its [lowest, highest] value and an optional
+# scale applied after clamping.
 const SETTINGS := [
 	# Switches
 	{"names": ["split screen", "split"], "handler": "_on_split_toggled"},
@@ -90,16 +81,15 @@ const SETTINGS := [
 	{"names": ["bottles", "bottle"], "handler": "_on_bottles_toggled"},
 	{"names": ["bottle beacon", "bottle beacons", "beacons", "beacon"], "handler": "_on_beacon_toggled"},
 	{"names": ["kraken", "tentacle"], "handler": "_on_kraken_toggled"},
-	{"names": ["kraken slayer", "slayer"], "handler": "_on_slayer_toggled"},
 	{"names": ["whirlpool"], "handler": "_on_whirlpool_toggled"},
 	{"names": ["storm"], "handler": "_on_storm_toggled"},
 	{"names": ["french ship", "french", "pirate ship", "pirates", "pirate"], "handler": "_on_french_toggled"},
+	{"names": ["royal fleet", "royal battle fleet", "french fleet", "battle fleet", "fleet", "king louis", "louis"], "handler": "_on_royal_fleet_toggled"},
 	# Sliders
 	{"names": ["wind speed", "wind strength"], "handler": "_on_speed_changed", "slider": [0.0, 200.0], "scale": 0.01},
 	{"names": ["cannon knockback", "knockback", "recoil"], "handler": "_on_knockback_changed", "slider": [0.0, 10.0]},
 	{"names": ["bottle time"], "handler": "_on_bottle_time_changed", "slider": [1.0, 120.0]},
 	{"names": ["max bottles", "most bottles"], "handler": "_on_max_bottles_changed", "slider": [1.0, 10.0]},
-	{"names": ["middle radius", "whirlpool middle"], "handler": "_on_middle_changed", "slider": [0.5, 4.0]},
 	{"names": ["storm severity", "severity"], "handler": "_on_severity_changed", "slider": [1.0, 4.0]},
 ]
 
@@ -109,6 +99,8 @@ var debug: Node = null
 var run := 0
 var message: Label
 var message_tween: Tween = null
+# Finds the first number in a line; compiled once.
+var number_regex := RegEx.create_from_string("\\d+(\\.\\d+)?")
 
 
 func _ready() -> void:
@@ -116,8 +108,8 @@ func _ready() -> void:
 	add_to_group("story")  # how the debug panel finds it
 	build_message()
 	if GameMode.story:
-		# Story mode is on (it was on before Restart): play from the top, once
-		# the rest of the scene (and split screen) has set itself up.
+		# On from the last battle: play from the top once the scene (and split
+		# screen) has set itself up.
 		await get_tree().physics_frame
 		await get_tree().physics_frame
 		start()
@@ -131,7 +123,31 @@ func start() -> void:
 	if debug == null:
 		push_warning("Story: no debug panel in the scene, so the story can't change anything.")
 		return
+	var sea := story_seascape(GameMode.story_name)
+	if sea != "" and sea != Seascape.built_name:
+		# Set somewhere else: a new battle there, which plays the story from
+		# the top (story mode stays on).
+		get_tree().reload_current_scene.call_deferred()
+		return
 	play(read_story(), run)
+
+
+## The seascape `story_name` is set in (its first "seascape" line), or ""
+## if it has none, or names one that isn't in seascapes/ (with a warning).
+static func story_seascape(story_name: String) -> String:
+	var file := FileAccess.open(DEFAULT_FOLDER.path_join(story_name + ".txt"), FileAccess.READ)
+	if file == null:
+		return ""
+	while not file.eof_reached():
+		var line := file.get_line().split("#")[0].strip_edges().to_lower()
+		for opening in SEASCAPE_WORDS:
+			if line.begins_with(opening + " "):
+				var sea := line.substr(opening.length()).strip_edges()
+				if sea in Seascape.seascape_names():
+					return sea
+				push_warning("Story %s: there's no seascape called '%s' in seascapes/." % [story_name, sea])
+				return ""
+	return ""
 
 
 # Stops the story where it is, and takes down any message.
@@ -143,8 +159,7 @@ func stop() -> void:
 	message.hide()
 
 
-# The names of all the stories in the folder, in alphabetical order
-# ("normal", "storm", ...).
+# The names of all the stories in the folder, sorted ("normal", "storm", ...).
 func story_names() -> PackedStringArray:
 	var names := PackedStringArray()
 	for file_name in DirAccess.get_files_at(stories_folder):
@@ -178,9 +193,7 @@ func read_story() -> Array:
 	return lines
 
 
-# Plays the lines in order, waiting where the story says to.
-# `this_run` is the value of `run` it started with: when that changes, it
-# stops.
+# Plays the lines in order. Stops when `run` no longer equals `this_run`.
 func play(lines: Array, this_run: int) -> void:
 	var index := 0
 	var waited := false  # since the top of the story (see "repeat")
@@ -196,16 +209,26 @@ func play(lines: Array, this_run: int) -> void:
 				return
 			index = 0
 			waited = false
+		elif starts_with_any(words, SEASCAPE_WORDS):
+			pass  # read before the battle is built (story_seascape)
 		elif starts_with_any(words, SAY_WORDS):
 			say(text_after_first_word(line))
-		elif amount != null and (words.size() == 1 or starts_with_any(words, WAIT_WORDS) \
-				or (words.size() == 2 and words[1] in ["s", "sec", "secs", "second", "seconds"])):
+		elif is_wait_line(words, amount):
 			waited = true
 			await get_tree().create_timer(amount).timeout
 			if run != this_run:
 				return  # stopped (or started over) while waiting
 		elif not do_setting(words, amount, this_run):
 			push_warning("Story line %d: don't understand '%s'; skipped." % [number, line])
+
+
+# True for a line that just waits: "20", "20 seconds" or "wait 20".
+func is_wait_line(words: PackedStringArray, amount) -> bool:
+	if amount == null:
+		return false
+	if words.size() == 1 or starts_with_any(words, WAIT_WORDS):
+		return true
+	return words.size() == 2 and words[1] in ["s", "sec", "secs", "second", "seconds"]
 
 
 # Switches or sets the setting named in `words`. False if it names none.
@@ -266,12 +289,13 @@ func words_of(line: String) -> PackedStringArray:
 
 # The first number in the line ("wait 2.5 seconds" -> 2.5), or null.
 func number_in(line: String):
-	var found := RegEx.create_from_string("\\d+(\\.\\d+)?").search(line)
+	var found := number_regex.search(line)
 	if found == null:
 		return null
 	return found.get_string().to_float()
 
 
+# True if the words begin with any of `starts` (each one or more whole words).
 func starts_with_any(words: PackedStringArray, starts: Array) -> bool:
 	var line := " ".join(words) + " "
 	return starts.any(func(prefix: String): return line.begins_with(prefix + " "))
@@ -302,6 +326,7 @@ func say(text: String) -> void:
 	message_tween.tween_callback(message.hide)
 
 
+# The label "say" lines use: big outlined text, centred near the top.
 func build_message() -> void:
 	message = Label.new()
 	message.add_theme_font_size_override("font_size", font_size)

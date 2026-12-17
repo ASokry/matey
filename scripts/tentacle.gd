@@ -1,73 +1,47 @@
 extends Node3D
-## One kraken tentacle: it rises out of the sea, feels around, and goes back
-## under. The Kraken node (kraken.gd) decides when and where it appears.
+## One kraken tentacle: rises out of the sea, feels around, and goes back
+## under. kraken.gd spawns it (don't place it by hand) and sets `water`;
+## tweak it in scenes/tentacle.tscn.
 ##
 ## WHAT IT DOES
-##   1. Rises out of the water with a splash and pokes up (Poke animation).
-##   2. Feels around for `stay_time` seconds: sways (Idle animation) and
-##      creeps slowly toward the nearest ship, turning to face it.
-##   3. Then one of three things:
-##        Touches a ship -> strikes it (Attack animation): the ship takes
-##                          `grab_damage` hits. Then it sinks back under,
-##                          unless it's been hit (see FIGHTING BACK).
-##        Beaten         -> it has `max_hp` (10). A cannonball takes 1, a
-##                          ship ramming it takes `ram_damage` (2). At 0
-##                          it's destroyed in a big splash, and (if the
-##                          Kraken's "Slayer Sails" is on) the ship that
-##                          dealt the last blow gets red sails (turn_red()
-##                          in boat.gd), the mark of a kraken slayer.
-##        Neither        -> when stay_time runs out, it sinks back under.
-##   Either way it sends `gone`, so the Kraken can start its next countdown.
-##
-## RAMMING IT
-##   A ship sailing into the tentacle at `ram_min_speed` (1) or faster rams
-##   it. Slower than that, or the tentacle creeping into a ship that's
-##   sitting still, is just a touch. Ramming doesn't protect the ship: the
-##   tentacle strikes back at whatever touches it.
+##   Rises (Poke animation), then sways (Idle) and creeps toward the nearest
+##   ship for "Stay Time" seconds. A ship touching it gets struck (Attack):
+##   "Grab Damage" hits, then it sinks back. Nothing touched: it gives up
+##   and sinks back. Cannonballs take 1 hit point, rams ("Ram Min Speed" or
+##   faster) take "Ram Damage"; at 0 it's destroyed. Either way it sends
+##   `gone`.
 ##
 ## FIGHTING BACK
-##   Once it's hit (by a cannonball or a ram), the tentacle is angry:
-##     * It goes after the LAST ship that hit it, at `chase_speed`, instead
-##       of creeping toward the nearest one. Hit it with the other ship and
-##       it turns on that one.
-##     * It no longer gives up when stay_time runs out.
-##     * While it's touching a ship it strikes every `attack_interval`
-##       seconds (2), counted from the start of one strike to the next.
-##   It keeps this up until one of its strikes sinks a ship (then it sinks
-##   back under, satisfied) or it's beaten. (Switching the kraken off in the
-##   debug panel still sends it back under.)
+##   Once hit it's angry: it chases the last ship that hit it at "Chase
+##   Speed", no longer gives up, and strikes every "Attack Interval" seconds
+##   while touching a ship, until a strike sinks a ship or it's beaten.
 ##
-## The model ("Tentacle" by Quaternius, CC0) is rigged and comes with its
-## own animations; this script only picks which one plays.
+## The model ("Tentacle" by Quaternius, CC0) brings its own animations.
 
 ## Sent once, when the tentacle is finished: destroyed, or back under water.
 signal gone
 
-## Hit points. A cannonball takes 1; a ram takes ram_damage.
+## Hit points. A cannonball takes 1; a ram takes "Ram Damage".
 @export var max_hp := 10
 ## Hit points a ship takes off it by ramming it.
 @export var ram_damage := 2
-## A ship must be sailing into it at least this fast (units per second) for
-## a touch to count as a ram. Top sailing speed is about 4.
+## Speed into it (units/s) for a touch to count as a ram. Top sailing speed is about 4.
 @export var ram_min_speed := 1.0
-## Seconds it spends feeling around before it gives up and sinks (unless
-## it's been hit).
+## Seconds it feels around before giving up and sinking (unless it's been hit).
 @export var stay_time := 12.0
-## How fast it creeps toward the nearest ship, in units per second.
+## How fast it creeps toward the nearest ship (units/s).
 @export var creep_speed := 0.6
 ## Once angry: how fast it goes after the last ship that hit it.
 @export var chase_speed := 1.2
 ## Hits a ship takes when the tentacle strikes it.
 @export var grab_damage := 1
-## Once angry: seconds from the start of one strike to the start of the
-## next, while it's touching a ship.
+## Once angry: seconds from the start of one strike to the next while touching a ship.
 @export var attack_interval := 2.0
 
 # How far below the water it hides, and how long rising and sinking take.
 const HIDE_DEPTH := 7.0
 const RISE_TIME := 1.5
 const SINK_TIME := 1.5
-# Destroyed: how quickly it drops away.
 const DESTROYED_SINK_TIME := 0.7
 # Splash sizes (see splash.gd): rising/sinking, a cannonball hit, destroyed.
 const SPLASH_SMALL := 1.0
@@ -77,22 +51,19 @@ const SPLASH_BIG := 1.5
 const TURN_SPEED := 1.0
 # While creeping, it checks this far ahead for open water before moving.
 const LOOK_AHEAD := 1.0
-# Its animations' names in the model all end like this.
+# Animation names are matched by substring (see play()).
 const ANIM_IDLE := "Tentacle_Idle"
 const ANIM_POKE := "Tentacle_Poke"
 const ANIM_ATTACK := "Tentacle_Attack|"  # the "|" skips Tentacle_Attack2
 
 ## The WaterVolume, for splashes and rings. Set by kraken.gd.
 var water: Area3D
-## Whether the ship that finishes it off gets red sails. Set by kraken.gd
-## (its "Slayer Sails" setting, the debug panel's "Kraken slayer" switch).
-var slayer_sails := false
 
 var hp := 0
 # What it's doing: "rising", "feeling" (creeping toward a ship), "striking"
 # (playing its attack) or "leaving" (sinking back or destroyed).
 var state := "rising"
-# Seconds spent feeling around so far (it gives up at stay_time, unless angry).
+# Seconds spent feeling around so far.
 var time_up := 0.0
 # True once it's been hit: it stays and fights (see FIGHTING BACK above).
 var angry := false
@@ -102,6 +73,9 @@ var last_attacker: Node3D = null
 var rest_timer := 0.0
 
 @onready var model: Node3D = $Model
+# The model's normal size, and the squash in progress (see flinch).
+@onready var rest_scale: Vector3 = model.scale
+var flinch_tween: Tween
 @onready var animations: AnimationPlayer = $Model/AnimationPlayer
 @onready var hitbox: Area3D = $Hitbox
 
@@ -118,8 +92,7 @@ func _ready() -> void:
 	var rise := create_tween()
 	rise.tween_property(self, "global_position", surface, RISE_TIME) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	rise.tween_callback(func():
-		start_feeling())
+	rise.tween_callback(start_feeling)
 
 
 func _physics_process(delta: float) -> void:
@@ -128,7 +101,7 @@ func _physics_process(delta: float) -> void:
 	if rest_timer > 0.0:
 		rest_timer -= delta
 		if rest_timer <= 0.0 and state == "feeling":
-			strike_anything_touching()  # ready again: a ship still touching gets it
+			strike_anything_touching()  # ready again: hit a ship still touching
 	if state != "feeling":
 		return
 	time_up += delta
@@ -163,8 +136,7 @@ func target_ship() -> Node3D:
 	return nearest_ship()
 
 
-# Moves a little toward `target` and turns to face it, but only through deep
-# water (never onto the island or a rock). Creeps until angry, then chases.
+# Moves toward `target` (only through open water) and turns to face it.
 func creep_toward(target: Node3D, delta: float) -> void:
 	if target == null:
 		return
@@ -176,23 +148,25 @@ func creep_toward(target: Node3D, delta: float) -> void:
 	var speed := chase_speed if angry else creep_speed
 	if Sea.is_open_water(self, global_position + heading * LOOK_AHEAD):
 		global_position += heading * speed * delta
-	# Turn the tentacle to face the ship, gradually.
 	var want := atan2(to_ship.x, to_ship.z)
 	rotation.y = rotate_toward(rotation.y, want, TURN_SPEED * delta)
 
 
-# The closest ship that isn't already sinking, or null if there's none.
+# The closest ship that isn't sinking, or null.
 func nearest_ship() -> Node3D:
 	var best: Node3D = null
+	var best_distance := INF
 	for ship in get_tree().get_nodes_in_group("ships"):
 		if ship.sinking:
 			continue
-		if best == null or ship.global_position.distance_to(global_position) < best.global_position.distance_to(global_position):
+		var distance := global_position.distance_to(ship.global_position)
+		if distance < best_distance:
 			best = ship
+			best_distance = distance
 	return best
 
 
-# A cannonball flew into the tentacle: 1 point of damage.
+# A cannonball hit it: 1 point of damage.
 func _on_body_entered(body: Node3D) -> void:
 	if state == "leaving" or not body.has_meta("shooter"):
 		return
@@ -229,15 +203,13 @@ func take_damage(amount: int, attacker: Node3D, where: Vector3) -> void:
 	last_attacker = attacker
 	splash(where, SPLASH_HIT * amount)
 	flinch()
+	Ranks.award(attacker, "kraken hit")
 	if hp <= 0:
 		destroy(attacker)
 
 
-# Strikes `ship` (Attack animation): it takes grab_damage hits. Only while
-# feeling around and not waiting between strikes. Afterwards:
-#   not angry          -> back under (one blow and done)
-#   angry, ship sank   -> back under (it got what it came for)
-#   angry, ship afloat -> carries on fighting
+# Strikes `ship` for grab_damage hits, if it's feeling around and rested.
+# Afterwards it sinks back, unless it's angry and the ship is still afloat.
 func strike(ship: Node3D) -> void:
 	if state != "feeling" or rest_timer > 0.0 or ship.sinking:
 		return
@@ -266,11 +238,12 @@ func sink_back() -> void:
 
 
 # Out of hit points: a big splash and it drops away. The ship that dealt the
-# last blow (`slayer`) gets red sails, if that reward is switched on.
+# last blow (`slayer`) gets red sails and, if a player's, a promotion.
 func destroy(slayer: Node3D) -> void:
 	state = "leaving"
-	if slayer_sails and is_instance_valid(slayer) and slayer.has_method("turn_red"):
+	if is_instance_valid(slayer) and slayer.has_method("turn_red"):
 		slayer.turn_red()
+	Ranks.promote(slayer)
 	var surface := Vector3(global_position.x, 0.0, global_position.z)
 	splash(surface, SPLASH_BIG)
 	splash(surface + Vector3(0.8, 0.0, 0.4), SPLASH_SMALL)
@@ -282,21 +255,24 @@ func destroy(slayer: Node3D) -> void:
 	drop.chain().tween_callback(finish)
 
 
-# Done: tell the Kraken, then remove the tentacle.
+# Done: tell the kraken, then remove the tentacle.
 func finish() -> void:
 	gone.emit()
 	queue_free()
 
 
 # A quick squash when hit, so you can see the shot landed.
+# Always squashes from and back to its resting size, so quick hits in a row
+# (a broadside) can't leave it stuck mid-squash.
 func flinch() -> void:
-	var size := model.scale
-	var tween := create_tween()
-	tween.tween_property(model, "scale", size * Vector3(1.15, 0.9, 1.15), 0.06)
-	tween.tween_property(model, "scale", size, 0.15)
+	if flinch_tween:
+		flinch_tween.kill()
+	flinch_tween = create_tween()
+	flinch_tween.tween_property(model, "scale", rest_scale * Vector3(1.15, 0.9, 1.15), 0.06)
+	flinch_tween.tween_property(model, "scale", rest_scale, 0.15)
 
 
-# Plays one of the model's animations, found by the end of its name.
+# Plays the first of the model's animations whose name contains `short_name`.
 func play(short_name: String, looping := false) -> void:
 	for anim_name in animations.get_animation_list():
 		if short_name in anim_name:

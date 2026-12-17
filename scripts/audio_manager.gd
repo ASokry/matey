@@ -1,46 +1,31 @@
 extends Node
-## The game's audio system. Register it as an autoload named "Audio" (steps
-## below) and every script can then call it, for example:
+## The game's audio system, an autoload named "Audio". Call it from any script:
 ##
 ##     Audio.play_sfx_3d("cannon_fire", ball.global_position)
 ##     Audio.play_music("pirate_theme")
 ##
-## You never edit this script to add a sound. You drop a file in a folder.
+## ADDING SOUNDS: drop a file in a folder, no code changes needed.
+##     res://audio/music/      background music  (.ogg or .mp3, loops)
+##     res://audio/ambience/   looping background (.ogg or .mp3, loops)
+##     res://audio/sfx/        one-shot effects   (.wav)
+## A sound's name is its file name without the extension. For variations,
+## add cannon_fire_1.wav ... cannon_fire_9.wav beside cannon_fire.wav; each
+## play picks one at random. A missing file only prints a warning (once), so
+## calls can go in before the sounds exist.
 ##
-## ─── HOW TO ADD OR CHANGE SOUNDS ────────────────────────────────────────────
-## Put audio files in these folders (make them in the FileSystem dock):
-##
-##     res://audio/music/      background music     (e.g. pirate_theme.ogg)
-##     res://audio/ambience/   looping background   (e.g. waves.ogg)
-##     res://audio/sfx/        one-shot effects     (e.g. cannon_fire.wav)
-##
-## A sound's NAME is its file name without the extension. Supported: .ogg,
-## .mp3, .wav. For music and ambience use .ogg or .mp3: they loop by
-## themselves. Use .wav for short effects.
-##
-## Several versions of one effect: name them cannon_fire.wav, cannon_fire_1.wav,
-## cannon_fire_2.wav ... up to _9. Each shot then picks one at random.
-##
-## A missing file never crashes the game: you only get a yellow warning in the
-## Output panel the first time it is asked for. So you can add the calls first
-## and the sound files later.
-##
-## ─── SETUP (once) ───────────────────────────────────────────────────────────
-## Project > Project Settings > Globals (Autoload) tab:
-##   Path: res://audio_manager.gd    Node Name: Audio    then press Add.
-##
-## ─── THINGS YOU CAN CHANGE BELOW ────────────────────────────────────────────
+## SETUP (already done): Project Settings > Globals > Autoload,
+## res://scripts/audio_manager.gd as "Audio".
 
-## Music that starts when the game launches (a file name in audio/music/).
-## Leave "" for none.
+# ─── Settings ────────────────────────────────────────────────────────────────
+
+## Music that starts on launch (a name in audio/music/), or "" for none.
 const DEFAULT_MUSIC := "pirate_indenture"
-## Ambient loops that start when the game launches (file names in audio/ambience/).
-## You can have several at once, e.g. ["waves", "gulls"].
+## Ambient loops that start on launch (names in audio/ambience/), e.g. ["waves", "gulls"].
 const DEFAULT_AMBIENCE := ["waves"]
 ## Start the music and ambience automatically on launch.
 const AUTO_START := true
 
-## Starting volumes from 0.0 (silent) to 1.0 (full).
+## Starting volumes, 0.0 (silent) to 1.0 (full).
 const START_VOLUMES := {
 	"Master": 1.0,
 	"Music": 0.5,
@@ -52,14 +37,12 @@ const START_VOLUMES := {
 const FADE_TIME := 1.5
 ## Most sound effects allowed at once. More than this are skipped.
 const MAX_SFX := 24
-## How a 3D sound fades with distance from the camera. Bigger = carries
-## further. (Cannons on the far side of the sea should be quieter.)
+## How far a 3D sound carries before fading. Bigger = louder from afar.
 const SFX_3D_UNIT_SIZE := 12.0
-## Each effect's pitch is nudged up or down by up to this much, so repeats
-## don't sound identical. 0.06 = 6%.
+## Random pitch nudge per effect so repeats don't sound identical (0.06 = 6%).
 const DEFAULT_PITCH_VARIATION := 0.06
 
-# ─────────────────────────────────────────────────────────────────────────────
+# ─── Internals ───────────────────────────────────────────────────────────────
 
 const BUS_MASTER := "Master"
 const BUS_MUSIC := "Music"
@@ -178,8 +161,7 @@ func stop_ambience(ambience_name: String = "", fade: float = FADE_TIME) -> void:
 
 # ── Sound effects ────────────────────────────────────────────────────────────
 
-## Plays an effect from audio/sfx/ that isn't tied to a place (menu clicks,
-## "ship sunk" stingers...).
+## Plays an effect from audio/sfx/ not tied to a place (menu clicks, stingers).
 func play_sfx(sfx_name: String, volume_db: float = 0.0, pitch_variation: float = DEFAULT_PITCH_VARIATION) -> void:
 	var stream := pick_sfx(sfx_name)
 	if stream == null or sfx_playing >= MAX_SFX:
@@ -189,9 +171,8 @@ func play_sfx(sfx_name: String, volume_db: float = 0.0, pitch_variation: float =
 	start_sfx(player, stream, volume_db, pitch_variation)
 
 
-## Plays an effect from audio/sfx/ at a spot in the world. It gets louder as
-## the camera nears and pans left/right with where it is on screen. Use this
-## for cannons, hits and splashes.
+## Plays an effect from audio/sfx/ at a spot in the world, panned and faded by
+## distance from the camera. Use for cannons, hits and splashes.
 func play_sfx_3d(sfx_name: String, position: Vector3, volume_db: float = 0.0, pitch_variation: float = DEFAULT_PITCH_VARIATION) -> void:
 	var stream := pick_sfx(sfx_name)
 	if stream == null or sfx_playing >= MAX_SFX:
@@ -204,6 +185,7 @@ func play_sfx_3d(sfx_name: String, position: Vector3, volume_db: float = 0.0, pi
 	start_sfx(player, stream, volume_db, pitch_variation)
 
 
+# Shared setup for both play_sfx functions. The player frees itself when done.
 func start_sfx(player: Node, stream: AudioStream, volume_db: float, pitch_variation: float) -> void:
 	if player.get_parent() == null:
 		add_child(player)
@@ -233,7 +215,7 @@ func pick_sfx(sfx_name: String) -> AudioStream:
 	return null if options.is_empty() else options.pick_random()
 
 
-# ── Internals ────────────────────────────────────────────────────────────────
+# ── Helpers ──────────────────────────────────────────────────────────────────
 
 # Makes the Music, Ambience and SFX channels (under Master) if they don't exist.
 func make_buses() -> void:
@@ -262,8 +244,8 @@ func load_stream(folder: String, stream_name: String, warn := true) -> AudioStre
 	return stream
 
 
-# Makes a sound loop. (.ogg and .mp3 have a loop switch; for a .wav it loops
-# the whole file.)
+# Makes a sound loop: .ogg and .mp3 have a loop switch; a .wav loops the
+# whole file (loop_end is in sample frames, hence the byte maths).
 func set_loop(stream: AudioStream, loop: bool) -> void:
 	if stream is AudioStreamOggVorbis or stream is AudioStreamMP3:
 		stream.loop = loop

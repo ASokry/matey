@@ -1,0 +1,16 @@
+# MY_STORY
+#
+# up the river
+#
+# Made with the Story Maker (tools/story_maker.tscn).
+
+seascape river
+
+20
+
+french ship on
+90
+
+say the royal navy is nearby
+royal fleet on
+20

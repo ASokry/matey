@@ -1,33 +1,19 @@
 extends Node3D
-## A whirlpool that wanders slowly around the sea, dragging things round it.
-##
-## WHAT IT DOES
-##   Anything on the water within `radius` is carried round the middle
-##   (anticlockwise seen from above) and pulled in toward it. The closer to
-##   the middle, the stronger: nothing at the edge, full strength in the
-##   middle.
-##     Ships     : carried round and pulled in, and slowly turned on the
-##                 spot as well. At full sail a ship can still break free
-##                 (top speed is about 4; the whirlpool's pull tops out
-##                 below that). boat.gd asks pull_at() and spin_at() for this.
-##                 In the very middle (`middle_radius`) a ship dips below
-##                 the surface and takes a hit, at most one every 2 seconds
-##                 (boat.gd asks is_in_middle()).
-##     Floating things (bottles): carried round and pulled in. (Cannonballs
-##                 sink as soon as they hit the water, see cannonball.gd.)
-##   The whirlpool itself drifts slowly from one open-water spot to another,
-##   never over the island or the rocks.
-##
-## SWITCHING IT ON AND OFF
-##   `enabled` (the debug panel's Whirlpool switch). On: it appears in open
-##   water away from the ships and fades in. Off: it fades out and lets go.
-##   It starts off.
+## A whirlpool that wanders slowly between open-water spots, dragging things
+## round it (anticlockwise from above) and in toward the middle, stronger the
+## closer they are.
+##   Ships   : carried, pulled and slowly turned (boat.gd asks pull_at() and
+##             spin_at()). At full sail they can still break free. In the very
+##             middle (`middle_radius`) a ship dips under and takes a hit, at
+##             most one every 2 seconds (boat.gd asks is_in_middle()).
+##   Bottles : carried and pulled. (Cannonballs sink on hitting the water.)
 ##
 ## HOW TO USE
-##   Add a Node3D to the main scene and put this script on it. It builds its
-##   own look (a disc drawn by whirlpool.gdshader).
+##   Add a Node3D with this script to the main scene; it builds its own disc
+##   (whirlpool.gdshader). `enabled` (the debug panel's "Whirlpool") makes it
+##   appear away from the ships and fade in; off, it fades out. Starts off.
 
-## On or off. Starts off; the debug panel switches it.
+## On or off. The debug panel switches it.
 @export var enabled := false:
 	set(on):
 		if on == enabled:
@@ -52,38 +38,27 @@ extends Node3D
 ## How fast the whirlpool itself drifts around the sea.
 @export var wander_speed := 0.5
 
-# How high above the water the disc is drawn (just over the waves).
-const DISC_HEIGHT := 0.08
-# Seconds to fade in or out.
-const FADE_TIME := 1.5
+const DISC_HEIGHT := 0.08  # just over the waves
+const FADE_TIME := 1.5     # seconds to fade in or out
 # Within this of the middle the inward pull eases off, so things circle
 # the hole instead of jittering on the exact centre.
 const EYE := 1.0
-# Floating things higher than this above the water aren't affected
-# (a cannonball still in the air flies over it).
+# Things higher than this above the water aren't affected (still in the air).
 const MAX_HEIGHT := 0.6
 # How quickly a floating thing is brought up to the whirlpool's speed.
 const GRIP := 2.0
-# Open water all round the middle, this far out (see Sea.has_room), so the
-# hole never sits on a rock or the beach.
+# Open water needed all round the middle (Sea.has_room), so it never sits
+# on a rock or the beach.
 const CLEARANCE := 3.0
-# When switched on, it appears at least this far from every ship.
-const AWAY_FROM_SHIPS := 9.0
-# Random spots to try when looking for somewhere to appear or drift to.
-const TRIES := 100
-# It wanders anywhere on the sea, keeping off the walls (see sea.gd).
-const SEA_EXTENT := Sea.SPOT_EXTENT
+const AWAY_FROM_SHIPS := 9.0  # appears at least this far from every ship
+const TRIES := 100  # random spots to try when appearing or picking a target
 
 # 0 = not there, 1 = full strength. Fades in and out; scales everything.
 var strength := 0.0
-# The flat disc on the water that shows it, and the shader drawing the disc.
 var disc: MeshInstance3D
-var material: ShaderMaterial
-# The looping rumble sound that follows the whirlpool (see make_rumble).
-var rumble: AudioStreamPlayer3D
-# The open-water spot it's drifting toward.
+var material: ShaderMaterial  # draws the disc
+var rumble: AudioStreamPlayer3D  # null if there's no sound file
 var wander_target := Vector3.ZERO
-# The fade in progress, if any (stopped when a new fade starts).
 var fade_tween: Tween
 
 
@@ -109,16 +84,17 @@ func _physics_process(delta: float) -> void:
 ## The whirlpool's push on something at `where`, as a velocity: round the
 ## middle and in toward it. Zero outside the radius or when it's off.
 func pull_at(where: Vector3) -> Vector3:
+	if strength <= 0.0:
+		return Vector3.ZERO
 	var offset := Vector3(where.x - global_position.x, 0.0, where.z - global_position.z)
 	var distance := offset.length()
-	if strength <= 0.0 or distance >= radius or distance < 0.001:
+	if distance >= radius or distance < 0.001:
 		return Vector3.ZERO
 	var closeness := 1.0 - distance / radius  # 0 at the edge, 1 in the middle
-	var outward := offset / distance  # one unit, pointing away from the middle
-	# Sideways to `outward` (a quarter turn): the way round the middle,
-	# anticlockwise seen from above.
+	var outward := offset / distance  # unit vector away from the middle
+	# A quarter turn from `outward`: round the middle, anticlockwise from above.
 	var around := Vector3(outward.z, 0.0, -outward.x)
-	# Full inward pull outside the eye, easing to nothing at the very centre.
+	# Full inward pull outside the eye, easing to nothing at the centre.
 	var inward_ease := minf(1.0, distance / EYE)
 	var push := around * swirl_speed - outward * pull_speed * inward_ease
 	return push * closeness * strength
@@ -127,8 +103,10 @@ func pull_at(where: Vector3) -> Vector3:
 ## How fast a ship at `where` is turned on the spot (radians per second;
 ## positive = anticlockwise from above, same way as the swirl).
 func spin_at(where: Vector3) -> float:
+	if strength <= 0.0:
+		return 0.0
 	var distance := Sea.flat_distance(where, global_position)
-	if strength <= 0.0 or distance >= radius:
+	if distance >= radius:
 		return 0.0
 	return spin_rate * (1.0 - distance / radius) * strength
 
@@ -143,10 +121,9 @@ func is_in_middle(where: Vector3) -> bool:
 
 # --- Moving things -------------------------------------------------------
 
-# Cannonballs and bottles floating in range get carried round too: their
-# sideways speed is nudged toward the whirlpool's.
+# Carries floating things (bottles): any RigidBody3D added straight into
+# the main scene.
 func carry_floating_things(delta: float) -> void:
-	# Cannonballs and bottles are added straight into the main scene.
 	for body in get_parent().get_children():
 		if body is RigidBody3D:
 			_carry(body, delta)
@@ -163,17 +140,17 @@ func _carry(body: RigidBody3D, delta: float) -> void:
 	body.linear_velocity += (want - now) * minf(1.0, GRIP * delta)
 
 
-# Drifts toward a target spot; picks a new one on arrival (or if the way
-# ahead isn't open water).
+# Drifts toward its target; picks a new one on arrival, or if the way ahead
+# isn't open water.
 func wander(delta: float) -> void:
 	var to_target := wander_target - global_position
 	to_target.y = 0.0
 	if to_target.length() < 0.5:
 		pick_wander_target()
 		return
-	var step := to_target.normalized() * wander_speed * delta
-	if Sea.has_room(self, global_position + to_target.normalized(), CLEARANCE):
-		global_position += step
+	var heading := to_target.normalized()
+	if Sea.has_room(self, global_position + heading, CLEARANCE):
+		global_position += heading * wander_speed * delta
 	else:
 		pick_wander_target()
 
@@ -209,7 +186,7 @@ func fade(to: float) -> void:
 	fade_tween.tween_method(set_strength, strength, to, FADE_TIME)
 
 
-# Sets how strong it is right now; the disc hides when it's fully gone.
+# Sets the strength now; the disc hides when it's fully gone.
 func set_strength(value: float) -> void:
 	strength = value
 	material.set_shader_parameter("strength", value)
@@ -217,10 +194,8 @@ func set_strength(value: float) -> void:
 	update_rumble(value)
 
 
-# The whirlpool's sound: a loop that plays while it is out on the water. It is
-# a child of this node, so it moves with the whirlpool and is louder the nearer
-# the camera is. The file goes in audio/ambience/whirlpool.ogg (or .mp3/.wav).
-# No file yet = no sound, and no problem.
+# A looping 3D rumble that moves with the whirlpool. The file goes in
+# audio/ambience/whirlpool.ogg (or .mp3/.wav); with no file, no sound.
 func make_rumble() -> void:
 	var stream: AudioStream = Audio.load_stream("ambience", "whirlpool")
 	if stream == null:
@@ -229,12 +204,11 @@ func make_rumble() -> void:
 	rumble = AudioStreamPlayer3D.new()
 	rumble.stream = stream
 	rumble.bus = "Ambience"
-	rumble.unit_size = radius * 10.0  # adjust volume based on radius
+	rumble.unit_size = radius * 10.0  # bigger whirlpool, heard from further
 	add_child(rumble)
 
 
-# Plays the sound while the whirlpool is out, as loud as it is strong, so the
-# sound fades in and out along with the whirlpool itself.
+# Plays the rumble as loud as the whirlpool is strong, so it fades with it.
 func update_rumble(value: float) -> void:
 	if rumble == null:
 		return
@@ -264,4 +238,5 @@ func make_disc() -> void:
 
 # A random spot somewhere on the sea (not checked for open water).
 func random_spot() -> Vector3:
-	return Vector3(randf_range(-SEA_EXTENT, SEA_EXTENT), 0.0, randf_range(-SEA_EXTENT, SEA_EXTENT))
+	var extent := Sea.spot_extent()  # keeps off the walls
+	return Vector3(randf_range(-extent, extent), 0.0, randf_range(-extent, extent))

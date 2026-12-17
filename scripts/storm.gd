@@ -1,50 +1,28 @@
 extends Node3D
-## A storm that builds up in stages, each one adding to the last:
+## A storm that builds up in stages, each adding to the last:
+##   1 Clouds and rain : the sky darkens, fog closes in, rain falls.
+##   2 Swirling winds  : if the wind is on, the storm takes it over (stronger,
+##                       gustier, direction turning). Wind streaks, slanted
+##                       rain and a rough sea. If the wind is off, it stays off.
+##   3 Lightning       : strikes every few seconds, mostly into the sea near a
+##                       ship; now and then ("Ship Strike Chance") onto a ship.
+##   4 Waterspout      : now and then one forms and wanders (waterspout.gd).
 ##
-##   1  Clouds and rain : the sky darkens, dark clouds roll in overhead, fog
-##                        closes in and rain starts.
-##   2  Swirling winds  : if the wind is on (debug panel's "Wind"), the storm
-##                        takes it over (wind.gd): it gets stronger and
-##                        gustier and its direction keeps turning round. If
-##                        the wind is off, the storm leaves it off. Streaks of wind blow across the
-##                        water, the rain slants, and the sea gets rough.
-##   3  Lightning       : bolts strike every few seconds, with a flash and
-##                        thunder. Most hit the sea near the ships, but now
-##                        and then ("Ship Strike Chance") one hits a ship
-##                        and does 1 hit of damage.
-##   4  Waterspout      : now and then a waterspout forms and wanders the
-##                        sea (waterspout.gd). A ship it catches is lifted,
-##                        spun round, thrown across the sea and takes 1 hit
-##                        when it lands.
-##
-## "Severity" (1 to 4) is how far the storm builds: at 1 it never gets past
-## clouds and rain; at 4 it goes all the way to waterspouts. Switched on, it
-## starts at stage 1 and moves up one stage every "Stage Time" seconds until
-## it reaches the severity. Lowering the severity drops it back straight
-## away; raising it lets it carry on building.
-## Switched off, the sky clears, the rain stops, the wind goes back to how
-## it was and any waterspout dies away.
-##
-## Both are on the debug panel ("Storm" and "Storm severity").
+## Switched on, it starts at stage 1 and climbs a stage every "Stage Time"
+## seconds up to "Severity". Lowering severity drops it back at once.
+## Switched off, the sky clears, the wind is handed back and any waterspout
+## dies away. Both are on the debug panel ("Storm", "Storm severity").
 ##
 ## HOW TO USE
-##   Add a Node3D to the main scene, put this script on it, and set "Water"
-##   to the WaterVolume node. It finds the rest by itself: the
-##   WorldEnvironment, the DirectionalLight3D, the Water and FarWater
-##   meshes (by name, in the same scene) and the wind (the "wind" group).
-##   "Enabled" starts off, like every hazard.
+##   Put this on a Node3D in the main scene and set "Water" to the
+##   WaterVolume. It finds the WorldEnvironment, DirectionalLight3D and the
+##   Water/FarWater meshes by name, and the wind by its "wind" group.
 ##
-## WHAT IT CHANGES, AND PUTS BACK
-##   The sky, fog, sunlight and water colour are eased between how the scene
-##   was made and the stormy values under "STORMY LOOKS" below. The
-##   environment and water materials are shared resources (they'd stay
-##   stormy after a Restart otherwise), so everything is put back as it was
-##   when this node leaves the scene.
-##
-## SOUNDS
-##   Rain: audio/ambience/placeholder_rain.wav (looping). Thunder:
-##   audio/sfx/placeholder_thunder.wav. Both are simple made-up placeholders;
-##   drop in better files with the same names (see audio_manager.gd).
+## The Environment and water materials are shared resources (they'd stay
+## stormy into the next battle), so their original values are put back when
+## this node leaves the scene.
+## Sounds: audio/ambience/placeholder_rain.wav, audio/sfx/placeholder_thunder.wav
+## (placeholders; see audio_manager.gd).
 
 ## The WaterVolume node: for splashes and ripples where lightning hits.
 @export var water: Area3D
@@ -79,7 +57,7 @@ extends Node3D
 @export_group("Swirling Wind")
 ## The wind's strength during the storm (1 = normal, 2 = a gale).
 @export var storm_wind_strength := 1.5
-## How fast the wind's direction turns round, in degrees per second.
+## How fast the wind's direction turns, in degrees per second.
 @export var swirl_speed := 20.0
 ## How much the wind gusts during the storm (0..1).
 @export var storm_gustiness := 0.6
@@ -94,20 +72,18 @@ extends Node3D
 @export var lightning_damage := 1
 
 @export_group("Waterspout")
-## Seconds between waterspouts (after one dies away): a random time
-## between these two.
+## Seconds between waterspouts (after one dies away): random between these two.
 @export var spout_gap_min := 6.0
 @export var spout_gap_max := 18.0
 ## How long a waterspout lasts, in seconds.
 @export var spout_life := 25.0
 
-# The stages, by number (for the debug panel too).
+# Stage names by number (the debug panel shows these).
 const STAGE_NAMES := ["calm", "clouds and rain", "swirling winds", "lightning", "waterspout"]
 
-# STORMY LOOKS: what the scene looks like at the height of the storm.
-# How dark (0..1) the sky gets at each stage.
+# STORMY LOOKS: the scene at the height of the storm.
 const DARKNESS_BY_STAGE := [0.0, 0.6, 0.75, 0.9, 1.0]
-const STORM_SKY_ENERGY := 0.2          # the sky picture, dimmed
+const STORM_SKY_ENERGY := 0.2
 const STORM_FOG_COLOR := Color(0.2, 0.22, 0.26)
 const STORM_FOG_DENSITY := 0.02
 const STORM_AMBIENT := 0.45
@@ -115,50 +91,50 @@ const STORM_SUN_ENERGY := 0.3
 const STORM_SUN_COLOR := Color(0.7, 0.75, 0.9)
 const STORM_DEEP_WATER := Color(0.04, 0.12, 0.22, 0.95)
 const STORM_SHALLOW_WATER := Color(0.16, 0.38, 0.42, 0.55)  # round the island and rocks
-const STORM_FOAM := Color(0.5, 0.55, 0.6)  # whitecaps and ripples, under a dark sky
-# Rough sea (from stage 2): bigger waves, faster ripples.
+const STORM_FOAM := Color(0.5, 0.55, 0.6)  # whitecaps and ripples
+# Rough sea (stage 2 and up).
 const STORM_WAVE_HEIGHT := 0.14
 const STORM_RIPPLE_SPEED := 3.0
-# Clouds: a sheet this big, this high over the sea.
-const CLOUD_SIZE := 2000.0  # big enough to reach almost to the horizon
+# Cloud sheet size and height.
+const CLOUD_SIZE := 2000.0  # reaches almost to the horizon
 const CLOUD_HEIGHT := 24.0
 # Rain falls from this high above the ships, over this wide a square.
 const RAIN_HEIGHT := 20.0
 const RAIN_SPREAD := 28.0
 const RAIN_SPEED := 20.0
-const RAIN_SLANT := 0.35       # how much the wind slants it
-# Wind streaks over the water (from stage 2).
+const RAIN_SLANT := 0.35  # how much the wind slants it
+# Wind streaks over the water.
 const GUST_COUNT := 120
 const GUST_SPEED := 12.0
-# Lightning: where bolts start, how jagged they are, how long they show.
+# Lightning bolts.
 const BOLT_TOP := 28.0
 const BOLT_SEGMENTS := 10
 const BOLT_JITTER := 0.9
 const BOLT_WIDTH := 0.12
 const BOLT_COLOR := Color(0.85, 0.9, 1.0)
-const MISS_DISTANCE_MIN := 5.0  # a strike that misses lands this far from a ship...
-const MISS_DISTANCE_MAX := 14.0 # ...at most this far
-const FLASH_FADE := 5.0         # how fast the flash dies away (per second)
-# Thunder comes this many seconds after the flash (sooner when it's close).
-const THUNDER_DELAY_MAX := 1.2
+const MISS_DISTANCE_MIN := 5.0  # a miss lands this far from a ship...
+const MISS_DISTANCE_MAX := 14.0  # ...up to this far
+const FLASH_FADE := 5.0  # flash fades by this much per second
+const THUNDER_DELAY_MAX := 1.2  # seconds after the flash, for a miss
 
 const WATERSPOUT := preload("res://scripts/waterspout.gd")
 const CLOUD_SHADER := preload("res://shaders/storm_clouds.gdshader")
 
-# The stage the storm is at right now, 0 (none) to 4.
-var stage := 0
+var stage := 0  # 0 (none) to 4
 var stage_timer := 0.0
-# Eased from 0 (fine weather) to 1 (the height of the storm).
+# Eased from 0 (fine weather) to 1 (height of the storm).
 var darkness := 0.0
-var roughness := 0.0   # the sea and the wind streaks (stage 2 and up)
+var roughness := 0.0  # sea and wind streaks (stage 2 and up)
 var rain_level := 0.0
-# A lightning flash: 1 right after a strike, dying away to 0.
-var flash := 0.0
+var flash := 0.0  # 1 right after a strike, fading to 0
+# True once the calm looks have been applied, so they aren't re-sent every
+# frame while nothing is changing.
+var looks_at_rest := true
 var strike_timer := 0.0
 var spout_timer := 0.0
 var spout: Node3D = null
 
-# What it changes, and how it was before (put back when it leaves).
+# What the storm changes, and the original values (`saved`) to put back.
 var environment: Environment = null
 var sun: DirectionalLight3D = null
 var water_materials: Array[ShaderMaterial] = []
@@ -183,7 +159,7 @@ func _ready() -> void:
 		set_stage(1)
 
 
-# Puts the sky, fog, sun and water back as they were.
+# Puts the sky, fog, sun, water and wind back as they were.
 func _exit_tree() -> void:
 	darkness = 0.0
 	roughness = 0.0
@@ -195,7 +171,6 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
-	# Building up, one stage at a time.
 	if enabled and stage < severity:
 		stage_timer += delta
 		if stage_timer >= stage_time:
@@ -207,12 +182,14 @@ func _process(delta: float) -> void:
 	roughness = move_toward(roughness, 1.0 if stage >= 2 else 0.0, delta / fade_time)
 	rain_level = move_toward(rain_level, rain_by_stage[stage], delta / fade_time)
 	flash = move_toward(flash, 0.0, delta * FLASH_FADE)
-	apply_looks()
+	var at_rest := darkness == 0.0 and roughness == 0.0 and flash == 0.0
+	if not (at_rest and looks_at_rest):
+		apply_looks()
+	looks_at_rest = at_rest
 	update_rain_and_gusts()
 
-	# Swirling winds, but only while the wind is switched on (debug panel's
-	# "Wind"). Switched on mid-storm, the storm takes it over; switched off,
-	# it gets its old settings back and the storm leaves it alone.
+	# Swirl the wind, but only while it's switched on. Switched on mid-storm,
+	# the storm takes it over; switched off, it's handed back untouched.
 	if stage >= 2:
 		if wind == null:
 			take_wind()
@@ -234,8 +211,7 @@ func _process(delta: float) -> void:
 			make_spout()
 
 
-# Moves the storm to `new_stage`, starting or stopping whatever that stage
-# adds.
+# Moves to `new_stage`, starting or stopping whatever the stages in between add.
 func set_stage(new_stage: int) -> void:
 	var before := stage
 	stage = new_stage
@@ -259,7 +235,7 @@ func set_stage(new_stage: int) -> void:
 # THE SKY, THE SEA AND THE RAIN
 # =============================================================================
 
-# Finds what the storm changes and remembers how each one was.
+# Finds what the storm changes and saves each original value.
 func find_scene_parts() -> void:
 	var scene := get_parent()
 	var world := scene.find_child("WorldEnvironment", false, false) as WorldEnvironment
@@ -305,20 +281,20 @@ func apply_looks() -> void:
 		environment.fog_light_color = (saved["fog_color"] as Color).lerp(STORM_FOG_COLOR, d)
 		environment.fog_density = lerpf(saved["fog_density"], STORM_FOG_DENSITY, d)
 		environment.fog_sky_affect = lerpf(saved["fog_sky"], 1.0, d)
-		# Fog normally takes its colour from the (blue) sky; in the storm it's
-		# its own grey, which greys out the sky too.
+		# Fog normally takes the (blue) sky's colour; in the storm it uses its
+		# own grey, which greys out the sky too.
 		environment.fog_aerial_perspective = lerpf(saved["fog_aerial"], 0.0, d)
 		environment.ambient_light_energy = lerpf(saved["ambient"], STORM_AMBIENT, d) + flash
 	if sun:
 		sun.light_energy = lerpf(saved["sun_energy"], STORM_SUN_ENERGY, d) + flash * 2.5
 		sun.light_color = (saved["sun_color"] as Color).lerp(STORM_SUN_COLOR, d)
+	var faster := lerpf(1.0, STORM_RIPPLE_SPEED, roughness)
 	for material in water_materials:
 		var was: Dictionary = saved[material]
 		material.set_shader_parameter("deep_color", (was["deep"] as Color).lerp(STORM_DEEP_WATER, d))
 		material.set_shader_parameter("shallow_color", (was["shallow"] as Color).lerp(STORM_SHALLOW_WATER, d))
 		material.set_shader_parameter("ripple_color", (was["ripples"] as Color).lerp(STORM_FOAM, d))
 		material.set_shader_parameter("foam_color", (was["foam"] as Color).lerp(STORM_FOAM, d))
-		var faster := lerpf(1.0, STORM_RIPPLE_SPEED, roughness)
 		material.set_shader_parameter("scroll_a", was["scroll_a"] * faster)
 		material.set_shader_parameter("scroll_b", was["scroll_b"] * faster)
 		if material == rough_material:
@@ -367,7 +343,7 @@ func build_rain() -> GPUParticles3D:
 	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	look.albedo_color = Color(0.8, 0.85, 0.95, 0.35)
-	look.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y  # always faces the camera, stays upright
+	look.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y  # faces the camera, stays upright
 	streak.material = look
 	return make_particles(process, streak, rain_amount, RAIN_HEIGHT / RAIN_SPEED * 1.2)
 
@@ -392,6 +368,7 @@ func build_gusts() -> GPUParticles3D:
 	return make_particles(process, line, GUST_COUNT, 1.5)
 
 
+# A particle emitter for `mesh`, switched off until the storm needs it.
 func make_particles(process: ParticleProcessMaterial, mesh: Mesh, count: int, life: float) -> GPUParticles3D:
 	var particles := GPUParticles3D.new()
 	particles.process_material = process
@@ -406,25 +383,31 @@ func make_particles(process: ParticleProcessMaterial, mesh: Mesh, count: int, li
 	return particles
 
 
-# Keeps the rain and the wind streaks over the ships, slanted with the wind,
-# and as heavy as the storm is.
+# Keeps the rain and wind streaks over the ships, slanted with the wind and
+# as heavy as the storm is.
 func update_rain_and_gusts() -> void:
+	if rain_level <= 0.01 and roughness <= 0.01:
+		# Nothing to emit: skip the ship lookup and material updates.
+		rain.emitting = false
+		gusts.emitting = false
+		return
 	var middle := ships_middle()
 	var blow := Vector3.ZERO
 	if wind and wind.enabled:
 		blow = wind.blowing_toward()
+	var blowing := blow.length() > 0.01
 	rain.global_position = middle + Vector3.UP * RAIN_HEIGHT
 	rain.amount_ratio = rain_level
 	rain.emitting = rain_level > 0.01
 	(rain.process_material as ParticleProcessMaterial).direction = (Vector3.DOWN + blow * RAIN_SLANT).normalized()
 	gusts.global_position = middle + Vector3.UP * 1.5
 	gusts.amount_ratio = roughness
-	gusts.emitting = roughness > 0.01 and blow.length() > 0.01
-	if blow.length() > 0.01:
+	gusts.emitting = roughness > 0.01 and blowing
+	if blowing:
 		(gusts.process_material as ParticleProcessMaterial).direction = blow.normalized()
 
 
-# The middle of all the ships (where the rain falls), or the middle of the sea.
+# The middle of all the ships at sea level, or the middle of the sea if none.
 func ships_middle() -> Vector3:
 	var ships := get_tree().get_nodes_in_group("ships")
 	if ships.is_empty():
@@ -441,12 +424,11 @@ func ships_middle() -> Vector3:
 # SWIRLING WIND (stage 2 and up)
 # =============================================================================
 
-# The storm takes over the wind, if it's switched on: stronger, gustier. (Its
-# direction is turned a little every frame in _process.)
+# Takes over the wind (if it's on): stronger and gustier. _process turns it.
 func take_wind() -> void:
 	var found := get_tree().get_first_node_in_group("wind")  # wind.gd
 	if found == null or not found.enabled:
-		return  # the wind is off: the storm doesn't touch it
+		return  # the wind is off: leave it alone
 	wind = found
 	saved_wind = {
 		"strength": wind.strength,
@@ -479,9 +461,9 @@ func strike() -> void:
 	var point: Vector3
 	if not ships.is_empty() and randf() < ship_strike_chance:
 		victim = ships.pick_random()
-		point = victim.global_position + Vector3.UP * 1.6  # the top of the mast
+		point = victim.global_position + Vector3.UP * 1.6  # top of the mast
 	else:
-		# Into the sea somewhere near a ship, so it's on screen.
+		# Into the sea near a ship, so it's on screen.
 		var near: Vector3 = ships.pick_random().global_position if not ships.is_empty() else Vector3.ZERO
 		var angle := randf() * TAU
 		var distance := randf_range(MISS_DISTANCE_MIN, MISS_DISTANCE_MAX)
@@ -498,14 +480,14 @@ func strike() -> void:
 			get_parent().add_child(splash)
 			splash.global_position = point
 			splash.setup(1.2)
-	# Thunder: right away for a ship hit, a moment later otherwise.
+	# Thunder: at once for a ship hit, a moment later (and quieter) for a miss.
 	var delay := 0.0 if victim else randf_range(0.2, THUNDER_DELAY_MAX)
 	get_tree().create_timer(delay).timeout.connect(
 		func(): Audio.play_sfx("placeholder_thunder", 0.0 if victim else -4.0))
 
 
-# A jagged white bolt from the clouds down to `point`, with one branch,
-# that flickers and is gone in a moment.
+# A jagged bolt from the clouds down to `point`, with one branch, that
+# flickers and is gone in a moment.
 func draw_bolt(point: Vector3) -> void:
 	var bolt := Node3D.new()
 	get_parent().add_child(bolt)
@@ -561,7 +543,7 @@ func add_segments(parent: Node3D, points: PackedVector3Array, width: float, look
 		piece.mesh = box
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(piece)
-		# The box's length runs along its Z: point that from one end to the other.
+		# The box's length runs along Z: point it from one end to the other.
 		piece.global_transform = Transform3D(Basis.looking_at(to - from, Vector3.RIGHT), (from + to) / 2.0)
 
 
@@ -583,5 +565,5 @@ func make_spout() -> void:
 			spout.position = spot
 			get_parent().add_child(spout)
 			return
-	# Nowhere suitable right now: try again in a little while.
+	# Nowhere suitable right now: try again shortly.
 	spout_timer = 2.0

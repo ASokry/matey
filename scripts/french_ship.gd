@@ -1,34 +1,17 @@
 extends "res://scripts/boat.gd"
-## A third ship that the computer sails. It starts out as a peaceful FRENCH
-## ship (blue, white and red flags and striped sails) that ignores the
-## players and cruises around the sea. After "Peace Time" seconds it HOISTS
-## THE JOLLY ROGER: its flags turn black, its sails go dark, a banner
-## announces it, and it hunts the nearest player's ship, firing broadsides,
-## until that ship sinks or it is sunk itself. If its target sinks first, it
-## goes after the next nearest enemy still afloat. Once it's a pirate,
-## whoever or whatever damages it (a ship or a kraken tentacle) becomes its
-## new target (see "WHO IT FIGHTS" in computer_captain.gd).
+## A third ship sailed by the computer. It starts as a peaceful French ship
+## (tricolour flags and striped sails) that cruises about. After "Peace Time"
+## seconds it hoists the Jolly Roger: flags and sails go dark, a banner goes
+## up, and its (aggressive) captain stops being peaceful and hunts the nearest
+## enemy (see computer_captain.gd for how it picks and fights targets).
 ##
-## Everything else comes from boat.gd, unchanged: the same sailing, wind,
-## whirlpools, collisions, ramming, cannons, bottles and sinking. It takes
-## "Max Hits" (10) to sink instead of a player's 6; its sails come down at
-## 5 and 8 hits. Those numbers are set in scenes/french_ship.tscn.
+## Everything else is boat.gd. Its hit points and sail damage are set in
+## scenes/french_ship.tscn.
 ##
 ## HOW TO USE
-##   Don't place it by hand. The FrenchShip node in the main scene
-##   (french_ship_spawner.gd) brings it in when the debug panel's
-##   "French ship" switch is turned on, and takes it away when it's off.
-##   To change how it behaves, open scenes/french_ship.tscn: its own settings
-##   are under "French Ship" in the Inspector, and all of boat.gd's settings
-##   are there too.
-##
-## HOW IT SAILS
-##   It has a computer captain (computer_captain.gd), the same one that sails
-##   Player 2's ship in a one player game. While it's French the captain is
-##   "peaceful": it cruises from one spot of open water to the next and
-##   never fires. Once it hoists the Jolly Roger the captain turns
-##   "aggressive" and hunts. The captain's settings (how close it fights,
-##   how it aims, and so on) are in computer_captain.gd.
+##   Don't place it by hand: french_ship_spawner.gd brings it in and takes
+##   it away (the debug panel's "French ship" switch). Tweak it in
+##   scenes/french_ship.tscn ("French Ship" group in the Inspector).
 
 ## Sent the moment it hoists the Jolly Roger.
 signal hoisted
@@ -38,19 +21,19 @@ const CAPTAIN := preload("res://scripts/computer_captain.gd")
 @export_group("French Ship")
 ## Seconds of peaceful cruising before it hoists the Jolly Roger.
 @export var peace_time := 30.0
-## The French colours: blue, white and red. They're on its three flags
-## (front, middle, back) and in three upright stripes across each sail.
+## The French colours, for its three flags (front to back) and the sail stripes.
 @export var french_flags: Array[Color] = [Color(0.1, 0.25, 0.75), Color.WHITE, Color(0.85, 0.12, 0.12)]
+## Flag colour once it turns pirate.
 @export var pirate_flag_color := Color(0.05, 0.05, 0.05)
+## Sail colour once it turns pirate.
 @export var pirate_sail_color := Color(0.28, 0.27, 0.27)
 
-# The three flags of the model, front to back (see the ship-large model).
+# Part names in the ship-large model: flags front to back, then sails.
 const FLAG_PARTS := ["flag-a", "flag-b", "flag-c"]
 const SAIL_PARTS := ["sail-a", "sail-b"]
 # Seconds the colours take to change when it hoists the Jolly Roger.
 const HOIST_FADE_TIME := 1.5
-# How strictly the sail stripes are projected straight through the sail
-# (see paint_french_sails). Higher = less smearing where the sail curves.
+# Triplanar sharpness for the sail stripes: higher smears less where the sail curves.
 const STRIPE_SHARPNESS := 20.0
 # The banner when it hoists the Jolly Roger.
 const BANNER_TEXT := "The French ship hoists the Jolly Roger!"
@@ -61,11 +44,10 @@ const BANNER_FONT_SIZE := 36
 var hostile := false
 # Seconds of peace left before it hoists the Jolly Roger.
 var peace_left := 0.0
-# Its flag and sail materials (own copies, so recolouring them doesn't
-# touch the other ships): {part name: [StandardMaterial3D, ...]}.
+# Its own copies of the flag and sail materials, so recolouring doesn't
+# touch other ships: {part name: [StandardMaterial3D, ...]}.
 var part_materials := {}
-# The sails' own textures, kept while they wear the French stripes:
-# {sail material: its original texture}.
+# The sails' original textures while they wear the stripes: {material: texture}.
 var sail_textures := {}
 
 
@@ -91,7 +73,7 @@ func _physics_process(delta: float) -> void:
 	super(delta)  # boat.gd sails, fires and so on, using the captain's wishes
 
 
-# The colours change, a banner goes up, and it goes after the nearest player.
+# Turns pirate: dark colours, a banner, and the captain goes hunting.
 func hoist_jolly_roger() -> void:
 	hostile = true
 	captain.peaceful = false
@@ -108,13 +90,11 @@ func hoist_jolly_roger() -> void:
 # LOOKS
 # =============================================================================
 
-# Paints both sails in upright blue, white and red stripes, like the French
-# flag. The sails' own texture is swapped for a tiny 3-pixel image of the
-# flag, stretched across each sail from side to side. The sails' texture
-# coordinates only point at one spot of the model's colour sheet, so the
-# stripes are laid on by position instead ("triplanar" mapping, in the
-# sail's own space): the sail's left edge gets the left of the image, its
-# right edge the right. The original texture is kept to put back later.
+# Paints upright French stripes on both sails using a 3-pixel texture. The
+# sails' UVs only point at one spot of the model's colour sheet, so the
+# stripes are mapped by position instead (triplanar, in the sail's own space)
+# and stretched from its left edge to its right. Originals are kept in
+# sail_textures.
 func paint_french_sails() -> void:
 	var flag := Image.create(french_flags.size(), 1, false, Image.FORMAT_RGBA8)
 	for i in french_flags.size():
@@ -138,8 +118,8 @@ func paint_french_sails() -> void:
 			material.uv1_offset = Vector3(-bounds.position.x / bounds.size.x, 0.0, 0.0)
 
 
-# Hoisting the Jolly Roger: the striped sails darken, turn back into plain
-# sailcloth while they're nearly black, then settle on the pirate colour.
+# Fades the striped sails to black, swaps back the plain sailcloth while
+# they're dark (hiding the switch), then fades to the pirate colour.
 func strike_french_sails() -> void:
 	for material: StandardMaterial3D in sail_textures:
 		var tween := create_tween()
@@ -153,9 +133,8 @@ func strike_french_sails() -> void:
 		tween.tween_property(material, "albedo_color", pirate_sail_color, HOIST_FADE_TIME / 2.0)
 
 
-# Fades every surface of the part called `part_name` to `color` over
-# `fade_time` seconds (0 = at once). The first time, the part gets its own
-# copies of its materials, so no other ship changes colour.
+# Fades every surface of the part `part_name` to `color` over `fade_time`
+# seconds (0 = at once). The first call gives the part its own materials.
 func recolor(part_name: String, color: Color, fade_time: float) -> void:
 	var part := find_child(part_name, true, false) as MeshInstance3D
 	if part == null:
@@ -178,13 +157,12 @@ func recolor(part_name: String, color: Color, fade_time: float) -> void:
 			create_tween().tween_property(material, "albedo_color", color, fade_time)
 
 
-# "The French ship hoists the Jolly Roger!" across the screen for a few
-# seconds, then it fades out.
-func show_banner() -> void:
+# Shows `text` at the top of the screen for a few seconds.
+func show_banner(text := BANNER_TEXT) -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 4  # over the game, under the debug panel
 	var label := Label.new()
-	label.text = BANNER_TEXT
+	label.text = text
 	label.add_theme_font_size_override("font_size", BANNER_FONT_SIZE)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 10)

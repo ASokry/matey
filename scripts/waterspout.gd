@@ -1,23 +1,14 @@
 extends Node3D
-## A waterspout: a spinning funnel of spray reaching up into the storm
-## clouds. The storm (storm.gd) makes one now and then at severity 4.
-##
-## WHAT IT DOES
-##   * Fades in, wanders slowly around the sea (drifting toward the ships),
-##     and after "Life" seconds dies away again.
-##   * A ship that comes within "Catch Radius" of its middle is caught: it's
-##     lifted up, spun round the funnel, then thrown clear across the sea
-##     ("Throw Distance") and lands with a splash, taking "Damage" hits.
-##     While it's in the air its player can't steer or fire (boat.gd's
-##     `thrown`). A ship it has just thrown can't be caught again for
-##     "Catch Again After" seconds.
-##   * It lands the ship in open water, clear of land and other ships. If
-##     there's nowhere like that, the ship comes back down where it was
-##     picked up.
+## A waterspout: a spinning funnel of spray reaching up into the storm clouds.
+## It fades in, wanders toward the ships, and dies away after "Life" seconds.
+## A ship that comes within "Catch Radius" is lifted, spun round, thrown
+## "Throw Distance" across the sea (no steering or firing meanwhile: boat.gd's
+## `thrown`) and lands in open water taking "Damage" hits. If there's no clear
+## landing spot it comes back down where it was caught.
 ##
 ## HOW TO USE
-##   Nothing to set up: storm.gd makes it in code. To try one on its own,
-##   add a Node3D with this script to the main scene and set "Water".
+##   storm.gd makes these at severity 4. To try one on its own, add a Node3D
+##   with this script to the main scene and set "Water".
 
 ## The WaterVolume node: for the splash when a thrown ship lands.
 @export var water: Area3D
@@ -42,14 +33,14 @@ const TOP_RADIUS := 3.0
 const BOTTOM_RADIUS := 0.4
 const FADE_TIME := 2.0        # seconds to appear, and to die away
 const OPACITY := 0.85
-const SEA_EXTENT := Sea.SPOT_EXTENT  # it stays this far inside the walls (sea.gd)
-const NEW_TARGET_TIME := 6.0  # picks somewhere new to head at least this often
+const NEW_TARGET_TIME := 6.0  # picks a new target at least this often
 const LIFT_TIME := 1.5        # seconds going up and round...
 const LIFT_TURNS := 1.5       # ...going round this many times
 const FLY_TIME := 1.6         # seconds flying through the air
 const FLY_ARC := 3.0          # how much higher the flight goes, at its middle
-const SPIN_TURNS := 3.0       # the ship spins round this many times in all
-const LANDING_CLEARANCE := 1.6
+const SPIN_TURNS := 3.0       # ship's own spins over the whole throw
+const LANDING_CLEARANCE := 1.6  # open water round the landing spot
+const LANDING_FROM_SHIPS := 3.0  # and how far it must be from other ships
 const LANDING_TRIES := 30
 const SHADER := preload("res://shaders/waterspout.gdshader")
 
@@ -57,7 +48,7 @@ var age := 0.0
 var dying := false
 var target := Vector3.ZERO
 var target_timer := 0.0
-# Ships it threw, and when: {ship: seconds since it started}.
+# Ships it threw, and when: {ship: age at the throw}.
 var last_thrown := {}
 var funnel_material: ShaderMaterial
 var spray: GPUParticles3D
@@ -72,7 +63,7 @@ func _ready() -> void:
 	scale = Vector3(0.05, 1.0, 0.05)
 	var tween := create_tween().set_parallel(true)
 	tween.tween_property(self, "scale", Vector3.ONE, FADE_TIME)
-	tween.tween_method(func(o: float): funnel_material.set_shader_parameter("opacity", o), 0.0, OPACITY, FADE_TIME)
+	tween.tween_method(set_opacity, 0.0, OPACITY, FADE_TIME)
 
 
 func _physics_process(delta: float) -> void:
@@ -84,8 +75,7 @@ func _physics_process(delta: float) -> void:
 		catch_ships()
 
 
-# Shrinks and fades away, then it's gone. (The storm calls this too, when
-# it calms down below severity 4 or is switched off.)
+# Shrinks, fades and frees itself. The storm calls this too when it calms.
 func die_away() -> void:
 	if dying:
 		return
@@ -93,12 +83,17 @@ func die_away() -> void:
 	spray.emitting = false
 	var tween := create_tween().set_parallel(true)
 	tween.tween_property(self, "scale", Vector3(0.05, 1.0, 0.05), FADE_TIME)
-	tween.tween_method(func(o: float): funnel_material.set_shader_parameter("opacity", o), OPACITY, 0.0, FADE_TIME)
+	tween.tween_method(set_opacity, OPACITY, 0.0, FADE_TIME)
 	tween.chain().tween_callback(queue_free)
 
 
-# Drifts toward its target (near a ship), picking a new one when it gets
-# there, every so often, or when land is in the way.
+# Sets how see-through the funnel is (tweened in and out).
+func set_opacity(opacity: float) -> void:
+	funnel_material.set_shader_parameter("opacity", opacity)
+
+
+# Drifts toward its target, picking a new one on arrival, every so often,
+# or when land is in the way.
 func wander(delta: float) -> void:
 	target_timer -= delta
 	var to_target := target - global_position
@@ -118,12 +113,13 @@ func pick_target() -> void:
 	target_timer = NEW_TARGET_TIME
 	var ships := get_tree().get_nodes_in_group("ships")
 	var spot: Vector3
+	var extent := Sea.spot_extent()  # stays inside the walls
 	if not ships.is_empty() and randf() < 0.7:
 		spot = ships.pick_random().global_position + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4))
 	else:
-		spot = Vector3(randf_range(-SEA_EXTENT, SEA_EXTENT), 0, randf_range(-SEA_EXTENT, SEA_EXTENT))
-	spot.x = clampf(spot.x, -SEA_EXTENT, SEA_EXTENT)
-	spot.z = clampf(spot.z, -SEA_EXTENT, SEA_EXTENT)
+		spot = Vector3(randf_range(-extent, extent), 0, randf_range(-extent, extent))
+	spot.x = clampf(spot.x, -extent, extent)
+	spot.z = clampf(spot.z, -extent, extent)
 	spot.y = 0.0
 	target = spot
 
@@ -132,6 +128,8 @@ func pick_target() -> void:
 # CATCHING AND THROWING SHIPS
 # =============================================================================
 
+# Throws any ship close enough to the middle, unless it threw that ship
+# only a moment ago.
 func catch_ships() -> void:
 	for ship: Node3D in get_tree().get_nodes_in_group("ships"):
 		if ship.sinking or ship.thrown or not ship.visible:
@@ -163,7 +161,7 @@ func throw(ship: Node3D) -> void:
 	var lift_spin := TAU * SPIN_TURNS * LIFT_TIME / (LIFT_TIME + FLY_TIME)
 
 	# The tween belongs to the ship, so the throw finishes even if the
-	# waterspout dies away meanwhile (and stops if the ship is removed).
+	# waterspout is freed meanwhile (and stops if the ship is).
 	var tween := ship.create_tween()
 	tween.tween_method(func(t: float):
 		if ship.sinking:
@@ -185,13 +183,13 @@ func throw(ship: Node3D) -> void:
 	tween.tween_callback(func(): land(ship, landing))
 
 
-# Splash down: back in the water, steerable again, and 1 hit of damage.
+# Splash down: back in the water, steerable again, and `damage` hits.
 func land(ship: Node3D, landing: Vector3) -> void:
 	ship.thrown = false
 	if ship.sinking:
 		return
 	ship.global_position = landing
-	Audio.play_sfx_3d("placeholder_splash", landing)  # sound: audio/sfx/placeholder_splash.*
+	Audio.play_sfx_3d("splash", landing)  # sound: audio/sfx/splash.*
 	if water:
 		water.add_impact(landing, 2.0)
 		if water.splash_scene:
@@ -203,18 +201,18 @@ func land(ship: Node3D, landing: Vector3) -> void:
 		ship.take_hit(landing + Vector3.UP * 0.5)
 
 
-# Open water "Throw Distance" away, with room for the ship, away from the
-# other ships. If there's none, back where it was caught.
+# Open water "Throw Distance" away, with room for the ship and clear of the
+# others; failing that, back where it was caught.
 func landing_spot(ship: Node3D, middle: Vector3) -> Vector3:
 	var float_height: float = ship.float_height
 	for attempt in LANDING_TRIES:
 		var angle := randf() * TAU
 		var distance := randf_range(throw_distance_min, throw_distance_max)
 		var spot := middle + Vector3(sin(angle), 0.0, cos(angle)) * distance
-		if absf(spot.x) > SEA_EXTENT or absf(spot.z) > SEA_EXTENT:
+		if absf(spot.x) > Sea.spot_extent() or absf(spot.z) > Sea.spot_extent():
 			continue
 		spot.y = float_height
-		if Sea.has_room(self, spot, LANDING_CLEARANCE) and Sea.is_away_from_ships(self, spot, 3.0) \
+		if Sea.has_room(self, spot, LANDING_CLEARANCE) and Sea.is_away_from_ships(self, spot, LANDING_FROM_SHIPS) \
 				and ship.is_clear(spot, ship.global_transform.basis):
 			return spot
 	return Vector3(ship.global_position.x, float_height, ship.global_position.z)

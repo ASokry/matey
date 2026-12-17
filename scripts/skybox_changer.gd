@@ -1,42 +1,36 @@
 extends WorldEnvironment
 ## Changes the skybox while the game runs, with a smooth cross-fade.
 ##
-## HOW TO SET IT UP (once)
-##   1. Select the WorldEnvironment node in main.tscn.
-##   2. Drag this script onto it (or Script > Load in the Inspector).
-##   3. In the Inspector, find "Skyboxes" and set its size, then drag your
-##      panorama images into the slots. Slot 0 is the one shown at the start.
-##      (If you leave the list empty, the sky already in the scene is used.)
-##
-## HOW TO CHANGE THE SKY
-##   Any script can find this node and call one of the functions below, e.g.
-##   from a script on another node in the main scene:
-##
+## HOW TO USE
+##   Put this on the WorldEnvironment in main.tscn and fill "Skyboxes" with
+##   2:1 panorama images (slot 0 shows at the start; empty = keep the scene's
+##   sky). Then from any script:
 ##       var sky := get_tree().get_first_node_in_group("skybox")
-##       sky.show_skybox(1)          # go to slot 1 of the list
-##       sky.next_skybox()           # go to the next one (wraps around)
+##       sky.show_skybox(1)          # slot 1
+##       sky.next_skybox()           # the next one (wraps around)
 ##       sky.random_skybox()         # a different one at random
-##       sky.show_texture(my_image)  # any panorama image, loaded in code
+##       sky.show_texture(my_image)  # any panorama loaded in code
 ##       sky.show_skybox(2, 5.0)     # slot 2, fading over 5 seconds
-##
-## Panorama images are the usual 2:1 "equirectangular" pictures, the same
-## kind you already use now.
 
 ## The panorama images you can switch between. Slot 0 shows at the start.
 @export var skyboxes: Array[Texture2D] = []
 ## Seconds a change takes to fade, unless the call gives its own.
 @export var fade_time := 3.0
 ## Brightness of the sky (1 = the picture as it is).
-@export var brightness := 1.0
-## Colour tint on the sky. White = no tint. A dusk-orange or night-blue tint
-## is an easy way to get extra moods out of one image.
-@export var tint := Color.WHITE
+@export var brightness := 1.0:
+	set(value):
+		brightness = value
+		apply_look()
+## Colour tint on the sky (white = none), e.g. dusk orange or night blue.
+@export var tint := Color.WHITE:
+	set(value):
+		tint = value
+		apply_look()
 ## Change to the next skybox on its own every this many seconds (0 = never).
 @export var auto_change_seconds := 0.0
 
-# The sky shader: shows picture A and picture B, mixed by `blend`.
-# SKY_COORDS is how Godot's own panorama sky maps an image onto the sky, so
-# the pictures sit exactly as they do with the standard panorama material.
+# Mixes picture A and B by `blend`. SKY_COORDS maps them exactly as Godot's
+# own PanoramaSkyMaterial does.
 const SKY_SHADER_CODE := """
 shader_type sky;
 uniform sampler2D picture_a : source_color, filter_linear;
@@ -52,6 +46,11 @@ void sky() {
 """
 
 var sky_material: ShaderMaterial
+# The Environment is shared and outlives this node (each battle loads the
+# scene again but keeps the resource), so what we change is put back on exit.
+var original_sky: Sky
+var original_sky_material: Material
+var original_background_mode: Environment.BGMode
 var current_index := -1
 var current_texture: Texture2D
 var fade_tween: Tween
@@ -63,14 +62,17 @@ func _ready() -> void:
 	if environment == null:
 		push_warning("SkyboxChanger: this WorldEnvironment has no Environment.")
 		return
-	# The picture the scene started with, in case the list is empty.
+	# The scene's own picture, used if the list is empty.
 	var starting_picture: Texture2D = null
 	if environment.sky and environment.sky.sky_material is PanoramaSkyMaterial:
 		starting_picture = environment.sky.sky_material.panorama
 	if not skyboxes.is_empty():
 		starting_picture = skyboxes[0]
 		current_index = 0
-	# Swap the standard panorama material for our two-picture one.
+	original_sky = environment.sky
+	original_sky_material = environment.sky.sky_material if environment.sky else null
+	original_background_mode = environment.background_mode
+	# Swap the panorama material for the two-picture shader.
 	var shader := Shader.new()
 	shader.code = SKY_SHADER_CODE
 	sky_material = ShaderMaterial.new()
@@ -92,13 +94,21 @@ func _ready() -> void:
 		timer.start()
 
 
-func _process(_delta: float) -> void:
-	# Lets you tweak brightness and tint in the Inspector while the game runs.
-	if sky_material:
-		apply_look()
+# Puts the scene's own sky back, so the next battle starts from it again.
+func _exit_tree() -> void:
+	if environment == null or sky_material == null:
+		return
+	if original_sky:
+		original_sky.sky_material = original_sky_material
+	environment.sky = original_sky
+	environment.background_mode = original_background_mode
 
 
+# Sends brightness and tint to the shader (also called by their setters, so
+# Inspector tweaks show while the game runs).
 func apply_look() -> void:
+	if sky_material == null:
+		return
 	sky_material.set_shader_parameter("brightness", brightness)
 	sky_material.set_shader_parameter("tint", tint)
 
@@ -138,8 +148,7 @@ func show_texture(texture: Texture2D, fade: float = -1.0) -> void:
 		fade = fade_time
 	if fade_tween:
 		fade_tween.kill()
-	# If a fade is still running, the sky jumps to whichever picture it was
-	# closer to, then fades to the new one from there.
+	# Mid-fade, jump to whichever picture was closer, then fade from there.
 	var blend_now: float = sky_material.get_shader_parameter("blend")
 	if blend_now > 0.5:
 		sky_material.set_shader_parameter("picture_a", sky_material.get_shader_parameter("picture_b"))
@@ -151,5 +160,6 @@ func show_texture(texture: Texture2D, fade: float = -1.0) -> void:
 		return
 	fade_tween = create_tween()
 	fade_tween.tween_method(func(amount: float): sky_material.set_shader_parameter("blend", amount), 0.0, 1.0, fade)
-	fade_tween.tween_callback(func(): sky_material.set_shader_parameter("picture_a", texture))
-	fade_tween.tween_callback(func(): sky_material.set_shader_parameter("blend", 0.0))
+	fade_tween.tween_callback(func():
+		sky_material.set_shader_parameter("picture_a", texture)
+		sky_material.set_shader_parameter("blend", 0.0))
