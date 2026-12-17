@@ -150,7 +150,7 @@ class KrakenTimer extends Control:
 		# players' socks sit either side of it instead).
 		var center := Vector2(size.x / 2.0, CENTER_Y)
 		var wind := get_tree().get_first_node_in_group("wind")  # wind.gd
-		if wind and wind.enabled and wind.show_socks and GameMode.players < 2:
+		if wind and wind.enabled and wind.show_socks and GameMode.player_count() < 2:
 			center.x += SPACING / 2.0
 		draw_circle(center, RADIUS, Color(0, 0, 0, 0.35))  # the empty circle
 

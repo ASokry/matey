@@ -6,54 +6,59 @@
 #
 # How to write a seascape: see begin.txt (islands and rocks) and coast.txt
 # (land).
+#
+# Made with the Seascape Maker (tools/seascape_maker.tscn).
+# How to write one by hand: see begin.txt (islands and rocks) and coast.txt (land).
 
 sea size 180
 
-# The left bank: its shore from the bottom up, then round behind.
 land
-   -40  600     # on past the bottom wall
-   -40  100
-   -46   70
-   -34   45
-   -26   20     # bulges into the river
-   -36    0
-   -48  -20     # a bay
-   -38  -45
-   -30  -70
-   -40 -100
-   -40 -600     # on past the top wall
-  -400 -600     # round the back, out of sight
-  -400  600
+     -40    600
+     -40    100
+     -46     70
+     -34     45
+     -26     20
+     -36      0
+     -48    -20
+     -38    -45
+     -30    -70
+     -40   -100
+     -40   -600
+    -400   -600
+    -400    600
 end
 
-# The right bank, the same way.
 land
-    34  600
-    34  100
-    26   70     # bulges into the river: the narrows
-    36   45
-    44   20     # a bay
-    32    0
-    24  -20
-    34  -45
-    42  -70
-    30 -100
-    30 -600
-   400 -600
-   400  600
+      34    600
+      34    100
+      26     70
+      36     45
+      44     20
+      32      0
+      24    -20
+      34    -45
+      42    -70
+      30   -100
+      30   -600
+     400   -600
+     400    600
 end
 
-# Small islands in the stream
-island     5  -62    20  0.9
-island   -12  -30   -50  0.6
-island    12   30    70  0.8
-island   -10   58   -20  1.0
-island    12   76    40  0.7
+land
+     -28     21
+     -43     25
+     -41     18
+end
 
-# Rocks
-rock a   -20   10    30  1
-rock b    20  -10   -80  0.9
-rock c    22  -48   140  1.1
-rock a   -28   78   -40  1
-rock b     0  -80    60  1.2
-rock c   -26  -62   100  0.9
+island       5    -62     20  0.9
+island     -12    -30    -50  0.6
+island       0     32     70  0.8
+island      -2     46    -20  1
+island      12     76     40  0.7
+
+rock a     -20     10     30  1
+rock a     -28     78    -40  1
+rock b      20    -10    -80  0.9
+rock b       0    -80     60  1.2
+rock c      22    -48    140  1.1
+rock c     -26    -62    100  0.9

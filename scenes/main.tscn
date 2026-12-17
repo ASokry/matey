@@ -21,9 +21,9 @@
 [ext_resource type="Script" uid="uid://dggnjddyan8cs" path="res://scripts/storm.gd" id="22_storm"]
 [ext_resource type="Script" uid="uid://bhj05c7a176ft" path="res://scripts/story.gd" id="23_story"]
 [ext_resource type="Script" uid="uid://dxwgjapllc7vo" path="res://scripts/sea_walls.gd" id="24_walls"]
-[ext_resource type="Script" path="res://scripts/ranks.gd" id="25_ranks"]
-[ext_resource type="Script" path="res://scripts/seascape.gd" id="26_seascape"]
-[ext_resource type="Script" path="res://scripts/royal_fleet.gd" id="27_royal_fleet"]
+[ext_resource type="Script" uid="uid://bst5afhsabgv5" path="res://scripts/ranks.gd" id="25_ranks"]
+[ext_resource type="Script" uid="uid://c227nbyc8lwth" path="res://scripts/seascape.gd" id="26_seascape"]
+[ext_resource type="Script" uid="uid://dwbnfsj5rgvbn" path="res://scripts/royal_fleet.gd" id="27_royal_fleet"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_efxa6"]
 panorama = ExtResource("2_jscy8")
@@ -169,6 +169,7 @@ mesh = SubResource("PlaneMesh_h45xw")
 surface_material_override/0 = SubResource("ShaderMaterial_h2yge")
 
 [node name="FarWater" type="MeshInstance3D" parent="." unique_id=1510145226]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.008983672, 0, 0.12577403)
 mesh = SubResource("PlaneMesh_4c57u")
 surface_material_override/0 = SubResource("ShaderMaterial_efxa6")
 
@@ -217,7 +218,8 @@ player = 2
 sail_color = Color(0.25, 0.5, 1, 1)
 
 [node name="Ship" parent="Blue" unique_id=514571152 instance=ExtResource("7_ship")]
-transform = Transform3D(-0.2, 0, 0, 0, 0.2, 0, 0, 0, -0.2, 0, -0.2, 0)
+transform = Transform3D(-0.17978726, 0, 0.08761588, 0, 0.2, 0, -0.08761588, 0, -0.17978726, 0, -0.2, 0)
+metadata/_edit_lock_ = true
 
 [node name="Trail" type="GPUParticles3D" parent="Blue" unique_id=2068645081]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 1.3)

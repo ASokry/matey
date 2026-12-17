@@ -18,7 +18,8 @@ extends CanvasLayer
 ## and the French ship never earn a rank.
 ##
 ## Ranks belong to the player 1 and player 2 positions on the cabinet (there
-## are no accounts). Every battle starts both players at Landsman.
+## are no accounts). Every battle starts both players at Landsman, and a
+## player keeps their rank when they sail a new ship in after sinking.
 ##
 ## HOW TO USE
 ##   Put this script on a CanvasLayer in the main scene for the icons. The
@@ -131,11 +132,17 @@ static func set_points(ship: Node3D, points: int) -> void:
 
 func _ready() -> void:
 	add_to_group("ranks")
+	add_to_group(GameMode.PLAYERS_CHANGED)
 	points_by_player.clear()  # a new battle: everyone starts at Landsman
 	# Wait a frame so every ship (and the computer's captain) is set up.
 	await get_tree().process_frame
+	_on_players_changed()
+
+
+# An icon for each player sailing a ship, made the first time they do.
+func _on_players_changed() -> void:
 	for ship in get_tree().get_nodes_in_group("ships"):
-		if is_ranked(ship):
+		if is_ranked(ship) and not icons.has(ship.player):
 			icons[ship.player] = make_icon()
 			show_rank(ship.player, false)
 

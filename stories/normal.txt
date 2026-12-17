@@ -29,8 +29,10 @@
 # Sliders:  wind speed (percent, 100 = normal), cannon knockback,
 #           bottle time (seconds), max bottles,
 #           storm severity (1 to 4)
+#
+# Made with the Story Maker (tools/story_maker.tscn).
 
-say Calm seas, captains. Fight well!
+say welcome to calm seas
 20
 
 say The wind is picking up...
@@ -38,7 +40,6 @@ wind on
 wind speed 120
 25
 
-say Messages in bottles! Red heals, blue speeds, yellow shields.
 bottle beacon on
 bottles on
 bottle time 15
@@ -53,7 +54,6 @@ storm severity 3
 storm on
 40
 
-say Waterspouts! Keep clear!
 storm severity 4
 30
 
@@ -63,4 +63,7 @@ french ship on
 
 say The storm passes.
 storm off
-whirlpool on for 30
+20
+
+royal fleet on
+120

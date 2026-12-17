@@ -2,6 +2,8 @@
 
 A pirate ship battle made in Godot 4.8: one player against the computer, or
 two players on one keyboard. Fire broadsides and be the last ship afloat.
+The battle keeps going with nobody, one or two playing, and players can
+join, or come back after sinking, at any time.
 
 ## Running it
 
@@ -15,9 +17,17 @@ two players on one keyboard. Fire broadsides and be the last ship afloat.
 | Key | Mode |
 |---|---|
 | **1** | Single player: you against a ship the computer sails. The camera follows your ship. |
-| **2** | Two players, split screen. Starts by itself after **5 seconds**. |
+| **2** | Two players, split screen. |
+| Nothing for **5 seconds** | The battle starts with nobody playing, and players join from there. |
 
 You can also choose with the arrow keys and Enter, Space or A.
+
+The battle never ends, and players come and go during it. Press your player
+button (**1** or **2**) to sail a ship in from the edge of the sea whenever
+you don't have one: if you haven't joined yet, or after your ship sinks. A
+bar at the bottom of the screen says who can join. With two people playing
+the screen splits. If the computer is sailing Player 2's ship, Player 2 can
+join once that ship has sunk.
 
 ## Controls
 
@@ -34,7 +44,6 @@ starts on the right. Cannons fire out of the **sides**, so turn side-on to aim.
 | Other keys | |
 |---|---|
 | **F11** or the top-right button | Full screen (use the button on most Macs) |
-| **3** | Debug menu |
 | **1 + 2** together | Quit, from anywhere |
 
 ## Rules
@@ -47,16 +56,16 @@ starts on the right. Cannons fire out of the **sides**, so turn side-on to aim.
   [seascape](#seascapes) (the first one is 180 × 180, dotted with islands
   and rocks). Ships can't sail through the walls or onto land, and the walls
   stop cannonballs.
-- The last player ship afloat wins. **Press player 1 button to continue**
-  then appears at the bottom of the screen: you can keep sailing, and the
-  player 1 button (**1** on a keyboard) goes back to the start screen.
+- When a sinking leaves just one player ship afloat, that ship wins and earns
+  the points for a win. Sunk players press their button to sail again.
 
 ## Naval ranks
 
 Each player position (player 1 and player 2) climbs 13 naval ranks, from
 Landsman to Admiral of the Fleet. The rank shows only as an icon at the top,
 beside your wind sock (player 1 left of it, player 2 right), and the icon pops
-when you're promoted. Every battle starts both players at Landsman.
+when you're promoted. Every battle starts both players at Landsman, and you
+keep your rank when you sail a new ship in after sinking.
 
 - **Points:** hit a ship 1, hit a kraken tentacle 1, pick up a bottle 2,
   sink a ship 10, win a battle 10.
@@ -91,9 +100,7 @@ personality aggressive # aggressive, friendly or explorer
 
 Hit a friendly ship or an explorer and it fights back for 20 seconds. Any
 computer ship turns on whatever damaged it last (a ship or the kraken); the
-weather doesn't count. The debug menu's **Computer** list can override the
-file's personality, and the game remembers that choice; choose **from file**
-to undo it.
+weather doesn't count.
 
 ## Seascapes
 
@@ -108,16 +115,13 @@ Each is a text file in **`seascapes/`**, and there are five:
 | **river** | A wide river winding up the screen between two banks of land, with small islands and rocks in the stream. |
 | **cove** | A round cove ringed by land, with a river leading up into it from the bottom. The ships start in the cove, and the river is the only way in. |
 
-Pick one with **Seascape** in the debug menu: that starts a new battle there,
-and the game remembers it. A story can also choose its own (see
-[Stories](#stories)).
+A story can choose which one it plays in (see [Stories](#stories)).
 
 ### Making a seascape
 
 The easiest way is the [Seascape Maker](#seascape-maker). To write one by
-hand, copy a file in `seascapes/` and change it. A new file shows up in the debug
-menu's list by itself. The size goes first, then one island, rock or land
-per line:
+hand, copy a file in `seascapes/` and change it. The size goes first, then
+one island, rock or land per line:
 
 ```
 sea size 180                   # wall to wall, 40 to 400
@@ -154,10 +158,8 @@ placed outside the sea.
 ### Seascape Maker
 
 The Seascape Maker builds seascapes on a map of the sea seen from above, and
-edits the ones there are. There are three ways to open it:
+edits the ones there are. There are two ways to open it:
 
-- **From the game:** in the debug menu, press **Open the Seascape Maker**
-  under the Seascape list.
 - **From Godot:** open `tools/seascape_maker.tscn` and run it with **Run
   Current Scene**. That's **Cmd+R** on a Mac or **F6** on Windows. (The main
   Play button starts the game instead.)
@@ -174,14 +176,14 @@ The panel on the left:
   the size.
 - **Tools:**
   - **Pick:** click an island, rock or land to pick it, and drag to move it.
-    **Q** and **E** turn it, **[** and **]** resize it, and **Delete** removes
-    it. On picked land, drag its points, double-click its edge to add a
-    point, and right-click a point to remove it.
+	**Q** and **E** turn it, **[** and **]** resize it, and **Delete** removes
+	it. On picked land, drag its points, double-click its edge to add a
+	point, and right-click a point to remove it.
   - **Island** and **Rock A, B, C:** click the map to place one. Right-click
-    or **Esc** goes back to Pick.
+	or **Esc** goes back to Pick.
   - **Land:** click round the shore, either way round. Click the first point
-    or press **Enter** to finish. For a coastline, take points out past the
-    walls.
+	or press **Enter** to finish. For a coastline, take points out past the
+	walls.
 - **Picked:** exact x, z, turn and size for the picked piece, or x and z for
   a picked land point, with Copy and Delete.
 - **Checks:** warns about land whose shore crosses itself (drawn in red),
@@ -203,7 +205,7 @@ notes at the top. Notes in between the pieces are lost when it's saved.
 ## Hazards and pickups
 
 All of these are off at the start except the wind and the bottles. Switch
-them in the debug menu or with a story. Ships that join a battle (the French
+them on with a story. Ships that join a battle (the French
 ship and the Royal fleet) sail in from the edge of the sea, by the open water
 nearest the players.
 
@@ -220,7 +222,7 @@ nearest the players.
   - If a ship touches it, it strikes for 1 hit.
   - It has 10 HP: a cannonball does 1 and a ram does 2.
   - Once hit, it chases its attacker and strikes every 2 seconds until it
-    sinks a ship or is beaten.
+	sinks a ship or is beaten.
   - The ship that beats it gets red sails.
 - **Whirlpool:** drags ships and bottles round and in. Its middle does
   1 hit every 2 seconds; at full sail you can break free.
@@ -235,20 +237,20 @@ nearest the players.
   doesn't count towards winning.
 - **Royal fleet:** the Royal Battle Fleet of King Louis XIV.
   - **A disguise:** first one ship sails in and stops, passing for the French
-    ship: her tricolour flags and sails, and announced as "A French ship
-    approaches...".
+	ship: her tricolour flags and sails, and announced as "A French ship
+	approaches...".
   - **The fleet:** a minute later 4 to 8 more ships follow by the same edge,
-    in white flags and royal blue and gold sails. The fleet is announced once
-    one of them comes into view. Then the whole fleet, the first ship too,
-    cruises about. Through a narrow way in (the cove's river) they come in
-    one after another.
+	in white flags and royal blue and gold sails. The fleet is announced once
+	one of them comes into view. Then the whole fleet, the first ship too,
+	cruises about. Through a narrow way in (the cove's river) they come in
+	one after another.
   - **Who it fights:** it leaves everyone alone unless attacked, and then
-    **the whole fleet** turns on the attacker for 20 seconds. It always
-    attacks a kraken tentacle, and attacks the French ship once she hoists
-    the Jolly Roger.
+	**the whole fleet** turns on the attacker for 20 seconds. It always
+	attacks a kraken tentacle, and attacks the French ship once she hoists
+	the Jolly Roger.
   - It takes the French ship's 10 hits to sink a royal ship. The fleet
-    doesn't count towards winning, and switches itself off once every ship
-    has sunk.
+	doesn't count towards winning, and switches itself off once every ship
+	has sunk.
 
 ## Stories
 
@@ -281,8 +283,7 @@ repeat                     # start again from the top
   storm severity.
 - **Turning off:** write `off`, `stop` or similar, e.g. `storm off`.
 - **Seascape:** a story set in a seascape always plays there. Switching it on
-  starts a new battle in that sea, and the debug menu's Seascape list is
-  greyed out while it plays. Without a `seascape` line a story plays in
+  starts a new battle in that sea. Without a `seascape` line a story plays in
   whatever sea the battle has.
 
 Capitals don't matter and `#` starts a note. Godot's Output panel names
@@ -291,10 +292,8 @@ any line the story doesn't understand.
 ### Story Maker
 
 The Story Maker writes stories from lists, so you don't need to remember
-the words. There are three ways to open it:
+the words. There are two ways to open it:
 
-- **From the game:** in the debug menu, press **Open the Story Maker** under
-  the Story list.
 - **From Godot:** open `tools/story_maker.tscn` and run it with **Run Current
   Scene**. That's **Cmd+R** on a Mac or **F6** on Windows.
 - **From a terminal**, in the `matey` folder:
@@ -317,44 +316,8 @@ the words. There are three ways to open it:
 The lists come from the game itself, so new switches, sliders and seascapes
 show up on their own. Opening a hand-written story keeps its steps and its
 notes at the top. Notes in between the steps are lost when it's saved.
-Both makers only work from the project: the exported games leave them out
-(and the debug menu has no maker buttons there). Re-export to add new
+Both makers only work from the project: the exported games leave them out. Re-export to add new
 stories and seascapes to the exported games.
-
-## Debug menu
-
-Press **3** to open or close it, and use the mouse; the players keep the
-keyboard. Settings changed here are saved: they stay for the next battle and
-the game starts with them next time. Split screen is the exception (the start
-menu sets it), and so are changes a story makes.
-
-**Reset all** (top right) puts the game back to its starting setup: wind
-on, every other switch off (story mode and mute too), the sliders at their
-defaults (in brackets below) and Computer on **from file**. It leaves split
-screen alone. To also undo full screen and the start menu's choices, delete
-`settings.cfg` from the game's data folder (on a Mac,
-`~/Library/Application Support/Godot/app_userdata/MateyGodot/`).
-
-| Group | Setting | What it does |
-|---|---|---|
-| Game | **Computer** | The computer ship's personality; greyed out in a 2 player game |
-| | **Story mode / Story** | Play the chosen story from the top |
-| | **Open the Story Maker** | Leaves the battle for the [Story Maker](#story-maker) |
-| Ships | **Cannon knockback** | Recoil per shot (3.5) |
-| | **French ship** | The French ship on or off |
-| | **Royal fleet** | The Royal Battle Fleet of King Louis XIV on or off |
-| Weather | **Wind / Wind speed** | Wind on or off; 0–200% strength (100%) |
-| | **Storm / Storm severity** | Storm on or off; how far it builds, 1–4 (4) |
-| Sea | **Seascape** | Which sea to fight in; picking one starts a new battle (Reset all leaves it). Greyed out while a story that sets the sea plays |
-| | **Open the Seascape Maker** | Leaves the battle for the [Seascape Maker](#seascape-maker) |
-| | **Whirlpool** | Whirlpool on or off |
-| | **Kraken** | Kraken on or off |
-| Bottles | **Bottles** | Bottles on or off |
-| | **Bottle time** | Average gap between bottles (30 s) |
-| | **Max bottles** | Most at sea at once (3) |
-| | **Bottle beacon** | Light beams over the bottles |
-| View & sound | **Mute** | Silences all the game's sound |
-| | **Split screen** | Two players side by side; greyed out in a 1 player game |
 
 ## Credits
 

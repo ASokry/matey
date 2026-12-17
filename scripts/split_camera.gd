@@ -1,10 +1,11 @@
 extends Camera3D
 ## A chase camera for one split screen half: rides behind its ship and swings
-## round as it turns, so "forward" is up the screen. Once its ship has sunk
-## and gone, it follows the other player's ship.
+## round as it turns, so "forward" is up the screen. When its player sails
+## a new ship in (game_mode.gd), it moves on to that one; while they have
+## none, it follows the other player's ship.
 ##
 ## HOW TO USE
-##   split_screen.gd makes one per half and sets `ship`. Nothing to set up.
+##   split_screen.gd makes one per half and sets `player`. Nothing to set up.
 
 ## How far behind the ship the camera sits.
 @export var follow_distance := 6.0
@@ -15,7 +16,9 @@ extends Camera3D
 ## How quickly the camera catches up. Higher = tighter, lower = floatier.
 @export var follow_smoothness := 3.0
 
-## The ship to follow. Set by split_screen.gd.
+## Whose ship to follow (1 or 2). Set by split_screen.gd.
+var player := 1
+# The ship being followed.
 var ship: Node3D
 # False until the first tick, which jumps straight into place.
 var placed := false
@@ -42,8 +45,13 @@ func _physics_process(delta: float) -> void:
 	look_at(target.global_position + Vector3.UP * look_height)
 
 
-# Its own ship while still visible (including sinking), else any player's ship.
+# Its player's ship: a new one once they've sailed it in, else the one it
+# had while still visible (including sinking), else any player's ship.
 func ship_to_follow() -> Node3D:
+	for other in get_tree().get_nodes_in_group("ships"):
+		if other.player == player and not other.sinking:
+			ship = other
+			return ship
 	if is_instance_valid(ship) and ship.visible:
 		return ship
 	for other in get_tree().get_nodes_in_group("ships"):

@@ -1,7 +1,8 @@
 extends Node
 ## The wind over the whole sea, shared by every ship. Its direction and
 ## strength drift slowly (shifts and gusts), and each player's wind sock at
-## the top of the screen shows where it blows, turned to match the camera.
+## the top of the screen shows where it blows, turned to match the camera
+## (one sock while nobody is playing).
 ##
 ## HOW TO USE
 ##   Add a Node with this script to the main scene. Ships find it through the
@@ -44,18 +45,33 @@ var time := 0.0
 # The wind right now (settings plus noise), updated every frame.
 var current_degrees := 0.0
 var current_strength := 0.0
+# The CanvasLayer the socks are drawn on (split screen hides it).
+var sock_layer: CanvasLayer = null
 
 
 func _ready() -> void:
 	add_to_group("wind")
+	add_to_group(GameMode.PLAYERS_CHANGED)
 	direction_noise.seed = randi()
 	gust_noise.seed = randi()
 	update_wind(0.0)
 	if show_socks:
-		var layer := CanvasLayer.new()  # draws on top of the 3D view
-		for player in range(1, GameMode.players + 1):
-			layer.add_child(WindSock.new(self, player))
-		add_child(layer)
+		sock_layer = CanvasLayer.new()  # draws on top of the 3D view
+		add_child(sock_layer)
+		_on_players_changed()
+
+
+# A sock for each person playing (just one, Player 1's place, for nobody).
+func _on_players_changed() -> void:
+	if sock_layer == null:
+		return
+	for sock in sock_layer.get_children():
+		sock.queue_free()
+	var players := [1, 2].filter(func(player): return GameMode.is_person(player))
+	if players.is_empty():
+		players = [1]
+	for player in players:
+		sock_layer.add_child(WindSock.new(self, player))
 
 
 func _process(delta: float) -> void:
@@ -115,7 +131,7 @@ class WindSock extends Control:
 		var middle := view_width / 2.0
 		var kraken := tree.get_first_node_in_group("kraken")
 		var kraken_up: bool = kraken != null and kraken.enabled
-		if split_half or GameMode.players < 2:
+		if split_half or GameMode.player_count() < 2:
 			# One sock in this view: centre, or left of the timer.
 			return middle - (SPACING / 2.0 if kraken_up else 0.0)
 		# Two socks: either side of the centre (or of the timer).

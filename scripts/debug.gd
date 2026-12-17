@@ -10,7 +10,7 @@ extends CanvasLayer
 ##                    the seascape.
 ##   GAME
 ##   Computer         the computer ship's personality (computer_captain.gd);
-##                    "from file" uses ships/computer.txt. Greyed out with 2 players.
+##                    "from file" uses ships/computer.txt. Greyed out with no computer ship.
 ##   Story mode       plays the picked story (story.gd). On: from the top. Off:
 ##                    stops where it is. Kept for the next battle, which starts it over.
 ##   Story            which story: every .txt file in stories/ ("normal" at first).
@@ -40,7 +40,8 @@ extends CanvasLayer
 ##   VIEW & SOUND
 ##   Mute             silences all the game's sound (the Master audio bus).
 ##   Split screen     both players side by side (split_screen.gd). The start
-##                    menu turns it on for 2 players; greyed out with 1.
+##                    menu turns it on for 2 players, and so does a second
+##                    player joining; greyed out with fewer than 2 playing.
 ##   The Kraken, French ship and Royal fleet switch themselves off when
 ##   beaten or sunk; the panel follows.
 ##
@@ -126,12 +127,21 @@ var saved_controls := {}
 func _ready() -> void:
 	layer = 5  # above the game's own buttons
 	add_to_group("debug")  # how story mode (story.gd) finds the panel
+	add_to_group(GameMode.PLAYERS_CHANGED)
 	build_panel()
 	panel.hide()
 	# The start menu asked for split screen: switch it on once the ships are set up.
-	if SplitScreen.remembered and GameMode.players == 2:
+	if SplitScreen.remembered and GameMode.player_count() == 2:
 		SplitScreen.set_on.call_deferred(get_tree(), true)
 	restore_saved()
+
+
+# A player joined (game_mode.gd): with two people playing, split the screen.
+func _on_players_changed() -> void:
+	if GameMode.player_count() == 2 and not SplitScreen.is_on(get_tree()):
+		SplitScreen.set_on(get_tree(), true)
+	if panel.visible:
+		refresh()
 
 
 # While open, keep the Kraken, French ship and Royal fleet switches in step:
@@ -278,7 +288,7 @@ func refresh() -> void:
 	# --- View & sound ---
 	mute_toggle.set_pressed_no_signal(AudioServer.is_bus_mute(0))
 	split_toggle.set_pressed_no_signal(SplitScreen.is_on(get_tree()))
-	split_toggle.disabled = GameMode.players == 1  # only one ship to show
+	split_toggle.disabled = GameMode.player_count() < 2  # one ship to show at most
 
 
 # =============================================================================

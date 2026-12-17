@@ -3,15 +3,16 @@ extends Control
 ##   1 key : single player, against the computer (see game_mode.gd)
 ##   2 key : 2 players in split screen
 ##   Or pick a button with the arrows or joystick and press Enter, Space or A.
-## After "Countdown" seconds with no pick, a 2 player game starts. Any other
-## key or button restarts the countdown.
+## After "Countdown" seconds with no pick, the battle starts with nobody
+## playing; players join from there with 1 or 2. Any other key or button
+## restarts the countdown.
 ##
 ## Holding 1 and 2 together quits (exit.gd), so a choice is made when the key
 ## is let go, and only if the other wasn't pressed meanwhile.
 ##
 ## HOW TO USE
 ##   start_menu.tscn is the main scene (Project Settings > Application > Run).
-##   It loads main.tscn. After a battle, pressing 1 comes back here (restart.gd).
+##   It loads main.tscn, and the battle never comes back here.
 
 ## The scene that holds the game.
 @export_file("*.tscn") var game_scene := "res://scenes/main.tscn"
@@ -23,13 +24,13 @@ extends Control
 @export var button_size := 48
 ## Hide the mouse pointer (the cabinet has no mouse).
 @export var hide_mouse := false
-## Seconds to wait for a choice before starting a 2 player game.
+## Seconds to wait for a choice before starting with nobody playing.
 @export var countdown := 5.0
 
 var two_button: Button
 var countdown_label: Label
 var started := false
-# Seconds left before a 2 player game starts by itself.
+# Seconds left before the battle starts by itself, with nobody playing.
 var time_left := 0.0
 # The 1 or 2 key being held down (0 = neither), and whether the other one
 # was pressed too while it was down (the quit combo, not a choice).
@@ -48,15 +49,15 @@ func _ready() -> void:
 	time_left = countdown
 
 
-# Counts down, and starts a 2 player game when time's up.
+# Counts down, and starts the battle with nobody playing when time's up.
 func _process(delta: float) -> void:
 	if started:
 		return
 	time_left -= delta
 	if time_left <= 0.0:
-		start_game(2)
+		start_game(0)
 		return
-	countdown_label.text = "2 players starting in %d..." % ceili(time_left)
+	countdown_label.text = "Setting sail in %d..." % ceili(time_left)
 
 
 # 1 and 2 pick a mode when let go (see the header). Any other key or
@@ -83,13 +84,17 @@ func _input(event: InputEvent) -> void:
 		time_left = countdown
 
 
-# Starts the battle: 1 = single player, 2 = 2 players (see game_mode.gd).
+# Starts the battle: 0 = nobody playing yet, 1 = single player (against the
+# computer), 2 = 2 players (see game_mode.gd).
 func start_game(choice: int) -> void:
 	if started:
 		return  # two presses at once would load the game twice
 	started = true
-	GameMode.players = choice
-	SplitScreen.remembered = GameMode.players == 2  # switched on as the battle starts
+	match choice:
+		0: GameMode.seats = {1: GameMode.EMPTY, 2: GameMode.EMPTY}
+		1: GameMode.seats = {1: GameMode.PLAYER, 2: GameMode.COMPUTER}
+		_: GameMode.seats = {1: GameMode.PLAYER, 2: GameMode.PLAYER}
+	SplitScreen.remembered = choice == 2  # switched on as the battle starts
 	get_tree().change_scene_to_file(game_scene)
 
 

@@ -1,21 +1,21 @@
 extends CanvasLayer
-## End of battle: when a player's ship sinks, says who won and "Press player
-## 1 button to continue" in a bar at the bottom of the screen, out of the way.
-## The game carries on meanwhile, so the winner can keep sailing. The player 1
-## button (the 1 key on the arcade cabinet) goes back to the start screen to
-## pick the next battle.
+## The join prompt: a bar at the bottom of the screen telling players how to
+## get into the battle, which never ends (see game_mode.gd):
+##   "Press 1 or 2 to play"                when nobody is playing,
+##   "Press 2 to play"                     for an empty seat,
+##   "Player 1: press 1 to sail again"     a while after a player's ship sinks.
+## Hidden while everyone who can play has a ship afloat. Pressing the button
+## is handled by game_mode.gd.
 ##
-## 1 counts when it's let go, and not if 2 was pressed meanwhile: holding
-## 1 and 2 together is the quit combo (exit.gd), as on the start screen.
+## Also gives the "win" rank points when a sinking leaves just one of the
+## players' ships (1 and 2, the computer's included) afloat.
 ##
 ## HOW TO USE
 ##   Put this script on a CanvasLayer in the main scene. It finds the ships
-##   by the "ships" group. Only players 1 and 2 count: the French ship
-##   (player 0) sinking doesn't end the battle.
+##   by the "ships" group, and hears of new ones through GameMode's
+##   PLAYERS_CHANGED group.
 
-## Where pressing 1 goes.
-@export_file("*.tscn") var start_scene := "res://scenes/start_menu.tscn"
-## Seconds to watch a ship go down before the prompt appears.
+## Seconds to watch a ship go down before "sail again" appears.
 @export var show_delay := 2.0
 ## Size of the text.
 @export var font_size := 26
@@ -24,50 +24,59 @@ extends CanvasLayer
 
 var bar: PanelContainer
 var message: Label
-# True once a player's ship has sunk: the end is shown (and won) only once.
-var ended := false
-# The 1 key went down while the prompt was up, and whether 2 was pressed
-# too before it was let go (the quit combo, not "continue").
-var one_down := false
-var combo := false
+# Players whose ship sank more than show_delay ago: {player: true}.
+var sunk := {}
 
 
 func _ready() -> void:
+	add_to_group(GameMode.PLAYERS_CHANGED)
 	build_screen()
 	# Wait a frame so every ship has joined the "ships" group.
 	await get_tree().process_frame
+	_on_players_changed()
+
+
+# A player joined: listen to their new ship, and drop their "sail again".
+func _on_players_changed() -> void:
 	for ship in get_tree().get_nodes_in_group("ships"):
-		if ship.player > 0:  # the French ship doesn't count
-			ship.sank.connect(_on_ship_sank)
+		if ship.player > 0 and not ship.sank.is_connected(_on_ship_sank):
+			ship.sank.connect(_on_ship_sank.bind(ship))
+			sunk.erase(ship.player)
 
 
-# A ship has taken its last hit.
-func _on_ship_sank() -> void:
-	if ended:
-		return  # already ending (e.g. a second ship sank in the meantime)
-	ended = true
-	await get_tree().create_timer(show_delay).timeout
-	message.text = winner_text()
-	bar.show()
+# A player's ship (or the computer's) has taken its last hit.
+func _on_ship_sank(ship: Node3D) -> void:
+	var player: int = ship.player
 	var afloat := players_afloat()
 	if afloat.size() == 1:
 		Ranks.award(afloat[0], "win")  # only a player's own ship has a rank
+	await get_tree().create_timer(show_delay).timeout
+	if not players_afloat().any(func(other): return other.player == player):
+		sunk[player] = true  # not back already
 
 
-# While the prompt is up, letting go of 1 goes back to the start screen
-# (see the header). Not marked as handled: exit.gd needs 1 and 2 too.
-func _input(event: InputEvent) -> void:
-	var key := event as InputEventKey
-	if not bar.visible or key == null or key.echo:
-		return
-	if key.physical_keycode == KEY_1:
-		if key.pressed:
-			one_down = true
-			combo = false
-		elif one_down and not combo:
-			get_tree().change_scene_to_file(start_scene)
-	elif key.physical_keycode == KEY_2 and key.pressed and one_down:
-		combo = true
+func _process(_delta: float) -> void:
+	var text := prompt_text()
+	if text != message.text:
+		message.text = text
+		bar.reset_size()  # shrink to fit; it stays centred (grows both ways)
+	bar.visible = text != ""
+
+
+# What the bar says now, or "" for nothing.
+func prompt_text() -> String:
+	var empty: Array[int] = []
+	var lines: Array[String] = []
+	for player in [1, 2]:
+		if GameMode.seats[player] == GameMode.EMPTY:
+			empty.append(player)
+		elif GameMode.is_person(player) and sunk.has(player):
+			lines.append("Player %d: press %d to sail again" % [player, player])
+	if empty.size() == 2:
+		lines.push_front("Press 1 or 2 to play")
+	elif empty.size() == 1:
+		lines.push_front("Press %d to play" % empty[0])
+	return "     ".join(lines)
 
 
 # The players' ships (1 and 2, the computer's included) still afloat.
@@ -76,24 +85,7 @@ func players_afloat() -> Array:
 		func(ship): return ship.player > 0 and not ship.sinking)
 
 
-# "Player 1 wins!", a draw, or (1 player) whether you beat the computer.
-func winner_text() -> String:
-	var afloat := players_afloat()
-	if GameMode.players == 1:
-		if afloat.is_empty():
-			return "Both ships sank! It's a draw."
-		if afloat.size() == 1 and afloat[0].player == 1:
-			return "You sank the computer's ship! You win!"
-		return "Your ship sank! Game over."
-	if afloat.size() == 1:
-		return "Player %d wins!" % afloat[0].player
-	if afloat.is_empty():
-		return "Both ships sank! It's a draw."
-	return "A ship went down!"  # more than two ships: the battle goes on
-
-
-# Builds the bar in code: the result and the prompt side by side, centred at
-# the bottom of the screen, hidden until a sinking.
+# Builds the bar in code: the prompt centred at the bottom of the screen.
 func build_screen() -> void:
 	bar = PanelContainer.new()
 	bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -104,20 +96,9 @@ func build_screen() -> void:
 	bar.hide()
 	add_child(bar)
 
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 24)
-	bar.add_child(row)
-
-	message = add_text(row, Color.WHITE)
-	add_text(row, Color(1.0, 0.85, 0.3)).text = "Press player 1 button to continue"
-
-
-# Adds an outlined label to `row` in `color`.
-func add_text(row: HBoxContainer, color: Color) -> Label:
-	var label := Label.new()
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.add_theme_constant_override("outline_size", 6)
-	row.add_child(label)
-	return label
+	message = Label.new()
+	message.add_theme_font_size_override("font_size", font_size)
+	message.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	message.add_theme_color_override("font_outline_color", Color.BLACK)
+	message.add_theme_constant_override("outline_size", 6)
+	bar.add_child(message)

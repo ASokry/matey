@@ -5,6 +5,8 @@ extends Camera3D
 ## ship until it turns hostile.
 ##   1 player   : chases your ship only, swinging round as it turns, so
 ##                "forward" is always up the screen.
+##   Nobody     : watches every ship there is (French and Royal ones too),
+##                or looks over the middle of the sea if there are none.
 ##   One ship   : the same chase view.
 ##   Two or more: looks at their middle from the +Z side, pulling back and
 ##                up as they spread apart so all stay on screen.
@@ -25,6 +27,8 @@ extends Camera3D
 ## With several ships: how much further back and up the camera goes for each
 ## unit the ships are spread apart.
 @export var spread_zoom := 0.9
+## With no ships at all: how high above the middle of the sea to look down from.
+@export var empty_sea_height := 30.0
 @export_group("")
 
 # False until the first tick, which jumps straight into place instead of
@@ -34,24 +38,27 @@ var placed := false
 
 # On the physics tick, like the ships, so they don't jitter on screen.
 func _physics_process(delta: float) -> void:
-	var ships := get_tree().get_nodes_in_group("ships").filter(is_in_the_fight)
-	if GameMode.players == 1:
-		var yours := ships.filter(func(ship): return ship.player == 1)
+	var ships := get_tree().get_nodes_in_group("ships")
+	if GameMode.player_count() > 0:
+		ships = ships.filter(is_in_the_fight)
+	if GameMode.player_count() == 1:
+		var yours := ships.filter(func(ship): return GameMode.is_person(ship.player))
 		if not yours.is_empty():
 			ships = yours  # chase only your ship
-	if ships.is_empty():
-		return
 
 	# The middle of the ships: what the camera looks at.
 	var focus := Vector3.ZERO
 	for ship: Node3D in ships:
 		focus += ship.global_position
-	focus /= ships.size()
-
 	var target: Vector3
-	if ships.size() == 1:
+	if ships.is_empty():
+		# Nothing to follow: look down over the middle of the sea.
+		target = Vector3(0.0, empty_sea_height, empty_sea_height * 0.6)
+	elif ships.size() == 1:
+		focus = ships[0].global_position
 		target = chase_position(ships[0])
 	else:
+		focus /= ships.size()
 		target = group_position(ships, focus)
 
 	if not placed:

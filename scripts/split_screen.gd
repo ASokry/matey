@@ -13,7 +13,7 @@ extends CanvasLayer
 ##   Call SplitScreen.set_on(get_tree(), true/false) (the debug panel's
 ##   "Split screen" switch does). Nothing goes in the main scene. The start
 ##   menu sets `remembered` for a 2 player game, and debug.gd switches it on
-##   as the battle starts.
+##   as the battle starts, or when a second player joins.
 
 ## Survives loading a new scene (which resets everything else); read by debug.gd.
 static var remembered := false
@@ -120,7 +120,7 @@ func make_half(player: int) -> SubViewportContainer:
 	container.add_child(view)
 
 	var camera := SplitCamera.new() as Camera3D
-	camera.ship = ship_for(player)
+	camera.player = player
 	view.add_child(camera)
 	camera.current = true  # the camera for this half (each SubViewport has its own)
 
@@ -129,11 +129,4 @@ func make_half(player: int) -> SubViewportContainer:
 		view.add_child(WindScript.WindSock.new(wind, player, true))
 	return container
 
-
-# The ship that `player` sails, or null if there isn't one.
-func ship_for(player: int) -> Node3D:
-	for ship in get_tree().get_nodes_in_group("ships"):
-		if ship.player == player:
-			return ship
-	return null
 
