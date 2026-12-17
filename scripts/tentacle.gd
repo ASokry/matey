@@ -216,6 +216,7 @@ func strike(ship: Node3D) -> void:
 	state = "striking"
 	rest_timer = attack_interval
 	play(ANIM_ATTACK)
+	Audio.play_sfx("whip")
 	for i in grab_damage:
 		ship.take_hit(ship.global_position + Vector3.UP, self)
 	await animations.animation_finished
@@ -240,6 +241,8 @@ func sink_back() -> void:
 # Out of hit points: a big splash and it drops away. The ship that dealt the
 # last blow (`slayer`) gets red sails and, if a player's, a promotion.
 func destroy(slayer: Node3D) -> void:
+	Audio.play_sfx("kraken_death")
+	Audio.play_sfx("slayer")
 	state = "leaving"
 	if is_instance_valid(slayer) and slayer.has_method("turn_red"):
 		slayer.turn_red()

@@ -189,7 +189,7 @@ func land(ship: Node3D, landing: Vector3) -> void:
 	if ship.sinking:
 		return
 	ship.global_position = landing
-	Audio.play_sfx_3d("splash", landing)  # sound: audio/sfx/splash.*
+	Audio.play_sfx_3d("splash", landing)
 	if water:
 		water.add_impact(landing, 2.0)
 		if water.splash_scene:
