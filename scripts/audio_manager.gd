@@ -43,7 +43,7 @@ const AUTO_START := true
 ## Starting volumes from 0.0 (silent) to 1.0 (full).
 const START_VOLUMES := {
 	"Master": 1.0,
-	"Music": 0.5,
+	"Music": 0.6,
 	"Ambience": 0.6,
 	"SFX": 1.0,
 }
@@ -151,8 +151,9 @@ func stop_music(fade: float = FADE_TIME) -> void:
 ## Starts a looping ambient sound from audio/ambience/. `volume_db` is for
 ## balancing layers against each other: 0 = normal, -10 = quieter.
 func play_ambience(ambience_name: String, volume_db: float = 0.0, fade: float = FADE_TIME) -> void:
-	if ambience_players.has(ambience_name) and ambience_players[ambience_name].playing:
-		return
+	if ambience_players.has(ambience_name) and ambience_players[ambience_name].playing \
+			and not ambience_players[ambience_name].get_meta("stopping", false):
+		return  # already playing (one that is fading out doesn't count)
 	var stream := load_stream("ambience", ambience_name)
 	if stream == null:
 		return
@@ -164,8 +165,10 @@ func play_ambience(ambience_name: String, volume_db: float = 0.0, fade: float = 
 		add_child(player)
 		ambience_players[ambience_name] = player
 	player.stream = stream
-	player.volume_db = SILENT_DB
-	player.play()
+	player.set_meta("stopping", false)
+	if not player.playing:
+		player.volume_db = SILENT_DB
+		player.play()
 	fade_to(player, volume_db, fade)
 
 
@@ -173,6 +176,7 @@ func play_ambience(ambience_name: String, volume_db: float = 0.0, fade: float = 
 func stop_ambience(ambience_name: String = "", fade: float = FADE_TIME) -> void:
 	for key in ambience_players:
 		if ambience_name == "" or key == ambience_name:
+			ambience_players[key].set_meta("stopping", true)
 			fade_to(ambience_players[key], SILENT_DB, fade, true)
 
 

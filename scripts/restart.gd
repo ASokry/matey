@@ -44,6 +44,10 @@ func _on_ship_sank() -> void:
 	message.show()
 	button.show()
 	button.grab_focus()  # so Enter / Space / controller A press it
+	# A fanfare for the winner of a 2 player match (not a draw, and not a
+	# computer match). The file goes in audio/sfx/fanfare.ogg (or .wav/.mp3).
+	if GameMode.players == 2:
+		Audio.play_sfx("fanfare")
 
 
 # "Player 1 wins!", or a draw if nobody is left afloat.

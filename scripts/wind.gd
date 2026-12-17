@@ -26,7 +26,11 @@ extends Node
 ## Switch the wind off and ships sail at full speed in every direction,
 ## with no sideways drift. The debug panel (debug.gd) flips this.
 ## Starts off.
-@export var enabled := false
+## While it's on, the wind's ambient sound plays (audio/ambience/wind.*).
+@export var enabled := false:
+	set(on):
+		enabled = on
+		update_sound()
 ## Which way the wind blows toward at the start (see DIRECTIONS above).
 @export_range(0.0, 360.0) var direction_degrees := 90.0
 ## How strong the wind is on average. 1.0 = normal sailing speed.
@@ -47,6 +51,11 @@ extends Node
 @export var show_arrow := true
 @export_group("")
 
+# The wind's sound: a file name in audio/ambience/, and how loud it is
+# (0 = normal, -10 = quieter).
+const WIND_SOUND := "wind"
+const WIND_SOUND_DB := 0.0
+
 # Smooth random values over time ("noise"), one for the direction and one for
 # gusts. Noise is like a random number that changes gently instead of jumping.
 var direction_noise := FastNoiseLite.new()
@@ -60,6 +69,7 @@ var current_strength := 0.0
 
 func _ready() -> void:
 	add_to_group("wind")
+	update_sound()  # a restart brings a new Wind node: match the sound to it
 	direction_noise.seed = randi()
 	gust_noise.seed = randi()
 	update_wind(0.0)
@@ -71,6 +81,15 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	update_wind(delta)
+
+
+# Plays the wind's ambient loop while the wind is on, and fades it out when
+# it's off. The file goes in audio/ambience/wind.ogg (or .mp3/.wav).
+func update_sound() -> void:
+	if enabled:
+		Audio.play_ambience(WIND_SOUND, WIND_SOUND_DB)
+	else:
+		Audio.stop_ambience(WIND_SOUND)
 
 
 # Moves the wind along: swings the direction and varies the strength.
