@@ -45,7 +45,7 @@ extends Node
 # The wind's sound: a file name in audio/ambience/, and how loud it is
 # (0 = normal, -10 = quieter).
 const WIND_SOUND := "wind"
-const WIND_SOUND_DB := 0.0
+const WIND_SOUND_DB := -3.0
 
 # Smooth random values over time ("noise"), one for the direction and one for
 # gusts. Noise is like a random number that changes gently instead of jumping.
