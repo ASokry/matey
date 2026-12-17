@@ -16,13 +16,14 @@ extends Node3D
 ## the one picked in the debug panel (GameMode.seascape_name).
 @export var seascape := ""
 
-## The seascape this battle was built in.
-static var built_name := ""
 ## Resized to the sea: the seabed (whose collision stops ships at the edge),
 ## the water surface, and the water that makes things float (WaterVolume).
 @export var seabed: MeshInstance3D
 @export var water: MeshInstance3D
 @export var water_volume: Area3D
+
+## The seascape this battle was built in.
+static var built_name := ""
 
 const FOLDER := "res://seascapes/"
 const StoryScript := preload("res://scripts/story.gd")  # for a story's seascape
@@ -45,6 +46,7 @@ const MAX_SIZE := 400.0
 const WAVE_POINTS_PER_UNIT := 2.5
 
 
+# Picks the seascape, sizes the sea to it, and builds its land, islands and rocks.
 func _ready() -> void:
 	var picked := seascape
 	if picked == "" and GameMode.story:

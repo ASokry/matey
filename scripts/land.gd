@@ -7,7 +7,7 @@ extends Node3D
 ##
 ## HOW TO USE
 ##   seascape.gd makes one for each "land" line in a seascape file:
-##       var land := Land.new()
+##       var land := preload("res://scripts/land.gd").new()
 ##       land.shore = PackedVector2Array([Vector2(x, z), ...])
 ##       add_child(land)
 ##   The points go round the land's edge in order, either way round, and the
@@ -48,8 +48,8 @@ func _ready() -> void:
 	if signed_area(shore) < 0.0:
 		shore.reverse()
 	add_mesh(beach_triangles(), SAND)
-	var grass_areas := Geometry2D.offset_polygon(shore, -SAND_WIDTH)
 	add_mesh(flat_triangles([shore], BEACH_TOP), SAND)
+	var grass_areas := Geometry2D.offset_polygon(shore, -SAND_WIDTH)
 	add_mesh(flat_triangles(grass_areas, GRASS_TOP), GRASS)
 	add_hills(grass_areas)
 
@@ -164,13 +164,13 @@ func offset_corners(points: PackedVector2Array, distance: float) -> PackedVector
 		var before := points[(i - 1 + count) % count]
 		var here := points[i]
 		var after := points[(i + 1) % count]
-		var out_in := outward(before, here)
-		var out_out := outward(here, after)
-		var middle := (out_in + out_out).normalized()
+		var out_before := outward(before, here)
+		var out_after := outward(here, after)
+		var middle := (out_before + out_after).normalized()
 		if middle == Vector2.ZERO:
-			middle = out_in  # the shore doubles straight back on itself
+			middle = out_before  # the shore doubles straight back on itself
 		# Further at a corner, so both edges end up `distance` away.
-		var stretch := minf(1.0 / maxf(middle.dot(out_in), 0.01), MAX_MITER)
+		var stretch := minf(1.0 / maxf(middle.dot(out_before), 0.01), MAX_MITER)
 		moved.append(here + middle * distance * stretch)
 	return moved
 

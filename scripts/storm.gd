@@ -19,8 +19,8 @@ extends Node3D
 ##   Water/FarWater meshes by name, and the wind by its "wind" group.
 ##
 ## The Environment and water materials are shared resources (they'd stay
-## stormy into the next battle), so their original values are put back when this
-## node leaves the scene.
+## stormy into the next battle), so their original values are put back when
+## this node leaves the scene.
 ## Sounds: audio/ambience/placeholder_rain.wav, audio/sfx/placeholder_thunder.wav
 ## (placeholders; see audio_manager.gd).
 
@@ -113,8 +113,8 @@ const BOLT_JITTER := 0.9
 const BOLT_WIDTH := 0.12
 const BOLT_COLOR := Color(0.85, 0.9, 1.0)
 const MISS_DISTANCE_MIN := 5.0  # a miss lands this far from a ship...
-const MISS_DISTANCE_MAX := 14.0 # ...up to this far
-const FLASH_FADE := 5.0         # flash fades by this much per second
+const MISS_DISTANCE_MAX := 14.0  # ...up to this far
+const FLASH_FADE := 5.0  # flash fades by this much per second
 const THUNDER_DELAY_MAX := 1.2  # seconds after the flash, for a miss
 
 const WATERSPOUT := preload("res://scripts/waterspout.gd")
@@ -368,6 +368,7 @@ func build_gusts() -> GPUParticles3D:
 	return make_particles(process, line, GUST_COUNT, 1.5)
 
 
+# A particle emitter for `mesh`, switched off until the storm needs it.
 func make_particles(process: ParticleProcessMaterial, mesh: Mesh, count: int, life: float) -> GPUParticles3D:
 	var particles := GPUParticles3D.new()
 	particles.process_material = process

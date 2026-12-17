@@ -38,6 +38,7 @@ static func attach(ball: Node3D) -> void:
 	trail.follow(ball)
 
 
+# Starts puffing at `ball` and following it.
 func follow(ball: Node3D) -> void:
 	target = ball
 	following = true
@@ -60,6 +61,7 @@ func _process(_delta: float) -> void:
 		get_tree().create_timer(PUFF_LIFETIME + 0.2).timeout.connect(queue_free)
 
 
+# Sets up this particle node to draw the shared smoke puffs.
 func setup_particles() -> void:
 	amount = int(PUFFS_PER_SECOND * PUFF_LIFETIME)
 	lifetime = PUFF_LIFETIME

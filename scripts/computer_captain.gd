@@ -43,6 +43,8 @@ extends Node
 ##   An explorer that gets stuck going for a bottle leaves that bottle alone.
 
 const PERSONALITIES := ["aggressive", "friendly", "explorer"]
+## Group of every fleet captain, so one ship's attacker becomes all of theirs.
+const FLEET_GROUP := "fleet_captains"
 ## Where the computer's ship is set up for a one player game.
 const SHIP_FILE := "res://ships/computer.txt"
 
@@ -125,8 +127,6 @@ var peaceful := false
 var destination = null
 ## True: stop at `destination` and wait there.
 var hold_at_destination := false
-# The fleet's group of captains, so one ship's attacker becomes all of theirs.
-const FLEET_GROUP := "fleet_captains"
 # Fleet: who attacked the fleet (fought while grudge_left lasts).
 var grudge_target: Node3D = null
 var ship: Node3D = null  # the ship it sails (its parent)

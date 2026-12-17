@@ -46,7 +46,9 @@ func build_side(side: Vector3) -> void:
 		var open := false
 		if i < pieces:
 			var offset := -length / 2.0 + (i + 0.5) * piece_length
-			var inside := side * (Sea.half_size - LOOK_INSIDE) + along * clampf(offset, -Sea.half_size + LOOK_INSIDE, Sea.half_size - LOOK_INSIDE)
+			# Look just inside the wall, keeping off the corners.
+			var reach := Sea.half_size - LOOK_INSIDE
+			var inside := side * reach + along * clampf(offset, -reach, reach)
 			open = Sea.is_open_water(self, inside)
 		if open and run_start < 0:
 			run_start = i

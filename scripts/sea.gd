@@ -20,11 +20,6 @@ const EDGE_MARGIN := 8.0
 static var half_size := DEFAULT_SIZE / 2.0
 
 
-## How far from the middle a random spot on the sea may be, so it keeps
-## EDGE_MARGIN inside the walls.
-static func spot_extent() -> float:
-	return half_size - EDGE_MARGIN
-
 ## The open seabed is 1.5 below the water; shallower is beach or rock.
 const OPEN_WATER_DEPTH := 1.4
 ## Rays look down from this high to this deep (rock tops to seabed).
@@ -32,6 +27,12 @@ const RAY_TOP := 10.0
 const RAY_BOTTOM := -20.0
 ## Floating things (bottles, cannonballs) a ray may look past before giving up.
 const MAX_FLOATING_IN_THE_WAY := 4
+
+
+## How far from the middle a random spot on the sea may be, so it keeps
+## EDGE_MARGIN inside the walls.
+static func spot_extent() -> float:
+	return half_size - EDGE_MARGIN
 
 
 ## True if the seabed straight below `spot` is deep enough. Floating things

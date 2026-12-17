@@ -39,7 +39,8 @@ const LIFT_TURNS := 1.5       # ...going round this many times
 const FLY_TIME := 1.6         # seconds flying through the air
 const FLY_ARC := 3.0          # how much higher the flight goes, at its middle
 const SPIN_TURNS := 3.0       # ship's own spins over the whole throw
-const LANDING_CLEARANCE := 1.6
+const LANDING_CLEARANCE := 1.6  # open water round the landing spot
+const LANDING_FROM_SHIPS := 3.0  # and how far it must be from other ships
 const LANDING_TRIES := 30
 const SHADER := preload("res://shaders/waterspout.gdshader")
 
@@ -86,6 +87,7 @@ func die_away() -> void:
 	tween.chain().tween_callback(queue_free)
 
 
+# Sets how see-through the funnel is (tweened in and out).
 func set_opacity(opacity: float) -> void:
 	funnel_material.set_shader_parameter("opacity", opacity)
 
@@ -126,6 +128,8 @@ func pick_target() -> void:
 # CATCHING AND THROWING SHIPS
 # =============================================================================
 
+# Throws any ship close enough to the middle, unless it threw that ship
+# only a moment ago.
 func catch_ships() -> void:
 	for ship: Node3D in get_tree().get_nodes_in_group("ships"):
 		if ship.sinking or ship.thrown or not ship.visible:
@@ -208,7 +212,7 @@ func landing_spot(ship: Node3D, middle: Vector3) -> Vector3:
 		if absf(spot.x) > Sea.spot_extent() or absf(spot.z) > Sea.spot_extent():
 			continue
 		spot.y = float_height
-		if Sea.has_room(self, spot, LANDING_CLEARANCE) and Sea.is_away_from_ships(self, spot, 3.0) \
+		if Sea.has_room(self, spot, LANDING_CLEARANCE) and Sea.is_away_from_ships(self, spot, LANDING_FROM_SHIPS) \
 				and ship.is_clear(spot, ship.global_transform.basis):
 			return spot
 	return Vector3(ship.global_position.x, float_height, ship.global_position.z)

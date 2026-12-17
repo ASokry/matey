@@ -646,6 +646,7 @@ func make_hitbox() -> void:
 	hitbox.body_entered.connect(_on_hitbox_body_entered)
 
 
+# Something flew into the hitbox: a bottle is picked up, a cannonball hits.
 func _on_hitbox_body_entered(body: Node3D) -> void:
 	if body.has_method("pick_up"):  # a bottle
 		if not sinking:
@@ -860,6 +861,7 @@ func update_effects(delta: float) -> void:
 	var soonest: Dictionary = all.reduce(func(a, b): return a if a["left"] < b["left"] else b)
 	if soonest["left"] < EFFECT_WARNING_TIME and soonest["total"] > EFFECT_WARNING_TIME * 2.0:
 		strength *= 0.5 + 0.5 * sin(time * TAU * EFFECT_BLINK_RATE)
+	# A shield flares brighter for a moment when it blocks a hit.
 	strength += shield_flare * 1.5 if has_effect("shield") else 0.0
 	glow_material.set_shader_parameter("glow_color", color)
 	glow_material.set_shader_parameter("strength", strength)

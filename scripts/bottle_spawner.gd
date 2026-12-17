@@ -70,6 +70,7 @@ func _process(delta: float) -> void:
 		drop_bottle()
 
 
+# A fresh random wait before the next bottle.
 func pick_next_gap() -> void:
 	next_gap = bottle_time * randf_range(GAP_MIN, GAP_MAX)
 

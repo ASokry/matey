@@ -32,13 +32,13 @@ const FONT_SIZE := 18
 var maker: Node  # seascape_maker.gd
 var view_center := Vector2.ZERO  # the sea point in the middle of the map
 var view_scale := 4.0  # pixels per unit
-var fitted := false
+var fitted := false  # zoomed to the whole sea at least once
 # What a held mouse button is doing: "", "piece", "point" or "pan".
 var dragging := ""
 var drag_offset := Vector2.ZERO  # from the mouse to the dragged piece
-var drag_moved := false
+var drag_moved := false  # the mouse moved since the button went down
 var press_position := Vector2.ZERO
-var mouse_world := Vector2.ZERO
+var mouse_world := Vector2.ZERO  # the sea point under the mouse
 var mouse_inside := false
 
 
@@ -60,6 +60,7 @@ func fit_view() -> void:
 	queue_redraw()
 
 
+# Sea point (x, z) to map pixel, and back.
 func to_screen(point: Vector2) -> Vector2:
 	return size / 2.0 + (point - view_center) * view_scale
 
@@ -108,6 +109,7 @@ func _draw() -> void:
 			HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color.WHITE)
 
 
+# Lines every GRID_STEP units, brighter through the middle.
 func draw_grid(half: float) -> void:
 	var value := -floorf(half / GRID_STEP) * GRID_STEP
 	while value <= half:
@@ -242,6 +244,8 @@ func _gui_input(event: InputEvent) -> void:
 				dragging = ""
 
 
+# A left click: with Pick, grab a land point, a piece or empty sea (to pan);
+# with Land, add a shore point; with an island or rock, place one.
 func left_press(world: Vector2, double_click: bool, fine: bool) -> void:
 	var reach := GRAB / view_scale
 	match maker.tool:
@@ -270,6 +274,7 @@ func left_press(world: Vector2, double_click: bool, fine: bool) -> void:
 			maker.add_piece(maker.tool, snap(world, fine))
 
 
+# Zooms, keeping the sea point under `point` where it is.
 func zoom_at(point: Vector2, factor: float) -> void:
 	var before := to_world(point)
 	view_scale = clampf(view_scale * factor, MIN_SCALE, MAX_SCALE)

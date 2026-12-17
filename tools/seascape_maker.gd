@@ -144,10 +144,10 @@ func read_notes(path: String) -> String:
 		if note.to_upper().begins_with(TITLE) or note == MADE_WITH:
 			continue
 		notes.append(note)
-	var text := "\n".join(notes).strip_edges()
-	return text
+	return "\n".join(notes).strip_edges()
 
 
+# After a new or opened seascape: nothing picked, panel and map refilled.
 func after_load() -> void:
 	selected = -1
 	selected_point = -1
@@ -284,9 +284,12 @@ func point_near(world: Vector2, reach: float) -> int:
 		return -1
 	var shore: PackedVector2Array = pieces[selected]["shore"]
 	var best := -1
+	var best_distance := INF
 	for i in shore.size():
-		if shore[i].distance_to(world) <= reach and (best < 0 or shore[i].distance_to(world) < shore[best].distance_to(world)):
+		var distance := shore[i].distance_to(world)
+		if distance <= reach and distance < best_distance:
 			best = i
+			best_distance = distance
 	return best
 
 
@@ -309,6 +312,7 @@ func insert_point_near(world: Vector2, reach: float) -> int:
 	return -1
 
 
+# Where a piece is: an island or rock's middle, or a land's first point.
 func piece_position(index: int) -> Vector2:
 	var piece: Dictionary = pieces[index]
 	if piece["kind"] == "land":
@@ -316,6 +320,7 @@ func piece_position(index: int) -> Vector2:
 	return Vector2(piece["x"], piece["z"])
 
 
+# Moves the picked piece (a whole land moves with its first point).
 func move_selected_to(where: Vector2) -> void:
 	if selected < 0:
 		return
@@ -384,6 +389,8 @@ func finish_land() -> void:
 	map.queue_redraw()
 
 
+# Right-click: drawing land, takes off its last point; with an island or
+# rock tool, goes back to Pick; with Pick, removes the land point clicked.
 func right_click(world: Vector2, reach: float) -> void:
 	if tool == "land":
 		if not new_shore.is_empty():

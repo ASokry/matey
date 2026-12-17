@@ -26,7 +26,6 @@ extends Control
 ## Seconds to wait for a choice before starting a 2 player game.
 @export var countdown := 5.0
 
-var one_button: Button
 var two_button: Button
 var countdown_label: Label
 var started := false
@@ -122,7 +121,7 @@ func build_screen() -> void:
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 24)
 	box.add_child(buttons)
-	one_button = make_button("  single player  [1]  ", 1)
+	var one_button := make_button("  single player  [1]  ", 1)
 	buttons.add_child(one_button)
 	two_button = make_button("  2 Players  [2]  ", 2)
 	buttons.add_child(two_button)

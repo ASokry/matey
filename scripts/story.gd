@@ -213,14 +213,22 @@ func play(lines: Array, this_run: int) -> void:
 			pass  # read before the battle is built (story_seascape)
 		elif starts_with_any(words, SAY_WORDS):
 			say(text_after_first_word(line))
-		elif amount != null and (words.size() == 1 or starts_with_any(words, WAIT_WORDS) \
-				or (words.size() == 2 and words[1] in ["s", "sec", "secs", "second", "seconds"])):
+		elif is_wait_line(words, amount):
 			waited = true
 			await get_tree().create_timer(amount).timeout
 			if run != this_run:
 				return  # stopped (or started over) while waiting
 		elif not do_setting(words, amount, this_run):
 			push_warning("Story line %d: don't understand '%s'; skipped." % [number, line])
+
+
+# True for a line that just waits: "20", "20 seconds" or "wait 20".
+func is_wait_line(words: PackedStringArray, amount) -> bool:
+	if amount == null:
+		return false
+	if words.size() == 1 or starts_with_any(words, WAIT_WORDS):
+		return true
+	return words.size() == 2 and words[1] in ["s", "sec", "secs", "second", "seconds"]
 
 
 # Switches or sets the setting named in `words`. False if it names none.
@@ -287,6 +295,7 @@ func number_in(line: String):
 	return found.get_string().to_float()
 
 
+# True if the words begin with any of `starts` (each one or more whole words).
 func starts_with_any(words: PackedStringArray, starts: Array) -> bool:
 	var line := " ".join(words) + " "
 	return starts.any(func(prefix: String): return line.begins_with(prefix + " "))
@@ -317,6 +326,7 @@ func say(text: String) -> void:
 	message_tween.tween_callback(message.hide)
 
 
+# The label "say" lines use: big outlined text, centred near the top.
 func build_message() -> void:
 	message = Label.new()
 	message.add_theme_font_size_override("font_size", font_size)

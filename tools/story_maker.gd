@@ -138,9 +138,8 @@ func open_story(story_name: String) -> void:
 			if index > 0:
 				seascape_picker.select(index)
 				continue
-			strange.append(line)
-			step = {"kind": Kind.LINE, "text": line}
-		if step["kind"] == Kind.LINE and line.to_lower() != "repeat":
+			step = {"kind": Kind.LINE, "text": line}  # a seascape there isn't
+		if step["kind"] == Kind.LINE and not words_match(line, ["repeat", "again"]):
 			strange.append(line)
 		steps.append(step)
 	parser.free()
@@ -174,8 +173,7 @@ func step_from_line(parser: Node, line: String) -> Dictionary:
 			return {"seascape": lower.substr(opening.length()).strip_edges()}
 	if parser.starts_with_any(words, StoryScript.SAY_WORDS):
 		return {"kind": Kind.SAY, "text": parser.text_after_first_word(line)}
-	if amount != null and (words.size() == 1 or parser.starts_with_any(words, StoryScript.WAIT_WORDS) \
-			or (words.size() == 2 and words[1] in ["s", "sec", "secs", "second", "seconds"])):
+	if parser.is_wait_line(words, amount):
 		return {"kind": Kind.WAIT, "amount": amount}
 	var setting: Dictionary = parser.find_setting(words)
 	if setting.is_empty() or parser.starts_with_any(words, ["repeat", "again"]):
@@ -348,6 +346,7 @@ func _on_change_pressed() -> void:
 		refresh(index)
 
 
+# False (with a warning) if a message or line step has no text.
 func step_is_complete(step: Dictionary) -> bool:
 	if step["kind"] in [Kind.SAY, Kind.LINE] and str(step.get("text", "")) == "":
 		set_status("Type the %s first." % ("message" if step["kind"] == Kind.SAY else "line"), true)
@@ -507,7 +506,6 @@ func _on_story_picked(index: int) -> void:
 		ask("This story has changes that aren't saved. Throw them away?", go)
 	else:
 		go.call()
-	story_picker.select(picked_story)
 
 
 func refresh_seascape_picker() -> void:
@@ -549,6 +547,7 @@ func number_text(value: float) -> String:
 	return String.num(value, 2)
 
 
+# True if `line` is just one of `words`.
 func words_match(line: String, words: Array) -> bool:
 	return line.strip_edges().to_lower() in words
 
@@ -565,6 +564,8 @@ func ask(question: String, action: Callable) -> void:
 	confirm.popup_centered()
 
 
+# For the story-wide fields: an edit there redraws the preview and marks
+# the story changed (refresh does both).
 func mark_changed(_value = null) -> void:
 	refresh(selected_step())
 

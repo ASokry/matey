@@ -121,8 +121,8 @@ func is_in_middle(where: Vector3) -> bool:
 
 # --- Moving things -------------------------------------------------------
 
-# Carries floating things (bottles, cannonballs), which are added straight
-# into the main scene.
+# Carries floating things (bottles): any RigidBody3D added straight into
+# the main scene.
 func carry_floating_things(delta: float) -> void:
 	for body in get_parent().get_children():
 		if body is RigidBody3D:

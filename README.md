@@ -5,7 +5,8 @@ two players on one keyboard. Fire broadsides and be the last ship afloat.
 
 ## Running it
 
-- **Godot:** open this folder in Godot 4.8 and press **F5**.
+- **Godot:** open this folder in Godot 4.8 and press Play (**Cmd+B** on a
+  Mac, **F5** on Windows).
 - **Browser:** serve the `web/` folder from a web server and open
   `index.html` (opening the file directly won't work).
 
@@ -219,9 +220,9 @@ nearest the players.
   - If a ship touches it, it strikes for 1 hit.
   - It has 10 HP: a cannonball does 1 and a ram does 2.
   - Once hit, it chases its attacker and strikes every 2 seconds until it
-	sinks a ship or is beaten.
+    sinks a ship or is beaten.
   - The ship that beats it gets red sails.
-- **Whirlpool:** drags ships and cannonballs round and in. Its middle does
+- **Whirlpool:** drags ships and bottles round and in. Its middle does
   1 hit every 2 seconds; at full sail you can break free.
 - **Storm:** it builds a stage every 12 seconds, up to its severity (1–4):
   1. Rain.
@@ -237,16 +238,17 @@ nearest the players.
     ship: her tricolour flags and sails, and announced as "A French ship
     approaches...".
   - **The fleet:** a minute later 4 to 8 more ships follow by the same edge,
-    in white flags and royal blue and gold sails, and the fleet is announced.
-    Then the whole fleet, the first ship too, cruises about. Through a narrow
-	way in (the cove's river) they come in one after another.
+    in white flags and royal blue and gold sails. The fleet is announced once
+    one of them comes into view. Then the whole fleet, the first ship too,
+    cruises about. Through a narrow way in (the cove's river) they come in
+    one after another.
   - **Who it fights:** it leaves everyone alone unless attacked, and then
-	**the whole fleet** turns on the attacker for 20 seconds. It always
-	attacks a kraken tentacle, and attacks the French ship once she hoists
-	the Jolly Roger.
+    **the whole fleet** turns on the attacker for 20 seconds. It always
+    attacks a kraken tentacle, and attacks the French ship once she hoists
+    the Jolly Roger.
   - It takes the French ship's 10 hits to sink a royal ship. The fleet
-	doesn't count towards winning, and switches itself off once every ship
-	has sunk.
+    doesn't count towards winning, and switches itself off once every ship
+    has sunk.
 
 ## Stories
 

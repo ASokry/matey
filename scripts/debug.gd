@@ -41,8 +41,8 @@ extends CanvasLayer
 ##   Mute             silences all the game's sound (the Master audio bus).
 ##   Split screen     both players side by side (split_screen.gd). The start
 ##                    menu turns it on for 2 players; greyed out with 1.
-##   The Kraken, French ship and Royal fleet switch themselves off when beaten or sunk;
-##   the panel follows.
+##   The Kraken, French ship and Royal fleet switch themselves off when
+##   beaten or sunk; the panel follows.
 ##
 ## SAVED BETWEEN LAUNCHES
 ##   Every switch and slider changed here is saved (GameMode.save_setting)
@@ -79,8 +79,8 @@ const MAX_SEVERITY := 4
 # What Reset all puts the sliders back to. Keep these the same as the game's
 # own starting values (boat.gd, wind.gd, whirlpool.gd, bottle_spawner.gd).
 const DEFAULT_KNOCKBACK := 3.5
-const DEFAULT_WIND := 1.0         # 100%
-const DEFAULT_SEVERITY := 4      # waterspouts, as storm.gd starts
+const DEFAULT_WIND := 1.0       # 100%
+const DEFAULT_SEVERITY := 4     # waterspouts, as storm.gd starts
 const DEFAULT_BOTTLE_TIME := 30.0
 const DEFAULT_MAX_BOTTLES := 3
 
@@ -134,8 +134,8 @@ func _ready() -> void:
 	restore_saved()
 
 
-# While open, keep the Kraken and French ship switches in step: each can
-# switch itself off (a beaten tentacle, a sunk ship).
+# While open, keep the Kraken, French ship and Royal fleet switches in step:
+# each can switch itself off (a beaten tentacle, a sunk ship or fleet).
 func _process(_delta: float) -> void:
 	if not panel.visible:
 		return
@@ -190,7 +190,6 @@ func find_storm() -> Node:
 func find_french() -> Node:
 	return get_tree().get_first_node_in_group("french_ship_spawner")  # french_ship_spawner.gd
 
-
 func find_royal_fleet() -> Node:
 	return get_tree().get_first_node_in_group("royal_fleet_spawner")  # royal_fleet.gd
 
@@ -216,9 +215,6 @@ func refresh() -> void:
 			story_list.add_item(story_name)
 			if story_name == GameMode.story_name:
 				story_list.select(story_list.item_count - 1)
-
-	# --- Sea ---
-	refresh_seascape_list()
 
 	# --- Ships ---
 	var ship := get_tree().get_first_node_in_group("ships")  # boat.gd
@@ -254,6 +250,7 @@ func refresh() -> void:
 		show_severity(storm.severity)
 
 	# --- Sea ---
+	refresh_seascape_list()
 	var whirlpool := find_whirlpool()
 	whirlpool_toggle.disabled = whirlpool == null
 	if whirlpool:
@@ -288,9 +285,10 @@ func refresh() -> void:
 # WHAT EACH CONTROL DOES (in panel order)
 # =============================================================================
 
-# Reset all: wind on, every other switch off, every slider at its default. Changing the controls themselves
-# runs their handlers and saves the new values, just as clicking them would.
-# Story mode goes first, so a playing story can't switch anything back on.
+# Reset all: wind on, every other switch off, every slider at its default.
+# Changing the controls themselves runs their handlers and saves the new
+# values, just as clicking them would. Story mode goes first, so a playing
+# story can't switch anything back on.
 func _on_reset_pressed() -> void:
 	refresh()  # start from what the game is doing now
 	var switches: Array[CheckButton] = [story_toggle, french_toggle, royal_fleet_toggle,

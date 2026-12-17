@@ -1,11 +1,13 @@
 extends Node3D
-## The Royal Battle Fleet of King Louis XIV, as an event: one royal ship
-## (royal_ship.gd), passing for the French ship that turns pirate (her
-## tricolour, and announced as "A French ship approaches..."), sails in
-## from the most convenient edge of the sea and stops; "Fleet Delay" seconds later 4 to 8 more sail in from the same
-## edge, and the whole fleet cruises about. The fleet leaves everyone alone
-## unless attacked (then the whole fleet fights back), but attacks a kraken
-## tentacle and, once it hoists the Jolly Roger, the French ship.
+## The Royal Battle Fleet of King Louis XIV, as an event. First one royal
+## ship (royal_ship.gd) sails in from the most convenient edge of the sea and
+## stops. It passes for the French ship that turns pirate: her tricolour, and
+## announced as "A French ship approaches...". "Fleet Delay" seconds later
+## 4 to 8 more sail in from the same edge, and the whole fleet cruises about.
+## The fleet's banner waits until one of those ships is in a player's view.
+## The fleet leaves everyone alone unless attacked (then the whole fleet
+## fights back), but attacks a kraken tentacle and, once it hoists the Jolly
+## Roger, the French ship.
 ##
 ## HOW TO USE
 ##   Put this on a Node3D in the main scene and set "Water". Toggle "Enabled"
@@ -53,8 +55,11 @@ const SAIL_IN := 15.0
 # up to MAX_ENTRY_WAITS times.
 const ENTRY_WAIT := 1.5
 const MAX_ENTRY_WAITS := 20
-# The first ship gets this many seconds to reach its stopping place.
+# The first ship gets this many seconds to reach its stopping place, and
+# counts as stopped within STOPPED_DISTANCE of it (checked every STOP_CHECK s).
 const MAX_SAIL_IN_TIME := 60.0
+const STOPPED_DISTANCE := 4.0
+const STOP_CHECK := 0.5
 # Seconds between one ship of the fleet appearing and the next.
 const ARRIVAL_GAP := 0.6
 # Same float height the players' ships start at.
@@ -64,6 +69,11 @@ const FLOAT_HEIGHT := 0.05
 # announces her.
 const FIRST_BANNER := "A French ship approaches..."
 const FLEET_BANNER := "The Royal Battle Fleet of King Louis XIV!"
+# The fleet's banner waits for one of the arriving ships to be on a
+# player's screen and within SEEN_DISTANCE of that camera (further off,
+# it's a speck in the haze). Checked every SEEN_CHECK seconds.
+const SEEN_DISTANCE := 90.0
+const SEEN_CHECK := 0.25
 
 # Every royal ship still in the battle.
 var ships: Array[Node3D] = []
@@ -100,22 +110,22 @@ func start() -> void:
 	# for the fleet.
 	var waited := 0.0
 	while run == this_run and is_instance_valid(first) and not first.sinking \
-			and Sea.flat_distance(first.global_position, first.captain.destination) > 4.0 \
+			and Sea.flat_distance(first.global_position, first.captain.destination) > STOPPED_DISTANCE \
 			and waited < MAX_SAIL_IN_TIME:
-		await get_tree().create_timer(0.5).timeout
-		waited += 0.5
+		await get_tree().create_timer(STOP_CHECK).timeout
+		waited += STOP_CHECK
 	await get_tree().create_timer(fleet_delay).timeout
 	if run != this_run:
 		return
 	bring_in_fleet(first, this_run)
 
 
-# 4 to 8 more ships, one after another, along the first one's wall. Then
-# the whole fleet, the first ship too, cruises about.
+# "Min Fleet" to "Max Fleet" more ships, one after another, along the first
+# one's wall. Then the whole fleet, the first ship too, cruises about.
 func bring_in_fleet(first: Node3D, this_run: int) -> void:
 	var near: Vector3 = first.global_position if is_instance_valid(first) else Sea.players_middle(self)
 	var count := randi_range(min_fleet, max_fleet)
-	var arrived := 0
+	var fleet: Array[Node3D] = []  # the ships that follow the first one
 	for i in count:
 		# No room by the wall yet (a narrow river mouth, say): wait for the
 		# ships ahead to sail clear, for up to MAX_ENTRY_WAITS tries.
@@ -135,14 +145,38 @@ func bring_in_fleet(first: Node3D, this_run: int) -> void:
 		var inside: Vector3 = entry.spot + entry.inward * SAIL_IN
 		if Sea.has_room(self, inside, ENTRY_ROOM):
 			ship.captain.destination = inside
-		arrived += 1
-		if arrived == 1:
-			ship.show_banner(FLEET_BANNER)
+		fleet.append(ship)
+		if fleet.size() == 1:
+			announce_when_seen(fleet, this_run)
 		await get_tree().create_timer(ARRIVAL_GAP).timeout
 		if run != this_run:
 			return
 	if is_instance_valid(first) and first.captain:
 		first.captain.destination = null  # the fleet's here: off it goes
+
+
+# Shows the fleet's banner once one of `fleet` (filled in as they arrive)
+# is in view. Gives up if the event stops or they all sink unseen.
+func announce_when_seen(fleet: Array[Node3D], this_run: int) -> void:
+	while run == this_run:
+		var afloat := fleet.filter(func(ship): return is_instance_valid(ship) and not ship.sinking)
+		if afloat.is_empty():
+			return
+		for ship: Node3D in afloat:
+			if in_view(ship.global_position):
+				ship.show_banner(FLEET_BANNER)
+				return
+		await get_tree().create_timer(SEEN_CHECK).timeout
+
+
+# True if `spot` is on a screen the players are watching: the main camera,
+# or each half's camera in split screen (whichever are current).
+func in_view(spot: Vector3) -> bool:
+	for camera: Camera3D in get_tree().root.find_children("*", "Camera3D", true, false):
+		if camera.current and camera.is_position_in_frustum(spot) \
+				and camera.global_position.distance_to(spot) <= SEEN_DISTANCE:
+			return true
+	return false
 
 
 # Puts a royal ship at `entry`, facing into the sea; with `french_colours`,
