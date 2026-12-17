@@ -200,15 +200,8 @@ var bottles_toggle: CheckButton
 var bottle_time_slider: HSlider
 var max_bottles_slider: HSlider
 var beacon_toggle: CheckButton
-var kraken_toggle: CheckButton
 var slayer_toggle: CheckButton
-var whirlpool_toggle: CheckButton
 var middle_slider: HSlider
-var french_toggle: CheckButton
-var storm_toggle: CheckButton
-var story_toggle: CheckButton
-var story_list: OptionButton
-var severity_slider: HSlider
 var master_slider: HSlider
 var music_slider: HSlider
 var ambience_slider: HSlider
@@ -726,9 +719,7 @@ func build_panel() -> void:
 	max_bottles_slider = add_slider(rows, "Max bottles", MIN_MAX_BOTTLES, MAX_MAX_BOTTLES, 1.0, _on_max_bottles_changed)
 	beacon_toggle = add_switch(rows, "Bottle beacon", _on_beacon_toggled)
 	kraken_toggle = add_switch(rows, "Kraken", _on_kraken_toggled)
-	slayer_toggle = add_switch(rows, "Kraken slayer", _on_slayer_toggled)
 	whirlpool_toggle = add_switch(rows, "Whirlpool", _on_whirlpool_toggled)
-	middle_slider = add_slider(rows, "Middle radius", MIN_MIDDLE, MAX_MIDDLE, 0.1, _on_middle_changed)
 	storm_toggle = add_switch(rows, "Storm", _on_storm_toggled)
 	severity_slider = add_slider(rows, "Storm severity", 1, 4, 1.0, _on_severity_changed)
 	french_toggle = add_switch(rows, "French ship", _on_french_toggled)
@@ -765,9 +756,7 @@ func build_panel() -> void:
 	remember(max_bottles_slider, "max bottles", _on_max_bottles_changed)
 	remember(beacon_toggle, "bottle beacon", _on_beacon_toggled)
 	remember(kraken_toggle, "kraken", _on_kraken_toggled)
-	remember(slayer_toggle, "kraken slayer", _on_slayer_toggled)
 	remember(whirlpool_toggle, "whirlpool", _on_whirlpool_toggled)
-	remember(middle_slider, "middle radius", _on_middle_changed)
 	remember(storm_toggle, "storm", _on_storm_toggled)
 	remember(severity_slider, "storm severity", _on_severity_changed)
 	remember(french_toggle, "french ship", _on_french_toggled)

@@ -129,5 +129,3 @@ func make_half(player: int) -> SubViewportContainer:
 	if is_instance_valid(wind):
 		view.add_child(WindScript.WindSock.new(wind, player, true))
 	return container
-
-

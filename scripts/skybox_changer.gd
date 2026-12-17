@@ -115,10 +115,6 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if environment == null or sky_material == null:
 		return
-	if original_sky:
-		original_sky.sky_material = original_sky_material
-	environment.sky = original_sky
-	environment.background_mode = original_background_mode
 
 
 # Sends brightness and tint to the shader (also called by their setters, so
