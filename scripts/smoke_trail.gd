@@ -3,11 +3,10 @@ extends GPUParticles3D
 ## behind it, which grow and fade away.
 ##
 ## HOW TO USE
-##   From the code that fires the ball:   SmokeTrail.attach(ball)
-##   (boat.gd does this in fire_cannon). The trail is its own node in the
-##   scene; it follows the ball while it flies. When the ball is gone (it hit
-##   something, splashed, or timed out) the trail stops making new puffs,
-##   lets the last ones fade, then deletes itself.
+##   preload this script and call attach(ball) right after adding the ball to
+##   the scene (boat.gd's fire_cannon does). The trail follows the ball; once
+##   the ball is gone or sinking it stops puffing, lets the last puffs fade,
+##   then deletes itself.
 
 # --- Look (change these to taste) --------------------------------------------
 ## Puffs made per second.
@@ -21,14 +20,18 @@ const PUFF_END_SIZE := 0.7
 const SMOKE_COLOR := Color(0.85, 0.85, 0.85)
 const SMOKE_OPACITY := 0.3
 
+# Every trail looks the same, so they share one particle material and puff
+# mesh, built on first use (saves rebuilding textures on every shot).
+static var shared_process_material: ParticleProcessMaterial
+static var shared_puff_mesh: QuadMesh
+
 # The ball this trail follows, and whether we are still following it.
 # (A deleted ball can compare equal to null, so a separate flag is safer.)
 var target: Node3D = null
 var following := false
 
 
-## Makes a trail and sets it following `ball`. Call it right after the ball
-## has been added to the scene.
+## Makes a trail and sets it following `ball`.
 static func attach(ball: Node3D) -> void:
 	var trail := new()
 	ball.get_parent().add_child(trail)
@@ -46,31 +49,37 @@ func follow(ball: Node3D) -> void:
 func _process(_delta: float) -> void:
 	if not following:
 		return
-	# (A ball that has hit the sea and is sinking, cannonball.gd, makes no
-	# more smoke.)
+	# A ball sinking in the sea (cannonball.gd) makes no more smoke.
 	if is_instance_valid(target) and target.is_inside_tree() and not target.get("sinking"):
 		global_position = target.global_position
 	else:
-		# The ball is gone: stop making puffs, let the last ones fade, then clean up.
+		# The ball is gone: stop puffing, let the last puffs fade, then clean up.
 		following = false
 		target = null
 		emitting = false
 		get_tree().create_timer(PUFF_LIFETIME + 0.2).timeout.connect(queue_free)
 
 
-# Builds the particle system in code: what each puff looks like and how it moves.
 func setup_particles() -> void:
 	amount = int(PUFFS_PER_SECOND * PUFF_LIFETIME)
 	lifetime = PUFF_LIFETIME
-	# Make puffs every frame, evenly spaced. (The default of 30 batches a few
-	# at a time, which made the trail's brightness lumpy.)
+	# Puffs every frame, evenly spaced. (The default of 30 fps batched them,
+	# which made the trail's brightness lumpy.)
 	fixed_fps = 0
-	# Puffs are left where they were made, not carried along with the ball.
+	# Puffs stay where they were made, not carried along with the ball.
 	local_coords = false
-	# Smoke can drift far from the trail node, so never hide it for being "off screen".
+	# Smoke drifts far from the node, so never cull it as "off screen".
 	visibility_aabb = AABB(Vector3(-40, -40, -40), Vector3(80, 80, 80))
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if shared_process_material == null:
+		shared_process_material = make_process_material()
+		shared_puff_mesh = make_puff_mesh()
+	process_material = shared_process_material
+	draw_pass_1 = shared_puff_mesh
 
+
+# How each puff moves, grows and fades.
+static func make_process_material() -> ParticleProcessMaterial:
 	var process := ParticleProcessMaterial.new()
 	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 	process.emission_sphere_radius = 0.05
@@ -85,16 +94,15 @@ func setup_particles() -> void:
 	process.angle_max = 360.0
 	process.scale_min = PUFF_START_SIZE
 	process.scale_max = PUFF_START_SIZE * 1.3
-	# Grow over the puff's life: 1x at the start, up to the end size.
+	# Grow from 1x to the end size over the puff's life.
 	var grow := Curve.new()
 	grow.add_point(Vector2(0.0, 1.0))
 	grow.add_point(Vector2(1.0, PUFF_END_SIZE / PUFF_START_SIZE))
 	var grow_texture := CurveTexture.new()
 	grow_texture.curve = grow
 	process.scale_curve = grow_texture
-	# Fade: each puff starts at full strength right behind the ball (so the
-	# trail is the same brightness all the way up to the ball), then thins out
-	# smoothly to nothing.
+	# Full strength right behind the ball (so the trail is even all the way
+	# up to it), then thinning smoothly to nothing.
 	var fade := Gradient.new()
 	fade.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
 	fade.colors = PackedColorArray([
@@ -102,10 +110,11 @@ func setup_particles() -> void:
 	var fade_texture := GradientTexture1D.new()
 	fade_texture.gradient = fade
 	process.color_ramp = fade_texture
-	process_material = process
+	return process
 
-	# Each puff is a flat square that always faces the camera, with a soft
-	# round blob drawn on it (white in the middle, see-through at the edge).
+
+# Each puff: a camera-facing square with a soft round blob on it.
+static func make_puff_mesh() -> QuadMesh:
 	var blob := Gradient.new()
 	blob.offsets = PackedFloat32Array([0.0, 1.0])
 	blob.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
@@ -129,4 +138,4 @@ func setup_particles() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
 	quad.material = material
-	draw_pass_1 = quad
+	return quad

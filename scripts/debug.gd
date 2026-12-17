@@ -1,113 +1,49 @@
 extends CanvasLayer
-## Debug mode: a small panel for testing, opened and closed with the 1 key.
+## Debug panel for testing. Press 1 to open or close it, then use the mouse:
+## its controls never take the keyboard, so both players keep sailing.
+## Each time it opens it reads the game's current settings.
 ##
-## WHAT'S ON IT
-##   Every on/off switch below starts OFF (except Bottles, which starts ON);
-##   turn on what you want to test.
+## CONTROLS (switches start off, except Bottles)
+##   Split screen     both players side by side (split_screen.gd). Kept through
+##                    Restart; greyed out in a 1 player game.
+##   Computer         the computer ship's personality (computer_captain.gd);
+##                    "from file" uses ships/computer.txt. Greyed out with 2 players.
+##   Story mode       plays the picked story (story.gd). On: from the top. Off:
+##                    stops where it is. Kept through Restart, which starts it over.
+##   Story            which story: every .txt file in stories/ ("normal" at first).
+##   Wind             wind on or off (wind.gd). Off = full speed every way.
+##   Wind speed       wind strength: 100% normal, 0% flat calm, 200% gale.
+##   Cannon knockback sideways shove per shot, for every ship (boat.gd).
+##   Bottles          message bottles drop in now and then (bottle_spawner.gd).
+##   Bottle time      average seconds between bottles.
+##   Max bottles      most bottles at sea at once (1 to 10).
+##   Bottle beacon    the bottles' coloured beams of light (bottle.gd).
+##   Kraken           the kraken (kraken.gd). Off pauses its countdown.
+##   Kraken slayer    red sails for whoever lands the last blow on a tentacle.
+##   Whirlpool        the whirlpool (whirlpool.gd).
+##   Middle radius    how near its middle a ship is dragged under (0.5 to 4).
+##   Storm            a storm that builds a stage every 12 s (storm.gd).
+##   Storm severity   how far it builds: 1 rain, 2 winds, 3 lightning, 4 waterspouts.
+##   French ship      a third ship the computer sails (french_ship_spawner.gd).
+##   The Kraken and French ship switch themselves off when beaten or sunk;
+##   the panel follows.
 ##
-##   Split screen : both players on one display, side by side, each with a
-##                 camera chasing their own ship (split_screen.gd). It
-##                 stays on through Restart (so does Story mode).
-##                 Greyed out in a 1 player game (game_mode.gd).
-##   Computer    : the personality of the ship the computer sails in a 1
-##                 player game (computer_captain.gd): aggressive (hunts you),
-##                 friendly (sails beside you, fights back only when hit) or
-##                 explorer (roams and picks up bottles, fights back only
-##                 when hit). "from file" uses the one in ships/computer.txt.
-##                 A change takes effect at once and is saved for next time
-##                 (GameMode.save_setting).
-##                 Greyed out in a 2 player game.
-##   Story mode  : plays the story picked below (story.gd): a list of
-##                 plain-English lines that switch these settings on and off
-##                 over time. On: starts it from the top. Off: stops it where it is
-##                 (what it switched on stays on). Like Split screen, it
-##                 stays on through Restart, which starts it over.
-##   Story       : which story Story mode plays: every .txt file in the
-##                 stories/ folder, by name ("normal" at the start). Picking
-##                 another while Story mode is on starts that one from the
-##                 top. Kept through Restart.
-##   Wind        : switches the wind on and off (see wind.gd). Off = ships
-##                 sail at full speed in every direction, no sideways drift.
-##   Wind speed  : how strong the wind is ("Strength" in wind.gd), shown as a
-##                 percentage. 100% is normal; 0% is a flat calm (ships make
-##                 only their own half speed); 200% is a gale (the wind's
-##                 half counts double: up to one and a half times as fast).
-##   Cannon knockback : how hard each shot shoves the firing ship sideways
-##                 ("Recoil Kick" in boat.gd), for every ship. 0 = none;
-##                 the game starts at 2.5.
-##   Bottles     : messages in bottles on or off (bottle_spawner.gd); ON at
-##                 the start. On = a bottle drops in at random times, about
-##                 every "Bottle time" seconds, up to "Max
-##                 bottles" in the sea at once (then the next waits until one
-##                 is picked up). Off = no new ones; any out there stay.
-##   Bottle time : average seconds between bottles (each gap is random, half
-##                 to one and a half times this). Changing it takes effect
-##                 straight away; 30 at the start.
-##   Max bottles : the most bottles in the sea at once, 1 to 10; 3 at the
-##                 start. Lowering it doesn't remove bottles already out
-##                 there; new ones just wait until there's room.
-##   Bottle beacon : the bottles' beams of light and glow (in each bottle's
-##                 colour: red heal, blue speed, yellow shield), on or off
-##                 (bottle.gd). Changes the ones already out there too.
-##   Kraken      : the kraken on or off (kraken.gd). Off pauses its countdown
-##                 and sends any tentacle that's up back under; on carries
-##                 the countdown on from where it paused. Beating a tentacle
-##                 switches it off by itself, and this switch follows.
-##   Kraken slayer : on = the ship that deals a kraken tentacle its last
-##                 blow (a shot or a ram) gets red sails ("Slayer Sails" in
-##                 kraken.gd).
-##                 Off = no reward, and any red sails go back to normal.
-##   Whirlpool   : the whirlpool on or off (whirlpool.gd). On: it appears in
-##                 open water away from the ships and drags things round.
-##                 Off: it fades away.
-##   French ship : a third ship the computer sails (french_ship.gd, brought
-##                 in by french_ship_spawner.gd). On: it appears away from
-##                 the players flying French colours and cruises about,
-##                 ignoring them; 30 seconds later it hoists the Jolly Roger
-##                 and hunts the nearest player. It takes 10 hits to sink.
-##                 Off: it's removed. Once it sinks it switches itself off,
-##                 and this switch follows.
-##   Storm       : a storm on or off (storm.gd). On: it builds up a stage
-##                 every 12 seconds, as far as "Storm severity": clouds and
-##                 rain, then swirling winds (it takes over the wind), then
-##                 lightning (now and then hitting a ship for 1 hit), then
-##                 waterspouts (a caught ship is thrown across the sea and
-##                 takes 1 hit). Off: the sky clears and the wind goes back.
-##   Storm severity : how far the storm builds, 1 (clouds and rain) to 4
-##                 (waterspouts); 4 at the start. Lowering it calms the storm
-##                 down to that stage straight away.
-##   Middle radius : how close to the whirlpool's middle a ship must be to
-##                 be dragged under and damaged ("Middle Radius" in
-##                 whirlpool.gd), 0.5 to 4; 1.5 at the start.
-##
-## Use the mouse on the panel. Its controls never take the keyboard, so both
-## players keep sailing while it's open (the arrow keys included). Each time it opens, it
-## reads the game's current settings, so it always shows what's in play.
 ## SAVED BETWEEN LAUNCHES
-##   Every switch and slider you change here is saved (GameMode.save_setting)
-##   and put back as each battle starts: after Restart, and the next time
-##   the game is launched. Split screen isn't (the start menu decides it).
-##   Changes a story makes aren't saved, and neither are switches that flip
-##   themselves (the kraken when beaten, the French ship when it sinks).
+##   Every switch and slider changed here is saved (GameMode.save_setting)
+##   and put back as each battle starts. Not saved: Split screen (the start
+##   menu decides it), changes a story makes, and switches that flip themselves.
 ##
-## THE 1 KEY AND THE EXIT COMBO
-##   Holding 1 and 2 together quits the game (exit.gd). Pressing 1 with 2
-##   already held is left to that, so it doesn't open this panel.
+## The 1 key is ignored while 2 is held: 1 + 2 is the quit combo (exit.gd).
 ##
 ## HOW TO USE
-##   Add a CanvasLayer node to the main scene and put this script on it.
-##
-## ADDING A CONTROL
-##   1. A variable for it under "The controls" below.
-##   2. A line in build_panel() using add_switch(), add_slider() or
-##      add_choice() (a drop-down list).
-##   3. Its handler under "What each control does".
-##   4. A few lines in refresh() so it shows the game's current value.
-##   5. A line in the list at the top of this file.
+##   Put this script on a CanvasLayer in the main scene.
+##   To add a control: a variable under "The controls", a line in build_panel()
+##   (add_switch, add_slider or add_choice), its handler, a few lines in
+##   refresh(), and a line in the list above.
 
 ## The key that opens and closes the panel (the 1 on the top row).
 const TOGGLE_KEY := KEY_1
-# The storm's script, for the names of its stages.
+# For the names of the storm's stages.
 const StormScript := preload("res://scripts/storm.gd")
 
 # Slider ranges.
@@ -162,16 +98,14 @@ func _ready() -> void:
 	add_to_group("debug")  # how story mode (story.gd) finds the panel
 	build_panel()
 	panel.hide()
-	# Split screen stays on through Restart: put it back once the rest of the
-	# reloaded scene (the ships especially) has set itself up.
+	# Split screen stays on through Restart: put it back once the ships are set up.
 	if SplitScreen.remembered and GameMode.players == 2:
 		SplitScreen.set_on.call_deferred(get_tree(), true)
 	restore_saved()
 
 
-# While the panel is open, keep the Kraken and French ship switches in step
-# with the game: each switches itself off (the kraken when a tentacle is
-# beaten, the French ship when it sinks).
+# While open, keep the Kraken and French ship switches in step: each can
+# switch itself off (a beaten tentacle, a sunk ship).
 func _process(_delta: float) -> void:
 	if not panel.visible:
 		return
@@ -200,8 +134,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # =============================================================================
 # FINDING WHAT THE CONTROLS CHANGE
-# Each part of the game is found by its group, so this panel works even if
-# some of them are missing from the scene (their controls are greyed out).
+# Found by group, so a part missing from the scene just greys out its controls.
 # =============================================================================
 
 func find_wind() -> Node:
@@ -226,17 +159,15 @@ func find_french() -> Node:
 	return get_tree().get_first_node_in_group("french_ship_spawner")  # french_ship_spawner.gd
 
 
-# Makes the controls match the game as it is right now (run each time the
-# panel opens). set_..._no_signal changes a control without setting anything
-# in the game.
+# Makes the controls match the game (runs each time the panel opens).
+# set_..._no_signal changes a control without touching the game.
 func refresh() -> void:
 	split_toggle.set_pressed_no_signal(SplitScreen.is_on(get_tree()))
 	split_toggle.disabled = GameMode.players == 1  # only one ship to show
 
 	var captain := GameMode.computer_captain(get_tree())
 	computer_list.disabled = captain == null
-	# The first item is the ship file's own choice; the rest are the
-	# personalities, in order.
+	# Item 0 is the ship file's choice; the rest are the personalities in order.
 	var from_file: String = ComputerCaptain.read_ship_file().get("personality", "aggressive")
 	computer_list.set_item_text(0, "from file (%s)" % from_file)
 	computer_list.select(ComputerCaptain.PERSONALITIES.find(GameMode.computer_personality) + 1)
@@ -482,10 +413,8 @@ func _on_french_toggled(on: bool) -> void:
 # SAVED BETWEEN LAUNCHES
 # =============================================================================
 
-# Marks `control` as one whose setting is saved: each time you change it on
-# the panel, its new value goes into the settings file under `key`
-# (GameMode.save_setting). Changes a story makes call the handlers directly,
-# not the controls, so they're never saved.
+# Saves `control`'s value under `key` whenever it's changed on the panel.
+# Stories call the handlers directly, not the controls, so they're never saved.
 func remember(control: Control, key: String, handler: Callable) -> void:
 	saved_controls[control] = [key, handler]
 	var save := func(value: Variant) -> void: GameMode.save_setting("debug", key, value)
@@ -495,11 +424,9 @@ func remember(control: Control, key: String, handler: Callable) -> void:
 		control.value_changed.connect(save)
 
 
-# Puts back every saved setting, as if it had just been changed on the
-# panel. Runs as each battle starts (including after Restart). Waits two
-# physics frames first, like game_mode.gd, so the sea's rocks and islands are
-# in place for anything that needs open water (the French ship, the
-# whirlpool).
+# Puts back every saved setting as each battle starts. Waits two physics
+# frames first so the rocks and islands are in place for anything that needs
+# open water (the French ship, the whirlpool).
 func restore_saved() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -514,8 +441,8 @@ func restore_saved() -> void:
 # BUILDING THE PANEL
 # =============================================================================
 
-# Builds the panel in code: a box in the top-left corner holding a title
-# and then one row per control, top to bottom.
+# Builds the panel in code: a box in the top-left corner, a title, then one
+# row per control.
 func build_panel() -> void:
 	panel = PanelContainer.new()
 	panel.position = PANEL_POSITION
@@ -526,8 +453,7 @@ func build_panel() -> void:
 		margin.add_theme_constant_override("margin_" + side, PADDING)
 	panel.add_child(margin)
 
-	# The rows scroll (mouse wheel, or drag the bar) when the panel is taller
-	# than the window.
+	# The rows scroll when the panel is taller than the window.
 	scroller = ScrollContainer.new()
 	scroller.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	margin.add_child(scroller)
@@ -582,8 +508,7 @@ func build_panel() -> void:
 	remember(french_toggle, "french ship", _on_french_toggled)
 
 
-# Makes the panel as tall as its rows, but no taller than the window
-# (then its rows scroll).
+# Makes the panel as tall as its rows, but no taller than the window.
 func fit_to_window() -> void:
 	var room := get_viewport().get_visible_rect().size.y - PANEL_POSITION.y * 2.0 - PADDING * 2.0
 	var rows := scroller.get_child(0) as Control
@@ -594,8 +519,7 @@ func fit_to_window() -> void:
 	panel.reset_size()
 
 
-# Adds an on/off switch labelled `text`; `on_toggled(on)` runs when it's
-# flipped.
+# Adds an on/off switch; `on_toggled(on)` runs when it's flipped.
 func add_switch(rows: VBoxContainer, text: String, on_toggled: Callable) -> CheckButton:
 	var switch := CheckButton.new()
 	switch.text = text
@@ -605,8 +529,7 @@ func add_switch(rows: VBoxContainer, text: String, on_toggled: Callable) -> Chec
 	return switch
 
 
-# Adds a row: a label and a drop-down list (its items are filled in by
-# refresh). `on_picked(index)` runs when an item is picked.
+# Adds a label and a drop-down list; `on_picked(index)` runs on a pick.
 func add_choice(rows: VBoxContainer, text: String, on_picked: Callable) -> OptionButton:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", ROW_GAP)
@@ -622,8 +545,7 @@ func add_choice(rows: VBoxContainer, text: String, on_picked: Callable) -> Optio
 	return list
 
 
-# Adds a row: a label, a slider from `low` to `high` in steps of `step`,
-# and the slider's number after it (set with show_number).
+# Adds a label, a slider and the number after it (see show_number);
 # `on_changed(value)` runs when the slider moves.
 func add_slider(rows: VBoxContainer, text: String, low: float, high: float, step: float, on_changed: Callable) -> HSlider:
 	var row := HBoxContainer.new()

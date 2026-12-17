@@ -1,98 +1,60 @@
 class_name ComputerCaptain
 extends Node
-## The computer's captain: sails a ship instead of a player. Put it on a
-## ship (boat.gd) as a child and set the ship's `captain` to it; the ship
-## then asks the captain for its controls instead of reading the keys.
+## The computer's captain: sails a ship instead of a player.
 ##
-## WHO USES IT
-##   - Player 2's ship in a one player game (game_mode.gd adds it, set up
-##     from the ship file, see SHIP FILE below).
-##   - The French ship (french_ship.gd): peaceful at first, then aggressive
-##     once it hoists the Jolly Roger.
+## HOW TO USE
+##   Add it as a child of a ship (boat.gd) and set the ship's `captain` to it.
+##   boat.gd then reads throttle_wish, steer_wish and fire_wish instead of
+##   the keys, so the ship obeys the same rules as a player's (wind, reloads,
+##   running aground). game_mode.gd uses it for Player 2 in a one player game
+##   (set up from ships/computer.txt, see read_ship_file()); french_ship.gd
+##   uses it for the French ship.
 ##
 ## PERSONALITIES
-##   aggressive : comes straight for the nearest enemy and fights it
-##                side-on, firing broadsides. Never stops.
-##   friendly   : sails along beside you, matching your course and speed,
-##                and never fires first. Hit it and it fights back for
-##                "Grudge Time" seconds, then calms down again.
-##   explorer   : roams the sea from place to place and goes after any
-##                bottle it sees. Leaves you alone unless you hit it: then
-##                it fights back for "Grudge Time" seconds, like friendly.
-##   On top of that, while `peaceful` is true it only cruises about and
-##   never fires or fights back, whatever happens (the French ship before
-##   it hoists the Jolly Roger).
+##   aggressive : hunts the nearest enemy and fights it side-on with broadsides.
+##   friendly   : sails beside you, never fires first. Hit it and it fights
+##                back for "Grudge Time" seconds.
+##   explorer   : roams the sea and chases bottles. Fights back like friendly.
+##   While `peaceful` is true it only cruises and never fires, whatever happens.
 ##
-## SHIP FILE
-##   ships/computer.txt sets up the computer's ship in a one player game:
-##   its top speed, cannon power, colour and personality. read_ship_file()
-##   reads it; game_mode.gd applies it. The debug panel's "Computer" list
-##   changes the personality during a battle (GameMode.computer_personality).
+## TARGETS
+##   It fights whatever damaged it last (the ship's last_attacker: a ship or a
+##   kraken tentacle), else the nearest enemy: a player's ship or a pirate.
+##   Damage with nobody behind it (lightning, waterspouts) changes nothing.
 ##
-## HOW IT SAILS
-##   boat.gd asks read_throttle(), read_steer() and wants_to_fire() for its
-##   controls. With a captain, those answer from three "wishes" that think()
-##   works out every physics tick, just before the ship moves:
-##     throttle_wish : how much sail to set (-1 astern .. 1 full ahead)
-##     steer_wish    : which way to turn (1 hard left .. -1 hard right)
-##     fire_wish     : "fire_left", "fire_right", or "" for hold fire
-##   So the ship obeys exactly the same rules as a player's: it can't sail
-##   into the wind, it reloads, it runs aground.
-##
-## WHO IT FIGHTS
-##   Whoever or whatever damaged it most recently, if it can: a ship that
-##   shot or rammed it, or a kraken tentacle that struck it (the ship's
-##   last_attacker, see boat.gd). Damage with nobody behind it (lightning,
-##   a waterspout, the whirlpool) doesn't change its target. If it hasn't
-##   been damaged yet, or its attacker has sunk or gone, it picks the
-##   nearest enemy: a player's ship, or a ship that has turned pirate.
-##   An aggressive captain switches to its latest attacker straight away;
-##   a friendly or explorer one fights back against it for "Grudge Time".
-##
-## HOW IT FIGHTS
-##   Far from its target, it sails straight at it. Within "Broadside Range"
-##   it turns side-on so the cannons point at it, and fires the side it's on
-##   whenever it's within "Aim Angle" of straight out of that side. It aims
-##   a little ahead of a moving target ("Lead Time").
-##   Wind: if the wind won't let it sail the course it wants (too close to
-##     where the wind blows from), it takes the nearest course that it will,
-##     zigzagging upwind like a player has to (sailable()).
-##   Stuck (barely moving for "Stuck Time": against a rock, the beach,
-##     another ship, or pointing into the wind): back off for a moment, then
-##     sail off at an angle for a few seconds before trying again.
+## FIGHTING
+##   Far off it sails straight at the target; within "Broadside Range" it turns
+##   side-on and fires when the target is within "Aim Angle" of abeam, aiming
+##   "Lead Time" ahead. If the wind won't allow a course it tacks (sailable()).
+##   Stuck for "Stuck Time", it backs off, then sails off at an angle a while.
 
 const PERSONALITIES := ["aggressive", "friendly", "explorer"]
 ## Where the computer's ship is set up for a one player game.
 const SHIP_FILE := "res://ships/computer.txt"
 
-## How it behaves: "aggressive", "friendly" or "explorer" (see above).
+## How it behaves (see PERSONALITIES above).
 @export_enum("aggressive", "friendly", "explorer") var personality := "aggressive"
 
 @export_group("Sailing")
-## How much sail it sets while cruising (0..1). Less than full, so it
-## looks like it's in no hurry.
+## Sail set while cruising (0..1): less than full, so it's in no hurry.
 @export_range(0.0, 1.0) var cruise_throttle := 0.6
-## How much sail it sets while circling its target, side-on.
+## Sail set while circling its target, side-on.
 @export_range(0.0, 1.0) var attack_throttle := 0.6
-## Barely moving for this many seconds counts as stuck.
+## Seconds of barely moving that count as stuck.
 @export var stuck_time := 2.0
-## Cruising waypoints are picked within this distance of the middle of the
-## sea: anywhere, keeping off the walls (see sea.gd).
+## Cruising waypoints are picked within this distance of the middle of the sea.
 @export var wander_extent := Sea.SPOT_EXTENT
 
 @export_group("Fighting")
-## Within this distance of its target it turns side-on and fights; farther
-## away it sails straight at it.
+## Within this distance it turns side-on to fight; farther, it sails straight at the target.
 @export var broadside_range := 4.5
-## Closer than this it turns away a little, so it doesn't just ram.
+## Closer than this it veers away a little, so it doesn't just ram.
 @export var too_close := 2.5
 ## It only fires at a target closer than this (about a cannonball's reach).
 @export var fire_range := 6.5
-## How far off straight out of the side (degrees) a target may be and still
-## be fired at.
+## How far (degrees) off straight out of the side a target can be and still be fired at.
 @export_range(0.0, 90.0) var aim_angle := 20.0
-## Seconds ahead it aims at a moving target (where it will be, not where
-## it is).
+## Seconds ahead it aims at a moving target.
 @export var lead_time := 0.5
 
 @export_group("Personality")
@@ -103,54 +65,50 @@ const SHIP_FILE := "res://ships/computer.txt"
 ## Friendly: how far from your ship it likes to sail.
 @export var escort_distance := 5.0
 
-# A waypoint this close counts as reached.
+# Waypoints: this close counts as arrived; new ones are at least
+# MIN_WAYPOINT_DISTANCE away and need WAYPOINT_CLEARANCE of open water.
 const ARRIVED := 2.0
-# New waypoints are at least this far away, so it actually goes somewhere.
 const MIN_WAYPOINT_DISTANCE := 8.0
-# Room a waypoint needs around it (see Sea.has_room).
 const WAYPOINT_CLEARANCE := 2.5
 const WAYPOINT_TRIES := 30
-# Slower than this (units per second), while trying to sail, counts as stuck.
+# Slower than this (units/s) while trying to sail counts as stuck.
 const STUCK_SPEED := 0.4
-# Getting unstuck: back off for BACK_OFF_TIME, then sail at TACK_ANGLE off
-# the course it wanted until TACK_TIME is up.
+# Getting unstuck: back off for BACK_OFF_TIME, then sail TACK_ANGLE off
+# course until TACK_TIME is up.
 const TACK_TIME := 3.5
 const BACK_OFF_TIME := 1.0
 const TACK_ANGLE := deg_to_rad(70.0)
-# Turning: a course this far off (radians) or more gets full rudder; less
-# gets less, so it eases onto its course instead of wobbling past it.
+# Courses this far off (radians) or more get full rudder; less gets less,
+# so it eases onto its course instead of wobbling past it.
 const FULL_RUDDER_ANGLE := 0.4
-# Facing more than this far away from its course, it eases off the sail so
-# it turns in a tighter circle.
+# Facing more than SHARP_TURN away from its course, it eases off the sail
+# to turn in a tighter circle.
 const SHARP_TURN := deg_to_rad(90.0)
 const SHARP_TURN_THROTTLE := 0.3
-# Wind: a course at least this fast, compared with the best course, counts
-# as sailable (see sailable()). Straight into the wind a ship makes half
-# speed, so it'd rather zigzag than crawl straight there. Two side-on
-# courses within SAME_WIND of each other count as just as good.
+# Wind (see sailable()): a course at least GOOD_ENOUGH_WIND as fast as the
+# best one is sailable. Into the wind a ship makes half speed, so it would
+# rather zigzag than crawl. Side-on courses within SAME_WIND count as equal.
 const GOOD_ENOUGH_WIND := 0.7
 const SAME_WIND := 0.15
 
 ## While true it only cruises: never fires, never fights back.
 var peaceful := false
-# The ship it sails (its parent, a boat.gd).
-var ship: Node3D = null
-# The ship it's fighting, or null.
-var target: Node3D = null
-# Where it's cruising to.
-var waypoint := Vector3.ZERO
-# What it wants to do this tick (see HOW IT SAILS above).
+var ship: Node3D = null  # the ship it sails (its parent)
+var target: Node3D = null  # what it's fighting, or null
+var waypoint := Vector3.ZERO  # where it's cruising to
+# This tick's controls, read by boat.gd: throttle -1 (astern) .. 1,
+# steer 1 (hard left) .. -1 (hard right), fire "fire_left", "fire_right" or "".
 var throttle_wish := 0.0
 var steer_wish := 0.0
 var fire_wish := ""
-# Getting unstuck: seconds it's been stuck, seconds of tacking left, and
-# which way it turns off (1 = left, -1 = right; swaps each time).
+# Getting unstuck: seconds stuck so far, seconds of tacking left, and which
+# way it turns off (1 = left, -1 = right; swaps each time).
 var stuck_timer := 0.0
 var tack_left := 0.0
 var tack_side := 1.0
 # Friendly and explorer: seconds left of fighting back after being hit.
 var grudge_left := 0.0
-# The ship's hits last tick, to notice new ones.
+# The ship's hit count last tick, to notice new hits.
 var hits_before := 0
 
 
@@ -179,7 +137,6 @@ func _physics_process(delta: float) -> void:
 func think(delta: float) -> void:
 	notice_hits(delta)
 
-	# The course it wants, from its personality.
 	var course: Vector3
 	if wants_a_fight():
 		if not is_still_a_target(target):
@@ -194,7 +151,6 @@ func think(delta: float) -> void:
 	else:
 		course = cruise()  # aggressive with nobody left to fight
 
-	# The wind may not allow that course: take the nearest one it does.
 	course = sailable(course)
 
 	# Getting unstuck overrides that for a while.
@@ -207,7 +163,7 @@ func think(delta: float) -> void:
 		else:
 			throttle_wish = 1.0
 
-	# Turn toward the course; ease off the sail if it's far behind us.
+	# Steer toward the course, easing off the sail for a sharp turn.
 	var off_course := flat(-ship.global_transform.basis.z).signed_angle_to(course, Vector3.UP)
 	steer_wish = clampf(off_course / FULL_RUDDER_ANGLE, -1.0, 1.0)
 	if absf(off_course) > SHARP_TURN and throttle_wish > 0.0:
@@ -222,9 +178,8 @@ func wants_a_fight() -> bool:
 	return personality == "aggressive" or grudge_left > 0.0
 
 
-# A new hit turns it on whoever did it (the ship's last_attacker), if that's
-# something it can fight. Friendly and explorer: it also starts (or
-# restarts) a grudge, so it fights back for a while.
+# A new hit turns it on whoever did it (the ship's last_attacker), if it can
+# be fought, and (unless aggressive) starts or restarts the grudge.
 func notice_hits(delta: float) -> void:
 	grudge_left = maxf(grudge_left - delta, 0.0)
 	if ship.hits > hits_before and not peaceful:
@@ -237,8 +192,10 @@ func notice_hits(delta: float) -> void:
 	hits_before = ship.hits  # repairs lower it, which isn't a hit
 
 
+# cruise(), escort(), explore() and hunt() each set throttle_wish and return
+# the course they want (a flat direction).
+
 # Cruising: head for the waypoint, picking a new one on arrival.
-# Returns the course (a flat direction).
 func cruise() -> Vector3:
 	if Sea.flat_distance(ship.global_position, waypoint) < ARRIVED:
 		pick_waypoint()
@@ -247,7 +204,7 @@ func cruise() -> Vector3:
 
 
 # Friendly: sail beside the nearest player's ship, the same way and about
-# as fast, "Escort Distance" away. Returns the course.
+# as fast, "Escort Distance" away.
 func escort() -> Vector3:
 	var friend := nearest_player()
 	if friend == null:
@@ -261,15 +218,13 @@ func escort() -> Vector3:
 	if distance < escort_distance * 0.6:
 		throttle_wish = 0.5
 		return flat(heading - to_friend)  # too close: ease away, same way
-	# Alongside: the same course, drifting in or out to the right distance,
-	# and the same speed (a little more if it's falling behind).
+	# Alongside: same course and speed, drifting toward the right distance.
 	var gap := distance - escort_distance
 	throttle_wish = clampf(friend.speed / ship.move_speed + gap * 0.1, 0.0, 1.0)
 	return flat(heading + to_friend * gap * 0.2)
 
 
 # Explorer: go after the nearest bottle in sight, otherwise roam the sea.
-# Returns the course.
 func explore() -> Vector3:
 	var bottle := nearest_bottle()
 	if bottle:
@@ -279,10 +234,11 @@ func explore() -> Vector3:
 
 
 # Fighting: close in on the target, then fight side-on. Also decides
-# whether to fire. Returns the course (a flat direction).
+# whether to fire.
 func hunt() -> Vector3:
-	# Aim where the target will be, not where it is.
-	var moving: Vector3 = target.get("velocity") if target.get("velocity") != null else Vector3.ZERO
+	# Aim where the target will be. Tentacles have no velocity.
+	var target_velocity = target.get("velocity")
+	var moving: Vector3 = target_velocity if target_velocity != null else Vector3.ZERO
 	var aim: Vector3 = target.global_position + moving * lead_time
 	var toward := flat(aim - ship.global_position)
 	var distance := Sea.flat_distance(ship.global_position, aim)
@@ -292,9 +248,8 @@ func hunt() -> Vector3:
 		throttle_wish = 1.0
 		return toward  # far away: sail straight at it
 
-	# Close: side-on to it. Of the two side-on courses, take the one the
-	# wind fills the sails better on; if that's about the same, the one
-	# nearer where we're already facing, so we don't turn right round.
+	# Close: go side-on. Pick the side-on course with the better wind, or if
+	# that's about equal, the one nearer our heading so we don't turn round.
 	var side_on := toward.cross(Vector3.UP)
 	var other_power: float = ship.speed_with_wind(-side_on) - ship.speed_with_wind(side_on)
 	if other_power > SAME_WIND or (other_power > -SAME_WIND \
@@ -309,7 +264,7 @@ func hunt() -> Vector3:
 
 
 # Fires the side the target is on if it's in range and near enough to
-# straight out of that side. (boat.gd still makes each side reload.)
+# abeam. (boat.gd still makes each side reload.)
 func aim_cannons(toward: Vector3, distance: float) -> void:
 	if distance > fire_range:
 		return
@@ -319,30 +274,40 @@ func aim_cannons(toward: Vector3, distance: float) -> void:
 		fire_wish = "fire_right" if across > 0.0 else "fire_left"
 
 
-# `course`, or if the wind makes that slow (too close to where it blows
-# from), the nearest course either side that's quicker: the
-# ship zigzags upwind ("tacking"), just as a player has to. Without wind
-# (or with the wind off), every course is fine.
+# `course`, or if the wind makes that too slow (too near where it blows
+# from), the nearest course either side that's quick enough: the ship
+# zigzags upwind ("tacking"), just as a player has to.
 func sailable(course: Vector3) -> Vector3:
-	var best_power := 0.0
-	for step in range(0, 360, 15):
-		best_power = maxf(best_power, ship.speed_with_wind(course.rotated(Vector3.UP, deg_to_rad(step))))
-	if best_power <= 0.0:
-		return course  # a flat calm: no course is better than another
-	# Try turning off 15, 30, ... degrees, the side we're already facing first.
+	if not ship.has_wind():
+		return course  # no wind: every course is as fast as any other
+	# Courses to try, nearest first: 0, 15, 30 ... 180 degrees off, the side
+	# it's already facing first. Together they go all the way round, so one
+	# pass over them also finds the best course's speed.
 	var facing_side := signf(course.signed_angle_to(flat(-ship.global_transform.basis.z), Vector3.UP))
 	if facing_side == 0.0:
 		facing_side = 1.0
+	var options: Array[Vector3] = []
+	var speeds: Array[float] = []
+	var best_power := 0.0
 	for step in range(0, 181, 15):
 		for side in [facing_side, -facing_side]:
+			if (step == 0 or step == 180) and side != facing_side:
+				continue  # straight on and straight back have no other side
 			var option := course.rotated(Vector3.UP, deg_to_rad(step) * side)
-			if ship.speed_with_wind(option) >= best_power * GOOD_ENOUGH_WIND:
-				return option
+			var speed: float = ship.speed_with_wind(option)
+			options.append(option)
+			speeds.append(speed)
+			best_power = maxf(best_power, speed)
+	if best_power <= 0.0:
+		return course  # a flat calm: no course is better than another
+	for i in options.size():
+		if speeds[i] >= best_power * GOOD_ENOUGH_WIND:
+			return options[i]
 	return course
 
 
-# Counts how long it's been barely moving while trying to sail, and starts
-# getting unstuck once that's "Stuck Time".
+# Starts getting unstuck after "Stuck Time" of barely moving while trying
+# to sail.
 func watch_for_stuck(delta: float) -> void:
 	if tack_left > 0.0 or absf(throttle_wish) < 0.1 or ship.velocity.length() > STUCK_SPEED:
 		stuck_timer = 0.0
@@ -360,19 +325,17 @@ func watch_for_stuck(delta: float) -> void:
 # THE SHIP FILE
 # =============================================================================
 
-# Reads a ship file (see ships/computer.txt): one setting per line, a name
-# then its value, notes after a # (a # followed by six hex digits is a
-# colour, not a note). Returns the settings it found:
-# {"top speed": float, "cannon power": int, "color": Color,
-#  "personality": String}. Settings missing from the file are left out, and
-# a line it doesn't understand is skipped with a warning.
+# Reads a ship file (see ships/computer.txt): one "name value" per line,
+# notes after a # (but #3080ff is a colour). Returns the settings found:
+# {"top speed": float, "cannon power": int, "color": Color, "personality": String}.
+# Missing settings are left out; lines it can't read are skipped with a warning.
 static func read_ship_file(path: String = SHIP_FILE) -> Dictionary:
 	var settings := {}
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		push_warning("No ship file at %s: the computer's ship keeps its own settings." % path)
 		return settings
-	# A note starts at a # -- unless it's a hex colour like #3080ff.
+	# A note starts at a #, unless it's a hex colour like #3080ff.
 	var note := RegEx.create_from_string("#(?![0-9a-fA-F]{6}([0-9a-fA-F]{2})?\\b).*$")
 	var number := 0
 	while not file.eof_reached():
@@ -434,12 +397,14 @@ func nearest_player() -> Node3D:
 # says yes to; or null.
 func nearest_ship(wanted: Callable) -> Node3D:
 	var nearest: Node3D = null
+	var nearest_distance := INF
 	for other: Node3D in get_tree().get_nodes_in_group("ships"):
-		if other == ship or not is_still_fighting(other) or not wanted.call(other):
+		if not is_still_a_target(other) or not wanted.call(other):
 			continue
-		if nearest == null or Sea.flat_distance(other.global_position, ship.global_position) \
-				< Sea.flat_distance(nearest.global_position, ship.global_position):
+		var distance := Sea.flat_distance(other.global_position, ship.global_position)
+		if distance < nearest_distance:
 			nearest = other
+			nearest_distance = distance
 	return nearest
 
 
@@ -455,19 +420,14 @@ func nearest_bottle() -> Node3D:
 	return nearest
 
 
-# True if `other` can still be fought: a ship still in the battle, or a
-# kraken tentacle that isn't sinking back down or beaten. Never its own ship.
+# True if `other` can still be fought: a ship that isn't sinking, or a
+# kraken tentacle that isn't leaving. Never its own ship.
 func is_still_a_target(other: Node3D) -> bool:
 	if not is_instance_valid(other) or other == ship:
 		return false
 	if other.is_in_group("ships"):
 		return not other.sinking
 	return other.get("state") != null and other.state != "leaving"
-
-
-# True if `other` is still in the battle (not sunk, sinking or removed).
-func is_still_fighting(other: Node3D) -> bool:
-	return is_instance_valid(other) and other.is_in_group("ships") and not other.sinking
 
 
 # `direction` flattened onto the water and made length 1.

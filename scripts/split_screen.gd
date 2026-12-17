@@ -1,35 +1,20 @@
 class_name SplitScreen
 extends CanvasLayer
-## Split screen: both players on one display, side by side. Player 1 gets
-## the left half and Player 2 the right, each with a chase camera behind
-## their own ship (split_camera.gd).
+## Split screen: Player 1 on the left half, Player 2 on the right, each with a
+## chase camera behind their ship (split_camera.gd).
 ##
-## SWITCHING IT ON AND OFF
-##   The debug panel's "Split screen" switch calls SplitScreen.set_on().
-##   Nothing needs adding to the main scene: switching on adds a SplitScreen
-##   node to the running game, switching off removes it, and the battle
-##   carries on either way. It stays on through Restart (debug.gd switches it
-##   back on after the reload) until it's switched off.
+## Each half is a SubViewport onto the same 3D world, with its own camera,
+## wind arrow (turned to match that camera) and player label. The normal
+## camera and wind arrow are switched off meanwhile and put back when split
+## screen is switched off. Other UI (timers, debug panel, buttons) stays
+## drawn over both halves.
 ##
-## WHAT IT DOES
-##   * Builds two windows into the same 3D world ("SubViewports"), one per
-##     half, each with its own camera. Both see the same sea, cannonballs,
-##     splashes, kraken and whirlpool.
-##   * Switches the normal camera (camera_3d.gd) off, so the world isn't
-##     drawn a third time behind the halves.
-##   * Gives each half its own wind arrow (the same arrow wind.gd draws),
-##     turned to match that half's camera, and hides the normal one.
-##   * Labels each half with its player.
-##   The kraken timer, debug panel, Restart message and full screen button
-##   stay where they are, drawn over both halves.
-##   Switching off puts the normal camera and wind arrow back.
-##
-## SINKING
-##   A half keeps watching its ship go down; once the wreck is gone, it
-##   follows the ship that's left (see split_camera.gd).
+## HOW TO USE
+##   Call SplitScreen.set_on(get_tree(), true/false) (the debug panel's
+##   "Split screen" switch does). Nothing goes in the main scene. It stays on
+##   through Restart: debug.gd reads `remembered` and switches it back on.
 
-## Remembered across Restart (a reload resets everything else). debug.gd
-## reads it when the scene starts.
+## Survives Restart (a scene reload resets everything else); read by debug.gd.
 static var remembered := false
 
 # Pixels of black between the two halves.
@@ -39,10 +24,11 @@ const DIVIDER_COLOR := Color.BLACK
 const LABEL_FONT_SIZE := 20
 const LABEL_MARGIN := 12.0
 
-# The wind script, for its arrow (wind.gd's WindArrow class).
+# wind.gd, for its WindArrow class.
 const WindScript := preload("res://scripts/wind.gd")
+const SplitCamera := preload("res://scripts/split_camera.gd")
 
-# What was switched off while split screen is on, to put back afterwards.
+# What was switched off, to put back afterwards.
 var main_camera: Camera3D
 var wind: Node
 var wind_arrow_layer: CanvasLayer
@@ -96,8 +82,7 @@ func hide_normal_view() -> void:
 			if child is CanvasLayer:
 				wind_arrow_layer = child
 				child.visible = false
-		# Also tells the kraken timer there's no arrow in the middle to make
-		# room for, so it sits centred on the divider.
+		# Also lets the kraken timer centre itself on the divider.
 		wind.show_arrow = false
 
 
@@ -136,7 +121,7 @@ func make_half(player: int) -> SubViewportContainer:
 	view.screen_space_aa = get_viewport().screen_space_aa
 	container.add_child(view)
 
-	var camera := preload("res://scripts/split_camera.gd").new() as Camera3D
+	var camera := SplitCamera.new() as Camera3D
 	camera.ship = ship_for(player)
 	view.add_child(camera)
 	camera.current = true  # the camera for this half (each SubViewport has its own)

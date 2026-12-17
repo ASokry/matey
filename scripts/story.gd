@@ -1,64 +1,45 @@
 extends CanvasLayer
-## STORY MODE: plays a story, one line at a time, during a battle. Each line switches
-## something on or off from the debug panel, sets one of its sliders, waits,
-## or shows a message.
+## Story mode: plays a story during a battle, one line at a time. Each line
+## works a debug panel control (debug.gd), waits, or shows a message, so the
+## panel always shows what the story has done.
 ##
 ## ON AND OFF
-##   The debug panel's "Story mode" switch. On: the story starts from the
-##   top. Off: it stops where it is (anything it has already switched on
-##   stays on, including anything waiting to switch off after "for 30";
-##   switch those off on the panel). It stays on through Restart,
-##   which plays it again from the top. GameMode.story remembers it.
+##   The debug panel's "Story mode" switch (GameMode.story). On: plays from
+##   the top. Off: stops where it is; whatever it switched on stays on. It
+##   stays on through Restart, which plays it again from the top.
 ##
-## STORIES AND THEIR NAMES
-##   Each story is a text file in the stories/ folder, and its file name is
-##   its name: stories/normal.txt is the story called "normal". The debug
-##   panel's "Story" list shows every story in that folder; pick one there.
-##   To add a story, add a .txt file to the folder.
+## STORIES
+##   Each story is a .txt file in stories/, named after the file
+##   (stories/normal.txt is "normal"). Pick one in the panel's "Story" list.
 ##
 ## WRITING A STORY
-##   Plain English, one thing per line. Capitals and full stops don't matter.
-##   Anything after a # is a note for people and is skipped.
+##   Plain English, one thing per line; case and full stops don't matter.
+##   Anything after a # is a note and is skipped.
 ##
-##     20                     a number on its own: wait 20 seconds
+##     20                     wait 20 seconds
 ##     wait 20 seconds        the same
-##     storm on               switch something on...
-##     turn off the storm     ...or off ("on" is the default: "storm" alone
-##                            switches it on)
-##     kraken on for 30       on, then off again by itself 30 seconds later
-##                            (the story carries straight on meanwhile)
-##     storm severity 3       set a slider to a number
-##     say Beware the kraken! show a message on screen for a few seconds
-##     repeat                 start the story again from the top
+##     storm on               switch something on ("storm" alone does too)
+##     turn off the storm     ...or off
+##     kraken on for 30       on, then off again 30 seconds later (the story
+##                            carries straight on meanwhile)
+##     storm severity 3       set a slider
+##     say Beware the kraken! show a message for a few seconds
+##     repeat                 start again from the top
 ##
-##   A NUMBER IS ALWAYS SECONDS, except for a slider, where it's the
-##   slider's value (wind speed is a percentage: "wind speed 150").
-##
-##   What it can switch (the debug panel's switches): split screen, wind,
-##   bottles, bottle beacon, kraken, kraken slayer, whirlpool, storm,
-##   french ship.
-##   What it can set (the debug panel's sliders): wind speed (percent),
-##   cannon knockback, bottle time (seconds), max bottles, middle radius,
-##   storm severity (1-4).
-##   Words for on: on, start, begin, enable, add, show, appears, comes.
-##   Words for off: off, stop, end, disable, remove, hide, calms, clears.
-##   Several names work for most things (see SETTINGS below), e.g.
-##   "pirates" for the French ship, "severity" for storm severity.
-##
-##   A line it doesn't understand is skipped, with a warning in Godot's
-##   Output panel saying which line.
-##
-## HOW IT WORKS
-##   It works the debug panel's own controls (debug.gd), so anything the
-##   story does is exactly what you'd get by clicking there, and the panel
-##   shows it when you open it.
+##   A number is seconds, except for a slider, where it's the slider's value
+##   (wind speed is a percentage: "wind speed 150").
+##   Switches: split screen, wind, bottles, bottle beacon, kraken, kraken
+##   slayer, whirlpool, storm, french ship.
+##   Sliders: wind speed, cannon knockback, bottle time, max bottles, middle
+##   radius, storm severity (1-4). Most have other names too (see SETTINGS).
+##   Off words: off, stop, end, disable, remove, hide, calm, clear, leave.
+##   Anything else switches on.
+##   A line it doesn't understand is skipped with a warning in Godot's Output.
 ##
 ## HOW TO USE
-##   Add a CanvasLayer to the main scene and put this script on it. Story
-##   mode is switched on from the debug panel (debug.gd).
-##   For the exported game, the stories must be in the export: Project >
-##   Export > Resources > "Filters to export non-resource files" has
-##   stories/*.txt.
+##   Put this script on a CanvasLayer in the main scene. For exported games,
+##   Project > Export > Resources > "Filters to export non-resource files"
+##   must include stories/*.txt.
 
 ## The folder the stories are in. Which one plays is GameMode.story_name.
 @export_dir var stories_folder := "res://stories"
@@ -69,20 +50,18 @@ extends CanvasLayer
 ## Size of the message text.
 @export var font_size := 34
 
-# Words that mean "switch it on" and "switch it off".
-# The story played when none has been picked, or the picked one has gone.
+# Played when none has been picked, or the picked one has gone.
 const DEFAULT_STORY := "normal"
-const ON_WORDS := ["on", "start", "starts", "begin", "begins", "enable", "add",
-	"show", "appear", "appears", "come", "comes", "arrive", "arrives"]
+# Words that mean "switch it off" (anything else means on).
 const OFF_WORDS := ["off", "stop", "stops", "end", "ends", "disable", "remove",
 	"hide", "calm", "calms", "clear", "clears", "leave", "leaves"]
 # Words that start a message, and words that mean wait.
 const SAY_WORDS := ["say", "show message", "message", "tell"]
 const WAIT_WORDS := ["wait", "pause"]
 
-# Everything the story can change. Each one: the names it goes by, the
-# debug panel's handler (debug.gd), and for a slider, its lowest and
-# highest value and what to multiply the number by first.
+# Everything a story can change: its names, the debug panel handler it calls
+# (debug.gd), and for a slider, its [lowest, highest] value and an optional
+# scale applied after clamping.
 const SETTINGS := [
 	# Switches
 	{"names": ["split screen", "split"], "handler": "_on_split_toggled"},
@@ -109,6 +88,8 @@ var debug: Node = null
 var run := 0
 var message: Label
 var message_tween: Tween = null
+# Finds the first number in a line; compiled once.
+var number_regex := RegEx.create_from_string("\\d+(\\.\\d+)?")
 
 
 func _ready() -> void:
@@ -116,8 +97,8 @@ func _ready() -> void:
 	add_to_group("story")  # how the debug panel finds it
 	build_message()
 	if GameMode.story:
-		# Story mode is on (it was on before Restart): play from the top, once
-		# the rest of the scene (and split screen) has set itself up.
+		# On before Restart: play from the top once the scene (and split
+		# screen) has set itself up.
 		await get_tree().physics_frame
 		await get_tree().physics_frame
 		start()
@@ -143,8 +124,7 @@ func stop() -> void:
 	message.hide()
 
 
-# The names of all the stories in the folder, in alphabetical order
-# ("normal", "storm", ...).
+# The names of all the stories in the folder, sorted ("normal", "storm", ...).
 func story_names() -> PackedStringArray:
 	var names := PackedStringArray()
 	for file_name in DirAccess.get_files_at(stories_folder):
@@ -178,9 +158,7 @@ func read_story() -> Array:
 	return lines
 
 
-# Plays the lines in order, waiting where the story says to.
-# `this_run` is the value of `run` it started with: when that changes, it
-# stops.
+# Plays the lines in order. Stops when `run` no longer equals `this_run`.
 func play(lines: Array, this_run: int) -> void:
 	var index := 0
 	var waited := false  # since the top of the story (see "repeat")
@@ -266,7 +244,7 @@ func words_of(line: String) -> PackedStringArray:
 
 # The first number in the line ("wait 2.5 seconds" -> 2.5), or null.
 func number_in(line: String):
-	var found := RegEx.create_from_string("\\d+(\\.\\d+)?").search(line)
+	var found := number_regex.search(line)
 	if found == null:
 		return null
 	return found.get_string().to_float()

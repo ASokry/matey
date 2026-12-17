@@ -1,44 +1,33 @@
 class_name GameMode
 extends Node
-## One player or two: chosen on the start menu (start_menu.gd), and set up
-## here when the battle starts.
+## One player or two (picked on the start menu), set up as the battle starts,
+## plus the settings saved between launches.
 ##
-##   2 players: Player 1 against Player 2, in split screen (the normal game).
-##   1 player : Player 1 against the computer. Player 2's ship stays, but
-##              the computer sails it: it gets a captain
-##              (computer_captain.gd), set up from the ship file
-##              ships/computer.txt (top speed, cannon power, colour and
-##              personality). Sink it to win.
+##   2 players: Player 1 against Player 2, in split screen.
+##   1 player : Player 2's ship is sailed by the computer (computer_captain.gd),
+##              set up from ships/computer.txt. Sink it to win.
 ##
 ## HOW TO USE
-##   Add a Node to the main scene and put this script on it. The choice is
-##   kept in GameMode.players (a static variable), so it lasts through
-##   Restart and only changes on the start menu.
+##   Put this script on a Node in the main scene. The choice lives in the
+##   static GameMode.players, so it lasts through Restart.
 ##
 ## SAVED SETTINGS
-##   A few debug picks are saved between launches in SETTINGS_FILE (on this
-##   computer, or in the browser for the web build): so far, the computer
-##   ship's personality, story mode and which story, and the debug panel's
-##   switches and sliders (debug.gd), plus full screen (fullscreen.gd).
-##   save_setting() writes one; saved_setting() reads it.
+##   save_setting() and saved_setting() write and read SETTINGS_FILE (browser
+##   storage on the web). Used by the debug panel, story mode and full screen.
 ##   Delete the file to go back to the defaults.
 
-## Where settings are saved between launches. "user://" is the game's own
-## folder on this computer (on a Mac: ~/Library/Application Support/Godot/
-## app_userdata/matey/).
+## Where settings are saved. On a Mac, user:// is
+## ~/Library/Application Support/Godot/app_userdata/matey/.
 const SETTINGS_FILE := "user://settings.cfg"
 
 ## How many people are playing: 1 or 2. Set by the start menu.
 static var players := 2
-## True while story mode is on: a story plays during the battle
-## (story.gd). Switched on and off from the debug panel.
+## True while story mode is on (story.gd). Switched from the debug panel.
 static var story: bool = saved_setting("story", "on", false)
-## Which story plays: the name of a file in the stories/ folder, without
-## ".txt". Picked from the debug panel.
+## Which story plays: a file name in stories/, without ".txt".
 static var story_name: String = saved_setting("story", "name", "normal")
-## The computer ship's personality ("aggressive", "friendly" or
-## "explorer"), picked from the debug panel; "" = the one in the ship file.
-## Saved between launches (see SAVED SETTINGS).
+## The computer ship's personality, picked in the debug panel; "" = the one
+## in the ship file.
 static var computer_personality: String = saved_setting("computer", "personality", "")
 
 
@@ -50,8 +39,7 @@ func _ready() -> void:
 			make_computer_ship(ship)
 
 
-# Hands Player 2's ship to the computer: settings from the ship file, and a
-# captain to sail it.
+# Hands Player 2's ship to the computer: ship file settings and a captain.
 func make_computer_ship(ship: Node3D) -> void:
 	var settings := ComputerCaptain.read_ship_file()
 	ship.move_speed = settings.get("top speed", ship.move_speed)
@@ -67,11 +55,20 @@ func make_computer_ship(ship: Node3D) -> void:
 	ship.captain = captain
 
 
+# Whether to open full screen: as left last time (fullscreen.gd saves it).
+# Never saved: full screen in an exported game, windowed from the editor.
+# Never on the web, where a browser only allows it after a click or key.
+static func wants_fullscreen() -> bool:
+	if OS.has_feature("web"):
+		return false
+	return saved_setting("view", "fullscreen", not OS.has_feature("editor"))
+
+
 # A setting saved between launches, or `default` if it was never saved.
 static func saved_setting(section: String, key: String, default: Variant) -> Variant:
 	var settings := ConfigFile.new()
-	# Check it's there first: ConfigFile complains about a missing setting
-	# when the default is null (debug.gd's "nothing saved" marker).
+	# Check first: get_value() complains about a missing key when the default
+	# is null (debug.gd's "nothing saved" marker).
 	if settings.load(SETTINGS_FILE) != OK or not settings.has_section_key(section, key):
 		return default
 	return settings.get_value(section, key)

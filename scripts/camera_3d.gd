@@ -1,25 +1,17 @@
 extends Camera3D
-## The game camera. It follows both ships; in a 1 player game, yours.
+## The main game camera (split screen uses split_camera.gd instead).
 ##
-## 1 PLAYER (game_mode.gd)
-##   It chases Player 1's ship alone, riding behind it and swinging round as
-##   it turns, so "forward" is always up the screen, like a split screen
-##   half. The computer's ship isn't kept in view.
+## It follows the ships in the "ships" group, skipping the computer's French
+## ship until it turns hostile.
+##   1 player   : chases your ship only, swinging round as it turns, so
+##                "forward" is always up the screen.
+##   One ship   : the same chase view.
+##   Two or more: looks at their middle from the +Z side, pulling back and
+##                up as they spread apart so all stay on screen.
+## It glides into place rather than jumping ("Follow Smoothness").
 ##
-## FOLLOWING (2 players)
-##   The camera follows every node in the "ships" group (each ship adds itself
-##   in boat.gd), except the computer's French ship (french_ship.gd) while
-##   it's peaceful: it may be off across the sea. Once it hoists the Jolly
-##   Roger it's in the fight, and the camera keeps it in view too.
-##     One ship  : rides behind it like a chase camera, swinging round as it turns.
-##     Two or more: looks at the middle of the group from a fixed direction
-##                  (from +Z, the side the scene starts viewed from), pulling
-##                  back and up as the ships spread apart so all stay on screen.
-##   It glides toward where it should be rather than jumping, so the motion
-##   is smooth. "Follow Smoothness" sets how tightly it keeps up.
-##
-
-
+## HOW TO USE
+##   On the main scene's Camera3D. Nothing else to set up.
 
 @export_group("Following")
 ## How far behind the ship (or the middle of the group) the camera sits.
@@ -35,13 +27,12 @@ extends Camera3D
 @export var spread_zoom := 0.9
 @export_group("")
 
-# False until the first frame, when the camera jumps straight into place
-# instead of gliding in from wherever it was put in the editor.
+# False until the first tick, which jumps straight into place instead of
+# gliding in from the editor position.
 var placed := false
 
 
-# Runs on the physics tick, the same tick the ships move on. Following at a
-# different rate would make the ships jitter on screen.
+# On the physics tick, like the ships, so they don't jitter on screen.
 func _physics_process(delta: float) -> void:
 	var ships := get_tree().get_nodes_in_group("ships").filter(is_in_the_fight)
 	if GameMode.players == 1:
@@ -51,13 +42,12 @@ func _physics_process(delta: float) -> void:
 	if ships.is_empty():
 		return
 
-	# The middle of all the ships: what the camera looks at.
+	# The middle of the ships: what the camera looks at.
 	var focus := Vector3.ZERO
 	for ship: Node3D in ships:
 		focus += ship.global_position
 	focus /= ships.size()
 
-	# Where the camera should be.
 	var target: Vector3
 	if ships.size() == 1:
 		target = chase_position(ships[0])
@@ -68,8 +58,7 @@ func _physics_process(delta: float) -> void:
 		global_position = target
 		placed = true
 	else:
-		# Move part of the way there each tick. Using 1 - exp(-k * delta)
-		# makes the glide feel the same at any frame rate.
+		# 1 - exp(-k * delta) makes the glide the same at any frame rate.
 		global_position = global_position.lerp(target, 1.0 - exp(-follow_smoothness * delta))
 	look_at(focus + Vector3.UP * look_height)
 
@@ -81,8 +70,8 @@ func is_in_the_fight(ship: Node3D) -> bool:
 
 # The spot behind and above one ship, based on which way it's facing.
 func chase_position(ship: Node3D) -> Vector3:
-	# A ship drives toward its -Z, so its +Z points out behind it. Flattened
-	# (y = 0) so the camera stays level even when the ship tilts as it sinks.
+	# Ships sail toward -Z, so +Z is behind. Flattened so the camera stays
+	# level when the ship tilts as it sinks.
 	var behind := ship.global_transform.basis.z
 	behind.y = 0.0
 	behind = behind.normalized()

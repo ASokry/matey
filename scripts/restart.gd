@@ -1,22 +1,14 @@
 extends CanvasLayer
-## The end of a battle: once a ship sinks, says who won and shows a Restart
-## button that starts the whole game over.
+## End of battle: when a player's ship sinks, says who won and shows a
+## Restart button (click, Enter, Space or controller A) that reloads the
+## main scene.
 ##
 ## HOW TO USE
-##   Add a CanvasLayer node to the main scene and put this script on it.
-##   It finds every ship by itself (the "ships" group, see boat.gd), so there
-##   is nothing to connect up. Only Player 1's and Player 2's ships count
-##   (in a 1 player game the computer sails Player 2's, see game_mode.gd):
-##   the French ship (french_ship.gd, player 0) sinking doesn't end the
-##   battle.
-##
-## PRESSING RESTART
-##   Click it, or press Enter or Space, or the A / Cross button on a
-##   controller (the button is selected as soon as it appears). Restarting
-##   reloads the main scene, so everything goes back to how it started.
+##   Put this script on a CanvasLayer in the main scene. It finds the ships
+##   by the "ships" group. Only players 1 and 2 count: the French ship
+##   (player 0) sinking doesn't end the battle.
 
-## Seconds to wait after a ship starts sinking before the button appears,
-## so you get to watch her go down first.
+## Seconds to watch a ship go down before the button appears.
 @export var show_delay := 2.0
 ## Size of the text.
 @export var font_size := 32
@@ -27,8 +19,7 @@ var button: Button
 
 func _ready() -> void:
 	build_screen()
-	# Wait one frame, so every ship has finished setting up and joined the
-	# "ships" group before we look for them.
+	# Wait a frame so every ship has joined the "ships" group.
 	await get_tree().process_frame
 	for ship in get_tree().get_nodes_in_group("ships"):
 		if ship.player > 0:  # the French ship doesn't count
@@ -46,9 +37,7 @@ func _on_ship_sank() -> void:
 	button.grab_focus()  # so Enter / Space / controller A press it
 
 
-# "Player 1 wins!", or a draw if nobody is left afloat.
-# Only the players' ships count, never the French ship. In a 1 player game
-# Player 2's ship is the computer's: then it's you against it.
+# "Player 1 wins!", a draw, or (1 player) whether you beat the computer.
 func winner_text() -> String:
 	var afloat := get_tree().get_nodes_in_group("ships").filter(
 		func(ship): return ship.player > 0 and not ship.sinking)
@@ -65,13 +54,12 @@ func winner_text() -> String:
 	return "A ship went down!"  # more than two ships: the battle goes on
 
 
-# Starts the battle over: reloads the main scene from scratch.
+# Reloads the main scene from scratch.
 func restart() -> void:
 	get_tree().reload_current_scene()
 
 
-# Builds the message and button in code (hidden until a ship sinks):
-# centred on screen, message above button.
+# Builds the message and button in code, centred and hidden until a sinking.
 func build_screen() -> void:
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)

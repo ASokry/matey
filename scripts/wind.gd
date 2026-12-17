@@ -1,33 +1,21 @@
 extends Node
-## The wind over the whole sea, shared by every ship.
+## The wind over the whole sea, shared by every ship. Its direction and
+## strength drift slowly (shifts and gusts), and an arrow at the top of the
+## screen shows where it blows, turned to match the camera.
 ##
-## WHAT IT DOES
-##   * Holds the wind's direction and strength. Both drift slowly over time,
-##     so the wind shifts and gusts a little instead of staying fixed.
-##   * Draws a wind arrow at the top of the screen, turned to match the
-##     camera, so players can always see where the wind is blowing. It sits
-##     just left of the kraken timer (kraken.gd), or in the middle if the
-##     kraken is off; it's hidden while the wind is off.
-##
-## HOW SHIPS USE IT
-##   Ships find this node through the "wind" group (see boat.gd), then call:
-##     wind.blowing_toward()  -> a flat Vector3 pointing the way the wind
-##                               blows, its length = the current strength
-##   With no Wind node in the scene, or with `enabled` switched off (the
-##   debug panel does this), ships sail as if there were no wind at all.
+## HOW TO USE
+##   Add a Node with this script to the main scene. Ships find it through the
+##   "wind" group (boat.gd) and call blowing_toward(). With no Wind node, or
+##   `enabled` off (the debug panel's "Wind"), ships ignore wind entirely.
 ##
 ## DIRECTIONS
-##   direction_degrees is the compass direction the wind blows TOWARD,
-##   measured on the water: 0 = toward -Z (straight "up" the screen at the
-##   start), 90 = toward +X (right), 180 = toward +Z, 270 = toward -X.
-
+##   direction_degrees is the way the wind blows TOWARD, on the water:
+##   0 = -Z (up the screen at the start), 90 = +X, 180 = +Z, 270 = -X.
 
 @export_group("Wind")
-## Switch the wind off and ships sail at full speed in every direction,
-## with no sideways drift. The debug panel (debug.gd) flips this.
-## Starts off.
+## Off = ships sail at full speed every way, with no drift. The debug panel flips this.
 @export var enabled := false
-## Which way the wind blows toward at the start (see DIRECTIONS above).
+## Which way the wind blows toward (see DIRECTIONS above).
 @export_range(0.0, 360.0) var direction_degrees := 90.0
 ## How strong the wind is on average. 1.0 = normal sailing speed.
 @export_range(0.0, 2.0) var strength := 1.0
@@ -47,13 +35,12 @@ extends Node
 @export var show_arrow := true
 @export_group("")
 
-# Smooth random values over time ("noise"), one for the direction and one for
-# gusts. Noise is like a random number that changes gently instead of jumping.
+# Smooth random values over time: one swings the direction, one makes gusts.
 var direction_noise := FastNoiseLite.new()
 var gust_noise := FastNoiseLite.new()
 var time := 0.0
 
-# The wind right now, updated every frame from the settings and the noise.
+# The wind right now (settings plus noise), updated every frame.
 var current_degrees := 0.0
 var current_strength := 0.0
 
@@ -76,7 +63,7 @@ func _process(delta: float) -> void:
 # Moves the wind along: swings the direction and varies the strength.
 func update_wind(delta: float) -> void:
 	time += delta
-	# get_noise_1d gives a smooth value between -1 and 1.
+	# get_noise_1d gives a smooth value from -1 to 1.
 	current_degrees = direction_degrees + direction_noise.get_noise_1d(time * swing_speed * 100.0) * max_swing_degrees
 	current_strength = strength * (1.0 + gust_noise.get_noise_1d(time * gust_speed * 100.0) * gustiness)
 
@@ -89,14 +76,13 @@ func blowing_toward() -> Vector3:
 
 
 # ---------------------------------------------------------------------------
-# The wind arrow: a small panel at the top centre of the screen, beside the
-# kraken timer.
+# The wind arrow: top centre of the screen, just left of the kraken timer
+# (kraken.gd) when that shows. Hidden while the wind is off.
 # ---------------------------------------------------------------------------
 class WindArrow extends Control:
 	var wind: Node
-	const RADIUS := 34.0  # size of the circle the arrow sits in, in pixels
-	# Centre to centre, the wind arrow and the kraken timer are this far
-	# apart (kraken.gd uses the same number).
+	const RADIUS := 34.0  # the arrow's circle, in pixels
+	# Centre-to-centre gap to the kraken timer (kraken.gd uses the same).
 	const SPACING := 120.0
 
 	func _init(owner_wind: Node) -> void:
@@ -107,11 +93,11 @@ class WindArrow extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE  # clicks pass through
 
 	func _process(_delta: float) -> void:
-		queue_redraw()  # redraw every frame: the wind and camera keep moving
+		queue_redraw()  # the wind and camera keep moving
 
 	func _draw() -> void:
 		if not wind.enabled:
-			return  # wind switched off: nothing to show
+			return
 		# Top centre; shifted left to make room when the kraken timer shows.
 		var center := Vector2(size.x / 2.0, RADIUS + 12.0)
 		var kraken := get_tree().get_first_node_in_group("kraken")
@@ -121,9 +107,8 @@ class WindArrow extends Control:
 		draw_arc(center, RADIUS, 0.0, TAU, 48, Color(1, 1, 1, 0.6), 2.0)
 		var font := get_theme_default_font()
 
-		# Turn the wind into a direction on screen. The camera may be turned
-		# any way, so measure the wind against the camera's own right and
-		# forward directions, flattened onto the water.
+		# Measure the wind against the camera's right and forward, flattened
+		# onto the water, so the arrow matches the view.
 		var camera := get_viewport().get_camera_3d()
 		var blow: Vector3 = wind.blowing_toward()
 		var on_screen := Vector2.UP
@@ -136,7 +121,7 @@ class WindArrow extends Control:
 			# Screen y grows downward, so "forward" (away from the camera) is up.
 			on_screen = Vector2(flat.dot(right.normalized()), -flat.dot(forward.normalized())).normalized()
 
-		# The arrow: a line through the circle with a head where the wind goes.
+		# A line through the circle, with the head where the wind goes.
 		var tip := center + on_screen * (RADIUS - 6.0)
 		var tail := center - on_screen * (RADIUS - 6.0)
 		var side := on_screen.orthogonal() * 8.0

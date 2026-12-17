@@ -1,12 +1,10 @@
 extends Camera3D
-## A chase camera for one ship, used by split screen (split_screen.gd): it
-## rides behind its ship and swings round as the ship turns, so "forward"
-## is always up the screen for that player.
+## A chase camera for one split screen half: rides behind its ship and swings
+## round as it turns, so "forward" is up the screen. Once its ship has sunk
+## and gone, it follows the other player's ship.
 ##
-## When its ship has sunk and gone, it follows the other ship instead.
-##
-## split_screen.gd makes one of these for each half of the screen and sets
-## `ship`; there's nothing to set up by hand.
+## HOW TO USE
+##   split_screen.gd makes one per half and sets `ship`. Nothing to set up.
 
 ## How far behind the ship the camera sits.
 @export var follow_distance := 6.0
@@ -19,20 +17,17 @@ extends Camera3D
 
 ## The ship to follow. Set by split_screen.gd.
 var ship: Node3D
-# False until the first frame, when the camera jumps straight into place
-# instead of gliding in from the middle of the sea.
+# False until the first tick, which jumps straight into place.
 var placed := false
 
 
-# Runs on the physics tick, the same tick the ships move on, so the ship
-# doesn't jitter on screen.
+# On the physics tick, like the ships, so they don't jitter on screen.
 func _physics_process(delta: float) -> void:
 	var target := ship_to_follow()
 	if target == null:
 		return
-	# Behind the ship: a ship sails toward its -Z, so its +Z points out
-	# behind it. Flattened (y = 0) so the camera stays level even when the
-	# ship tilts as it sinks.
+	# Ships sail toward -Z, so +Z is behind. Flattened so the camera stays
+	# level when the ship tilts as it sinks.
 	var behind := target.global_basis.z
 	behind.y = 0.0
 	behind = behind.normalized()
@@ -42,14 +37,12 @@ func _physics_process(delta: float) -> void:
 		global_position = spot
 		placed = true
 	else:
-		# Move part of the way there each tick. 1 - exp(-k * delta) makes the
-		# glide feel the same at any frame rate.
+		# 1 - exp(-k * delta) makes the glide the same at any frame rate.
 		global_position = global_position.lerp(spot, 1.0 - exp(-follow_smoothness * delta))
 	look_at(target.global_position + Vector3.UP * look_height)
 
 
-# This camera's own ship while it's still there (including while it sinks),
-# otherwise any player's ship still in the battle.
+# Its own ship while still visible (including sinking), else any player's ship.
 func ship_to_follow() -> Node3D:
 	if is_instance_valid(ship) and ship.visible:
 		return ship
