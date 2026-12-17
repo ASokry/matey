@@ -1,51 +1,35 @@
 class_name SplitScreen
 extends CanvasLayer
-## Split screen: both players on one display, side by side. Player 1 gets
-## the left half and Player 2 the right, each with a chase camera behind
-## their own ship (split_camera.gd).
+## Split screen: Player 1 on the left half, Player 2 on the right, each with a
+## chase camera behind their ship (split_camera.gd).
 ##
-## SWITCHING IT ON AND OFF
-##   The debug panel's "Split screen" switch calls SplitScreen.set_on().
-##   Nothing needs adding to the main scene: switching on adds a SplitScreen
-##   node to the running game, switching off removes it, and the battle
-##   carries on either way. It stays on through Restart (debug.gd switches it
-##   back on after the reload) until it's switched off.
+## Each half is a SubViewport onto the same 3D world, with its own camera
+## and its player's wind sock (turned to match that camera). The normal
+## camera and wind socks are switched off meanwhile and put back when split
+## screen is switched off. Other UI (timers, debug panel, buttons) stays
+## drawn over both halves.
 ##
-## WHAT IT DOES
-##   * Builds two windows into the same 3D world ("SubViewports"), one per
-##     half, each with its own camera. Both see the same sea, cannonballs,
-##     splashes, kraken and whirlpool.
-##   * Switches the normal camera (camera_3d.gd) off, so the world isn't
-##     drawn a third time behind the halves.
-##   * Gives each half its own wind arrow (the same arrow wind.gd draws),
-##     turned to match that half's camera, and hides the normal one.
-##   * Labels each half with its player.
-##   The kraken timer, debug panel, Restart message and full screen button
-##   stay where they are, drawn over both halves.
-##   Switching off puts the normal camera and wind arrow back.
-##
-## SINKING
-##   A half keeps watching its ship go down; once the wreck is gone, it
-##   follows the ship that's left (see split_camera.gd).
+## HOW TO USE
+##   Call SplitScreen.set_on(get_tree(), true/false) (the debug panel's
+##   "Split screen" switch does). Nothing goes in the main scene. The start
+##   menu sets `remembered` for a 2 player game, and debug.gd switches it on
+##   as the battle starts, or when a second player joins.
 
-## Remembered across Restart (a reload resets everything else). debug.gd
-## reads it when the scene starts.
+## Survives loading a new scene (which resets everything else); read by debug.gd.
 static var remembered := false
 
 # Pixels of black between the two halves.
 const DIVIDER_WIDTH := 4
 const DIVIDER_COLOR := Color.BLACK
-# The player labels: size and how far in from the half's bottom-left corner.
-const LABEL_FONT_SIZE := 20
-const LABEL_MARGIN := 12.0
 
-# The wind script, for its arrow (wind.gd's WindArrow class).
+# wind.gd, for its WindSock class.
 const WindScript := preload("res://scripts/wind.gd")
+const SplitCamera := preload("res://scripts/split_camera.gd")
 
-# What was switched off while split screen is on, to put back afterwards.
+# What was switched off, to put back afterwards.
 var main_camera: Camera3D
 var wind: Node
-var wind_arrow_layer: CanvasLayer
+var wind_sock_layer: CanvasLayer
 
 
 ## Switches split screen on or off in the running game.
@@ -76,13 +60,13 @@ func turn_off() -> void:
 		main_camera.process_mode = Node.PROCESS_MODE_INHERIT
 		main_camera.current = true
 	if is_instance_valid(wind):
-		wind.show_arrow = true
-	if is_instance_valid(wind_arrow_layer):
-		wind_arrow_layer.visible = true
+		wind.show_socks = true
+	if is_instance_valid(wind_sock_layer):
+		wind_sock_layer.visible = true
 	queue_free()
 
 
-# Switches off the normal camera and the normal wind arrow (each half gets
+# Switches off the normal camera and the normal wind socks (each half gets
 # its own of both).
 func hide_normal_view() -> void:
 	main_camera = get_viewport().get_camera_3d()
@@ -90,15 +74,14 @@ func hide_normal_view() -> void:
 		main_camera.current = false
 		main_camera.process_mode = Node.PROCESS_MODE_DISABLED  # stop it following
 	wind = get_tree().get_first_node_in_group("wind")
-	if wind and wind.show_arrow:
-		# wind.gd keeps its arrow on a CanvasLayer of its own.
+	if wind and wind.show_socks:
+		# wind.gd keeps its socks on a CanvasLayer of its own.
 		for child in wind.get_children():
 			if child is CanvasLayer:
-				wind_arrow_layer = child
+				wind_sock_layer = child
 				child.visible = false
-		# Also tells the kraken timer there's no arrow in the middle to make
-		# room for, so it sits centred on the divider.
-		wind.show_arrow = false
+		# Also lets the kraken timer centre itself on the divider.
+		wind.show_socks = false
 
 
 # Builds the two halves side by side, with a thin divider between.
@@ -121,7 +104,7 @@ func build_halves() -> void:
 
 
 # One half of the screen: a window into the 3D world with a chase camera on
-# `player`'s ship, a wind arrow and a player label.
+# `player`'s ship and that player's wind sock.
 func make_half(player: int) -> SubViewportContainer:
 	# The container shows the SubViewport and stretches it to fill the half.
 	var container := SubViewportContainer.new()
@@ -137,35 +120,14 @@ func make_half(player: int) -> SubViewportContainer:
 	view.screen_space_aa = get_viewport().screen_space_aa
 	container.add_child(view)
 
-	var camera := preload("res://scripts/split_camera.gd").new() as Camera3D
-	camera.ship = ship_for(player)
+	var camera := SplitCamera.new() as Camera3D
+	camera.player = player
 	view.add_child(camera)
 	camera.current = true  # the camera for this half (each SubViewport has its own)
 
-	# The wind arrow, drawn inside this half so it turns with this camera.
+	# The wind sock, drawn inside this half so it turns with this camera.
 	if is_instance_valid(wind):
-		view.add_child(WindScript.WindArrow.new(wind))
-
-	view.add_child(make_label("PLAYER %d" % player))
+		view.add_child(WindScript.WindSock.new(wind, player, true))
 	return container
 
 
-# The ship that `player` sails, or null if there isn't one.
-func ship_for(player: int) -> Node3D:
-	for ship in get_tree().get_nodes_in_group("ships"):
-		if ship.player == player:
-			return ship
-	return null
-
-
-# A label in the bottom-left corner of a half.
-func make_label(text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", LABEL_FONT_SIZE)
-	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.add_theme_constant_override("outline_size", 6)
-	label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, int(LABEL_MARGIN))
-	label.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return label

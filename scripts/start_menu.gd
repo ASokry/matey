@@ -1,48 +1,36 @@
 extends Control
-## The start menu: the game's title and two buttons. It waits here until
-## someone picks one.
+## The start menu: the title and two buttons, built for an arcade cabinet.
+##   1 key : single player, against the computer (see game_mode.gd)
+##   2 key : 2 players in split screen
+##   Or pick a button with the arrows or joystick and press Enter, Space or A.
+## After "Countdown" seconds with no pick, the battle starts with nobody
+## playing; players join from there with 1 or 2. Any other key or button
+## restarts the countdown.
 ##
-## Made for an arcade cabinet, so no mouse is needed:
-##   1 key : single player (you against a ship the computer sails, set up
-##           from ships/computer.txt, see game_mode.gd)
-##   2 key : 2 players, the normal game: Player 1 against Player 2, in split
-##           screen
-##   (Story mode is switched on from the debug panel during a battle.)
-##   Or move between the buttons (arrow keys, joystick) and press Enter,
-##   Space or the controller's A button.
-## If nobody picks within "Countdown" seconds (5), the normal 2 player game
-## starts by itself. Any other key or button starts the countdown over.
-##
-## THE 1 AND 2 KEYS
-##   Holding 1 and 2 together quits the game (exit.gd). So a choice is made
-##   when the key is LET GO, and only if the other one wasn't pressed in the
-##   meantime: going for the quit combo never starts a game.
+## Holding 1 and 2 together quits (exit.gd), so a choice is made when the key
+## is let go, and only if the other wasn't pressed meanwhile.
 ##
 ## HOW TO USE
-##   1. Set this scene (start_menu.tscn) as the main scene:
-##      Project > Project Settings > Application > Run > Main Scene.
-##   2. Press Play (F5) and the menu appears first. Starting the game loads
-##      main.tscn. Restart on the end screen only reloads main.tscn, so it
-##      goes straight back into a battle (with the same number of players),
-##      not to this menu.
+##   start_menu.tscn is the main scene (Project Settings > Application > Run).
+##   It loads main.tscn, and the battle never comes back here.
 
 ## The scene that holds the game.
 @export_file("*.tscn") var game_scene := "res://scenes/main.tscn"
 ## The big title text.
 @export var title := "MATEY"
-## Size of the title and of the button text.
+## Size of the title text.
 @export var title_size := 96
+## Size of the button text.
 @export var button_size := 48
-## Hide the mouse pointer (nobody has a mouse on the cabinet).
+## Hide the mouse pointer (the cabinet has no mouse).
 @export var hide_mouse := false
-## Seconds to wait for a choice before starting a 2 player game.
+## Seconds to wait for a choice before starting with nobody playing.
 @export var countdown := 5.0
 
-var one_button: Button
 var two_button: Button
 var countdown_label: Label
 var started := false
-# Seconds left before a 2 player game starts by itself.
+# Seconds left before the battle starts by itself, with nobody playing.
 var time_left := 0.0
 # The 1 or 2 key being held down (0 = neither), and whether the other one
 # was pressed too while it was down (the quit combo, not a choice).
@@ -51,12 +39,9 @@ var combo := false
 
 
 func _ready() -> void:
-	# Full screen or not as it was left last time (fullscreen.gd saves it).
-	# Never changed yet: full screen when running as an exported game, but
-	# windowed while playtesting from the Godot editor.
-	if GameMode.saved_setting("view", "fullscreen", not OS.has_feature("editor")):
+	if GameMode.wants_fullscreen():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-	
+
 	if hide_mouse:
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	build_screen()
@@ -64,25 +49,23 @@ func _ready() -> void:
 	time_left = countdown
 
 
-# Counts down, and starts a 2 player game when time's up.
+# Counts down, and starts the battle with nobody playing when time's up.
 func _process(delta: float) -> void:
 	if started:
 		return
 	time_left -= delta
 	if time_left <= 0.0:
-		start_game(2)
+		start_game(0)
 		return
-	countdown_label.text = "2 players starting in %d..." % ceili(time_left)
+	countdown_label.text = "Setting sail in %d..." % ceili(time_left)
 
 
-# The 1 and 2 keys pick a mode when let go (see THE 1 AND 2 KEYS above).
-# Anything else pressed starts the countdown over (someone's there and
-# choosing); the buttons handle Enter, Space and the A button themselves.
+# 1 and 2 pick a mode when let go (see the header). Any other key or
+# controller button restarts the countdown; the buttons handle Enter, Space and A.
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key and key.physical_keycode in [KEY_1, KEY_2]:
-		# Not marked as handled: exit.gd must still see 1 and 2 for the quit
-		# combo.
+		# Not marked as handled: exit.gd needs 1 and 2 for the quit combo.
 		var number := 1 if key.physical_keycode == KEY_1 else 2
 		if key.pressed and not key.echo:
 			if key_down == 0:
@@ -101,19 +84,22 @@ func _input(event: InputEvent) -> void:
 		time_left = countdown
 
 
-# Starts the battle: 1 = single player, 2 = 2 players (the normal game, in
-# split screen). See game_mode.gd.
+# Starts the battle: 0 = nobody playing yet, 1 = single player (against the
+# computer), 2 = 2 players (see game_mode.gd).
 func start_game(choice: int) -> void:
 	if started:
 		return  # two presses at once would load the game twice
 	started = true
-	GameMode.players = choice
-	SplitScreen.remembered = GameMode.players == 2  # switched on as the battle starts
+	match choice:
+		0: GameMode.seats = {1: GameMode.EMPTY, 2: GameMode.EMPTY}
+		1: GameMode.seats = {1: GameMode.PLAYER, 2: GameMode.COMPUTER}
+		_: GameMode.seats = {1: GameMode.PLAYER, 2: GameMode.PLAYER}
+	SplitScreen.remembered = choice == 2  # switched on as the battle starts
 	get_tree().change_scene_to_file(game_scene)
 
 
-# Builds the screen in code: dark sea-blue background, with the title, the
-# two buttons side by side, and the countdown, in the middle.
+# Builds the screen in code: sea-blue background, then title, buttons and
+# countdown in the middle.
 func build_screen() -> void:
 	var background := ColorRect.new()
 	background.color = Color(0.05, 0.12, 0.25)
@@ -140,7 +126,7 @@ func build_screen() -> void:
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 24)
 	box.add_child(buttons)
-	one_button = make_button("  single player  [1]  ", 1)
+	var one_button := make_button("  single player  [1]  ", 1)
 	buttons.add_child(one_button)
 	two_button = make_button("  2 Players  [2]  ", 2)
 	buttons.add_child(two_button)

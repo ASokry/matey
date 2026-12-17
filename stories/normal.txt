@@ -17,16 +17,22 @@
 #   storm severity 3        set a slider to a number
 #   say Beware!             show a message on screen
 #   repeat                  start again from the top
+#   seascape coast          set the story in a seascape from the seascapes
+#                           folder (put it at the top). Starting the story
+#                           starts a new battle there. Leave it out to play
+#                           in whatever sea the battle has.
 #
 # A number means seconds, except when setting a slider.
 #
 # Switches: split screen, wind, bottles, bottle beacon, kraken,
-#           kraken slayer, whirlpool, storm, french ship
+#           whirlpool, storm, french ship, royal fleet (or french fleet)
 # Sliders:  wind speed (percent, 100 = normal), cannon knockback,
-#           bottle time (seconds), max bottles, middle radius,
+#           bottle time (seconds), max bottles,
 #           storm severity (1 to 4)
+#
+# Made with the Story Maker (tools/story_maker.tscn).
 
-say Calm seas, captains. Fight well!
+say welcome to calm seas
 20
 
 say The wind is picking up...
@@ -34,14 +40,12 @@ wind on
 wind speed 120
 25
 
-say Messages in bottles! Red heals, blue speeds, yellow shields.
 bottle beacon on
 bottles on
 bottle time 15
 30
 
 say Something stirs beneath the waves...
-kraken slayer on
 kraken on
 45
 
@@ -50,7 +54,6 @@ storm severity 3
 storm on
 40
 
-say Waterspouts! Keep clear!
 storm severity 4
 30
 
@@ -60,4 +63,7 @@ french ship on
 
 say The storm passes.
 storm off
-whirlpool on for 30
+20
+
+royal fleet on
+120

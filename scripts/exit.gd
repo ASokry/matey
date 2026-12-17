@@ -1,19 +1,13 @@
 extends CanvasLayer
-## Closes the game when the 1 and 2 keys are held down together, from
-## anywhere: the start menu, the middle of a battle, after a sinking, in full
-## screen ...
-##
-## On desktop the game window closes. In a web browser a page can't close its
-## own tab, so the game stops and says it's safe to close the tab.
+## Quits the game when 1 and 2 are held together, from any screen.
+## In a browser, which can't close its own tab, it stops the game and says
+## the tab can be closed.
 ##
 ## HOW TO USE
-##   It's an autoload: Project > Project Settings > Globals > Autoload lists
-##   it as "Exit", so Godot keeps it running in every scene. Nothing to add
-##   to any scene. Other screens that react to "any key" (the start menu)
-##   leave 1 and 2 alone, so they don't get in the way of the combo.
+##   It's the "Exit" autoload (Project Settings > Globals > Autoload), so it
+##   runs in every scene. Other scripts must leave 1 and 2 unhandled.
 
-## The keys to hold together. These are the 1 and 2 on the top row of the
-## keyboard (not the number pad).
+## The keys to hold together (top-row 1 and 2, not the number pad).
 const EXIT_KEYS := [KEY_1, KEY_2]
 
 
@@ -22,14 +16,14 @@ func _ready() -> void:
 
 
 # _input (not _unhandled_input) sees every key first, so the combo works
-# even while a button such as Restart has the keyboard.
+# even while a button has the keyboard.
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
 		return
 	if not key.physical_keycode in EXIT_KEYS:
 		return
-	# This key just went down: are all the others already held?
+	# This key just went down: are the others already held?
 	for code in EXIT_KEYS:
 		if not Input.is_physical_key_pressed(code):
 			return

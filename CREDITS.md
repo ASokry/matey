@@ -24,6 +24,14 @@ License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/z
 Rigged and animated (Idle, Poke, Attack, Attack2).
 License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
 
+## Images
+
+**Naval rank icons** (`art/ranks/rank_01_landsman.png` to `rank_13_admiral_of_the_fleet.png`)
+13 icons from the [Ranks Pack](https://kenney.nl/assets/ranks-pack) (version 1.0) by
+[Kenney](https://www.kenney.nl), in its bronze, silver and gold colours, renamed by rank.
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+The pack's original license file is at `art/ranks/License.txt`.
+
 ## Sounds
 
 **Cannon fire sfx** (`audio/sfx/cannon_fire.wav`)

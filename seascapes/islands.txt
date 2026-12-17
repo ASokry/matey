@@ -1,0 +1,65 @@
+# SEASCAPE: ISLANDS
+# One big island in the top right, with hills, coves and a reef, and a
+# scatter of smaller islands round the rest of the sea. The gaps between
+# them make channels to slip through and corners to hide behind. The middle,
+# where the ships start, is left clear.
+#
+# How to write a seascape: see begin.txt (islands and rocks) and coast.txt
+# (land).
+
+sea size 180
+
+# The big island: about 70 across, its shoreline going round clockwise from
+# the bottom left. Its far side leaves a channel along the top and right walls.
+land
+    22  -24
+    10  -30
+    14  -45     # a cove on the left
+     8  -58
+    18  -72
+    36  -76
+    52  -70     # a dip along the top
+    66  -74
+    76  -60
+    72  -44     # a cove on the right
+    78  -30
+    66  -16
+    50  -20
+    40  -10     # its southern point
+    26  -14
+end
+
+# Smaller islands, top left: a tight cluster with narrow channels
+island   -55  -55    20  1.4
+island   -32  -64   -40  1.0
+island   -62  -28    70  1.1
+island   -40  -35   -10  0.8
+
+# Smaller islands across the bottom
+island   -50   35    10  1.5
+island   -28   55   100  1.1
+island   -60   65   -30  1.0
+island     0   70    45  1.3
+island    25   45   -70  1.0
+island    55   55   160  1.6
+island    70   30    30  0.9
+island    40   75   -15  0.9
+
+# Small cover near the middle and the far left
+island   -25   10   -60  0.8
+island    20   18    80  0.7
+island   -75    5    15  1.0
+
+# Reef off the big island
+rock a     0  -40    30  1.1
+rock b    10  -82   -60  1
+rock c    60   -5   120  1.2
+rock a    84  -48   -20  0.9
+
+# Rocks among the smaller islands
+rock b   -15  -50    80  1
+rock c   -10   35   -30  1.1
+rock a    40    0    60  1
+rock b   -70   45   150  1.2
+rock c   -80  -80    10  1
+rock a    82   78   -90  1.1

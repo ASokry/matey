@@ -1,36 +1,20 @@
 extends RigidBody3D
-## A message in a bottle, bobbing on the water. The first ship to touch it
-## picks it up. There are three kinds, each with its own colour (the bottle,
-## its beam and its glow all match):
+## A message in a bottle bobbing on the water. The first ship to touch it
+## (its hitbox calls pick_up) gets the bottle's effect:
+##   RED    heal   : repairs one hit, even past full health.
+##   BLUE   speed  : sails 50% faster for 30 seconds.
+##   YELLOW shield : takes no damage for 30 seconds.
+## Speed and shield make the ship glow in that colour (add_effect in boat.gd);
+## another of the same kind restarts the clock.
 ##
-##   RED    (heal)   : repairs one hit, even past full health (heal() in
-##                     boat.gd).
-##   BLUE   (speed)  : the ship sails 50% faster for 30 seconds.
-##   YELLOW (shield) : the ship takes no damage at all for 30 seconds.
-##
-## While a speed or shield effect lasts, the ship glows softly in its colour,
-## and blinks for the last few seconds before it wears off (add_effect() in
-## boat.gd). Picking up the same kind again starts its 30 seconds over; a
-## ship can have both at once.
-##
-## FLOATING
-##   Nothing special is needed: the WaterVolume pushes physics objects up
-##   while they're under the surface, so the bottle floats. (Cannonballs sink:
-##   cannonball.gd.)
-##
-## STANDING OUT
-##   So players notice it from the battle camera, the bottle has a beam of
-##   light in its colour rising straight up from it and a glow on the water,
-##   both gently pulsing. The beam stays upright however the bottle rolls.
-##
-## PICKING IT UP
-##   A ship's hitbox notices the bottle touching it and calls pick_up().
+## It floats with no code (the WaterVolume pushes it up). A pulsing beam and
+## glow in its colour make it easy to spot; they stay upright as it rolls.
 ##
 ## HOW TO USE
-##   bottle.tscn is the finished bottle; bottle_spawner.gd drops one into the
-##   sea during the game and picks its kind at random.
+##   bottle.tscn is the finished bottle; bottle_spawner.gd drops them in and
+##   picks the kind at random.
 
-## The three kinds of bottle (see the list at the top).
+## The three kinds of bottle (see above).
 enum Kind { HEAL, SPEED, SHIELD }
 
 ## Which kind this bottle is. Set before it's added to the scene.
@@ -40,23 +24,21 @@ enum Kind { HEAL, SPEED, SHIELD }
 ## How long a blue or yellow bottle's effect lasts, in seconds.
 @export var effect_time := 30.0
 
-# Each kind's colour, the name of the effect it gives (see boat.gd's
-# add_effect; healing is instant, so it has none) and its popup text.
+# Per kind: colour, effect name for boat.gd's add_effect (heal is instant, so
+# none) and popup text.
 const KIND_COLORS := [Color(1.0, 0.22, 0.18), Color(0.25, 0.55, 1.0), Color(1.0, 0.85, 0.2)]
 const KIND_EFFECTS := ["", "speed", "shield"]
 const KIND_POPUPS := ["+%d", "SPEED!", "SHIELD!"]
 # A red bottle gives the ship a quick red glow, this long, as it heals.
 const HEAL_GLOW_TIME := 1.0
-# How strongly the bottle itself is tinted its colour (0 = not at all).
+# How strongly the bottle model is tinted its colour (0 = not at all).
 const BOTTLE_TINT := 0.6
 
-# The "+1" that floats up when it's picked up: how far it rises and how
-# long it takes.
+# The popup that floats up on pickup: how far it rises and how long it takes.
 const POPUP_RISE := 1.5
 const POPUP_TIME := 1.2
 
-# The light beam and glow (see STANDING OUT above). Their colour is the
-# kind's colour.
+# The beam and glow.
 const BEAM_HEIGHT := 8.0
 const BEAM_WIDTH := 0.3
 const GLOW_ENERGY := 2.0
@@ -75,8 +57,8 @@ func _ready() -> void:
 	make_beacon()
 
 
-# Keep the beam and glow standing straight up over the bottle while it bobs
-# and rolls (they don't turn with it; see make_beacon).
+# Keeps the beam and glow upright over the bottle (they're top_level, so
+# they don't roll with it).
 func _process(_delta: float) -> void:
 	beam.global_position = global_position + Vector3.UP * (BEAM_HEIGHT / 2.0)
 	glow.global_position = global_position + Vector3.UP * 0.5
@@ -109,7 +91,7 @@ func make_beacon() -> void:
 	glow.top_level = true
 	add_child(glow)
 
-	# Pulse: dim to half and back, forever (until it's picked up).
+	# Pulse dim and back, until it's picked up.
 	var pulse := create_tween().set_loops().set_trans(Tween.TRANS_SINE)
 	pulse.tween_property(material, "albedo_color:a", 0.25, PULSE_TIME / 2.0)
 	pulse.parallel().tween_property(glow, "light_energy", GLOW_ENERGY * 0.4, PULSE_TIME / 2.0)
@@ -128,9 +110,8 @@ func color() -> Color:
 	return KIND_COLORS[kind]
 
 
-# Tints the bottle model its kind's colour (its own copy of each material,
-# so other bottles keep theirs). Lets you tell them apart with the beacons
-# off too.
+# Tints the model its kind's colour, on its own copy of each material so
+# other bottles keep theirs. Tells them apart with the beacons off too.
 func tint_bottle() -> void:
 	for part: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		for surface in part.mesh.get_surface_count():
@@ -142,8 +123,7 @@ func tint_bottle() -> void:
 			part.set_surface_override_material(surface, tinted)
 
 
-# A ship has touched the bottle: give it the bottle's effect and remove
-# the bottle.
+# A ship touched the bottle: give it the effect and remove the bottle.
 func pick_up(ship: Node3D) -> void:
 	if taken:
 		return  # both ships touched it in the same moment: first one wins
@@ -155,12 +135,13 @@ func pick_up(ship: Node3D) -> void:
 		_:
 			ship.add_effect(KIND_EFFECTS[kind], effect_time, color())
 	show_popup(ship)
+	Ranks.award(ship, "bottle")
 	Audio.play_sfx_3d("pickup", ship.global_position)
 	queue_free()
 
 
-# "+1", "SPEED!" or "SHIELD!" in the bottle's colour, rising above the ship
-# and fading out.
+# "+1", "SPEED!" or "SHIELD!" in the bottle's colour, rising and fading
+# above the ship.
 func show_popup(ship: Node3D) -> void:
 	var label := Label3D.new()
 	var text: String = KIND_POPUPS[kind]

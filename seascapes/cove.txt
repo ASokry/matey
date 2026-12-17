@@ -1,0 +1,56 @@
+# SEASCAPE: COVE
+# A round cove ringed by land, with a river leading up into it from the
+# bottom. The ships start out in the middle of the cove; the river is the
+# only way in or out, and it runs on past the bottom wall. A couple of islets
+# and some rocks give cover in the cove.
+#
+# How to write a seascape: see begin.txt (islands and rocks) and coast.txt
+# (land).
+
+sea size 180
+
+# All the land is one piece, shaped like a U round the water: up the
+# river's left bank, round the cove, down the right bank, then out and
+# round behind everything.
+land
+   -22  600     # the left bank, from far past the bottom wall
+   -22   95
+   -18   72
+   -24   52
+   -20   34     # the river opens into the cove
+   -36   26
+   -50   12
+   -58   -8
+   -57  -32
+   -49  -54
+   -35  -70
+   -17  -79
+     2  -82     # the top of the cove
+    20  -78
+    37  -68
+    50  -52
+    57  -30
+    56   -6
+    48   14
+    34   26
+    20   34     # back to the river
+    25   52
+    19   72     # a narrow bend
+    22   95
+    22  600     # the right bank, on past the bottom wall
+   400  600     # round the back, out of sight
+   400 -600
+  -400 -600
+  -400  600
+end
+
+# Islets in the cove
+island   -28  -38    30  0.9
+island    30  -46   -40  0.7
+
+# Rocks in the cove and the river
+rock a   -38    4    20  1
+rock b    36  -12   -60  1.1
+rock c     2  -62   110  1
+rock a     6   44   -30  0.9
+rock c    -8   80    70  1
