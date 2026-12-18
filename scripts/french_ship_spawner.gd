@@ -3,10 +3,9 @@ extends Node3D
 ##
 ## HOW TO USE
 ##   Put this on a Node3D in the main scene and set "Water". Toggle "Enabled"
-##   (the debug panel's "French ship" switch): on sails a fresh ship in from
-##   the edge of the sea, by the open spot just inside a wall nearest the
-##   players (Sea.find_entry); off removes it at once. When it sinks this
-##   switches itself off, so switching on again brings a new one.
+##   (the debug panel's "French ship" switch): on sails a new ship in from the
+##   wall nearest the players (Sea.find_entry); off removes it at once. When
+##   it sinks this switches itself off, so switching on brings a new one.
 
 ## The WaterVolume node, handed on to the French ship for its splashes.
 @export var water: Area3D
@@ -52,8 +51,7 @@ func bring_in() -> void:
 	take_away()
 	var entry := Sea.find_entry(self, Sea.players_middle(self), CLEARANCE, min_distance_from_ships)
 	if entry.is_empty():
-		# No room by any wall: appear somewhere out at sea instead.
-		var spot = find_spot()
+		var spot = find_spot()  # no room by any wall: anywhere out at sea
 		if spot == null:
 			push_warning("No open water for the French ship; try switching it on again.")
 			enabled = false
@@ -69,7 +67,7 @@ func bring_in() -> void:
 		ship.recoil_kick = player_ship.recoil_kick
 	ship.sank.connect(_on_ship_sank.bind(ship))
 	get_parent().add_child(ship)
-	# Sail in clear of the wall first, then cruise (french_ship.gd's captain).
+	# Sail in clear of the wall first, then cruise.
 	var inside: Vector3 = entry.spot + entry.inward * SAIL_IN
 	if entry.has("side") and Sea.has_room(self, inside, CLEARANCE):
 		ship.captain.destination = inside
@@ -82,7 +80,7 @@ func take_away() -> void:
 	ship = null
 
 
-# Once it has gone under, tidy it away and switch off.
+# Once it has gone under, switch off (which frees it).
 func _on_ship_sank(sunk: Node3D) -> void:
 	await get_tree().create_timer(sunk.sink_time + 0.5).timeout
 	if sunk == ship:  # not already replaced or removed

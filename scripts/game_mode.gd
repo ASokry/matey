@@ -14,6 +14,22 @@ extends Node
 ##   them. The battle never ends. Pressing 1 or 2 when that player has no
 ##   ship afloat (never joined, or sunk) sails a new one in from the edge of
 ##   the sea, and that seat becomes PLAYER. A sunk player keeps their rank.
+##   Pressing 2 while the computer sails Player 2's ship sends the computer's
+##   ship off to the edge of the sea (send_away) as Player 2 sails in.
+##   With `respawn` off (the debug panel's "Player respawn", or a story), a
+##   player whose own ship sank can't sail again; restart.gd ends the game
+##   once every player is out.
+##   VOYAGES: a player's ship sailing into a passage (passage.gd) takes the
+##   battle to that seascape (sail_through): the screen fades, the battle
+##   is built again there, and every player's ship afloat arrives keeping
+##   its damage, bottle effects and red sails (boat.gd's carry_state). A
+##   player with no ship afloat arrives without one, as before. Everything
+##   else in the new sea starts fresh; ranks always carry on.
+##   QUITTING: once a person's ship has sunk, both players are offered Quit
+##   (restart.gd). A player who quits leaves (leave): their seat empties,
+##   and when nobody's left playing it's back to the start menu.
+##   A player entering their initials for the high scores can't sail again
+##   until they're done (high_scores.gd).
 ##   A seat stays empty until its player presses their button.
 ##
 ##   Like the start menu, a press counts when the key is let go, and not if
@@ -45,21 +61,44 @@ const CLEARANCE := 3.0
 const AWAY_FROM_SHIPS := 10.0
 # Seconds after a sunk ship has gone under before it's removed.
 const TIDY_DELAY := 1.0
+# A computer ship sent away (send_away): it counts as gone within
+# LEAVE_REACHED of where ships come in by any wall, or after LEAVE_TIME
+# seconds trying, then sinks out of sight over LEAVE_SINK_TIME seconds,
+# LEAVE_SINK_DEPTH down.
+const LEAVE_REACHED := 6.0
+const LEAVE_TIME := 30.0
+const LEAVE_SINK_TIME := 2.0
+const LEAVE_SINK_DEPTH := 3.0
 
 ## Each seat: {1: PLAYER/COMPUTER/EMPTY, 2: ...}. Set by the start menu;
 ## static so it outlives the start menu.
 static var seats := {1: PLAYER, 2: PLAYER}
 ## True while story mode is on (story.gd). Switched from the debug panel.
-static var story: bool = saved_setting("story", "on", false)
+static var story: bool = saved_setting("story", "on", true)
 ## Which story plays: a file name in stories/, without ".txt".
 static var story_name: String = saved_setting("story", "name", "normal")
 ## Which seascape the battle is fought in (seascape.gd): a file name in
 ## seascapes/, without ".txt". Picked in the debug panel.
 static var seascape_name: String = saved_setting("sea", "seascape", "begin")
+## Show how hurt each ship is (damage_look.gd): the debug panel's "Damage
+## display" switch, saved like its other settings.
+static var show_damage: bool = saved_setting("debug", "damage display", true)
 ## The computer ship's personality, picked in the debug panel; "" = the one
 ## in the ship file.
 static var computer_personality: String = saved_setting("computer", "personality", "")
 
+## True once a player has quit (leave); restart.gd then goes back to the
+## start menu when nobody's left playing.
+var someone_left := false
+## Set while sailing through a passage to another seascape, until the new
+## battle is built: {to, from, side, ships: {player: boat.gd's carry_state},
+## out}. seascape.gd, this script and high_scores.gd read it.
+static var voyage := {}
+## Players may sail again after sinking. Each battle starts with it on; the
+## debug panel's saved setting or a story can switch it off.
+var respawn := true
+# Players whose own ship has sunk this battle: {player: true}.
+var out := {}
 # A fresh, unused copy of each player's ship, to build new ones from:
 # {player: Node3D}. Taken before the ships set themselves up.
 var spare_ships := {}
@@ -98,6 +137,7 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	add_to_group("game_mode")  # how the debug panel and restart.gd find it
 	for ship in get_tree().get_nodes_in_group("ships"):
 		if not ship.player in [1, 2]:
 			continue
@@ -109,7 +149,75 @@ func _ready() -> void:
 				ship.remove_from_group("ships")  # so nothing sees it this frame
 				ship.queue_free()
 			_:
+				if voyage.has("ships") and not voyage["ships"].has(ship.player):
+					ship.remove_from_group("ships")  # had no ship afloat when they left
+					ship.queue_free()
+					continue
+				if voyage.has("ships"):
+					ship.restore_state(voyage["ships"][ship.player])
 				watch(ship)
+	if voyage.has("out"):
+		out = voyage["out"].duplicate()
+	end_voyage.call_deferred()  # once everything has read it
+
+
+func end_voyage() -> void:
+	voyage = {}
+
+
+## Takes the battle through `passage` to its seascape: fades to "Sailing to
+## <sea>...", builds the battle again there, and fades back in.
+func sail_through(passage: Dictionary) -> void:
+	if not voyage.is_empty() or not passage.to in Seascape.seascape_names():
+		return  # already on the way, or it leads nowhere
+	var ships := {}
+	var scores := get_tree().get_first_node_in_group("high_scores")
+	for player in [1, 2]:
+		var ship := ship_afloat(player)
+		if is_person(player) and ship and ship.captain == null:
+			ships[player] = ship.carry_state()
+			if scores:
+				ships[player]["high_score"] = scores.watched.get(ship, {})
+	voyage = {"to": passage.to, "from": Seascape.built_name, "side": passage.side,
+		"ships": ships, "out": out.duplicate()}
+	var fade := VoyageFade.new("Sailing to %s..." % String(passage.to).capitalize())
+	get_tree().root.add_child(fade)  # outlives this battle
+	fade.cover(func(): fade.get_tree().reload_current_scene())
+
+
+## The screen going dark with a message while the battle changes seas, then
+## clearing again. It sits on the root, so it outlives the old battle.
+class VoyageFade extends CanvasLayer:
+	const FADE_TIME := 0.7
+	const HOLD_TIME := 0.6  # dark, while the new battle builds
+	var screen := ColorRect.new()
+
+	func _init(message: String) -> void:
+		layer = 20  # over everything but the quit message
+		screen.color = Color(0.02, 0.05, 0.12)
+		screen.set_anchors_preset(Control.PRESET_FULL_RECT)
+		screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		screen.modulate.a = 0.0
+		add_child(screen)
+		var label := Label.new()
+		label.text = message
+		label.set_anchors_preset(Control.PRESET_FULL_RECT)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.add_theme_font_size_override("font_size", 56)
+		label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+		label.add_theme_color_override("font_outline_color", Color.BLACK)
+		label.add_theme_constant_override("outline_size", 10)
+		screen.add_child(label)
+
+	# Fades to dark, runs `then` (the change of sea), holds, and fades out.
+	func cover(then: Callable) -> void:
+		var tween := create_tween()
+		tween.tween_property(screen, "modulate:a", 1.0, FADE_TIME)
+		tween.tween_callback(then)
+		tween.tween_interval(HOLD_TIME)
+		tween.tween_property(screen, "modulate:a", 0.0, FADE_TIME)
+		tween.tween_callback(queue_free)
 
 
 # 1 and 2 bring a player in when let go (see the header). Not marked as
@@ -132,9 +240,16 @@ func _input(event: InputEvent) -> void:
 
 
 ## Sails a new ship in for `player` if they have none afloat (never joined,
-## or sunk). Does nothing while the computer sails their ship.
+## or sunk, unless `respawn` is off). If the computer is sailing their ship,
+## it's sent away.
 func join(player: int) -> void:
-	if ship_afloat(player) or not spare_ships.has(player):
+	var scores := get_tree().get_first_node_in_group("high_scores")
+	if scores and scores.entering.has(player):
+		return  # entering their initials first (high_scores.gd)
+	var afloat := ship_afloat(player)
+	if afloat and afloat.captain:
+		send_away(afloat)
+	elif afloat or not spare_ships.has(player) or (out.has(player) and not respawn):
 		return
 	var ship: Node3D = spare_ships[player].duplicate(Node.DUPLICATE_SCRIPTS | Node.DUPLICATE_USE_INSTANTIATION)
 	ship.water = spare_ships[player].water
@@ -149,6 +264,53 @@ func join(player: int) -> void:
 	get_parent().add_child(ship)
 	seats[player] = PLAYER
 	watch(ship)
+	get_tree().call_group(PLAYERS_CHANGED, "_on_players_changed")
+
+
+# The computer's `ship` gives up its seat: it stops fighting, sails to the
+# nearest edge of the sea and slips under there, out of the battle.
+func send_away(ship: Node3D) -> void:
+	ship.player = 0  # nobody's now, so its player can join
+	var captain: ComputerCaptain = ship.captain
+	captain.peaceful = true  # never fires or fights back again
+	captain.target = null
+	captain.cruise_throttle = 1.0  # full sail away
+	var edge := Sea.find_entry(ship, ship.global_position, CLEARANCE, 0.0)
+	if not edge.is_empty():
+		captain.destination = edge.spot
+		captain.hold_at_destination = true
+		var edge_reach := maxf(absf(edge.spot.x), absf(edge.spot.z)) - LEAVE_REACHED
+		var waited := 0.0
+		while is_instance_valid(ship) and not ship.sinking and waited < LEAVE_TIME \
+				and maxf(absf(ship.position.x), absf(ship.position.z)) < edge_reach:
+			await get_tree().physics_frame
+			waited += get_physics_process_delta_time()
+	if not is_instance_valid(ship) or ship.sinking:
+		return  # sunk on the way: it's tidied up like any sunk ship
+	slip_under(ship)
+
+
+# `ship` leaves the battle where it is, sinking quietly out of sight.
+func slip_under(ship: Node3D) -> void:
+	ship.remove_from_group("ships")  # gone as far as everything else knows
+	var under := create_tween()
+	under.tween_property(ship, "position:y", ship.position.y - LEAVE_SINK_DEPTH, LEAVE_SINK_TIME)
+	under.tween_callback(ship.queue_free)
+
+
+## `player` quits (restart.gd's quit prompt): a ship still afloat slips
+## under, its high rank offered first (high_scores.gd), and the seat empties.
+## Once nobody's left playing, restart.gd goes back to the start menu.
+func leave(player: int) -> void:
+	var ship := ship_afloat(player)
+	if ship:
+		var scores := get_tree().get_first_node_in_group("high_scores")
+		if scores:
+			scores.record(ship)
+		slip_under(ship)
+	seats[player] = EMPTY
+	out.erase(player)
+	someone_left = true
 	get_tree().call_group(PLAYERS_CHANGED, "_on_players_changed")
 
 
@@ -169,19 +331,21 @@ func current_knockback(fallback: float) -> float:
 	return saved_setting("debug", "cannon knockback", fallback)
 
 
-# Removes `ship` once it has sunk and gone under, so sunk ships don't pile up
-# in a battle that never ends.
+# Notes a player's own ship sinking (see `out`), and removes the ship once
+# it has gone under, so sunk ships don't pile up in a battle that never ends.
 func watch(ship: Node3D) -> void:
 	ship.sank.connect(func():
+		if ship.player in [1, 2] and ship.captain == null:
+			out[ship.player] = true
 		await get_tree().create_timer(ship.sink_time + TIDY_DELAY).timeout
 		if is_instance_valid(ship):
 			ship.queue_free())
 
 
-# Hands Player 2's ship to the computer: ship file settings and a captain.
+# Hands `ship` to the computer: its ship file's settings and a captain.
 func make_computer_ship(ship: Node3D) -> void:
-	var settings := ComputerCaptain.read_ship_file()
-	ship.move_speed = settings.get("top speed", ship.move_speed)
+	ship.ship_file = ComputerCaptain.SHIP_FILE
+	var settings: Dictionary = ship.apply_ship_file()
 	ship.cannon_power = settings.get("cannon power", ship.cannon_power)
 	if settings.has("color"):
 		ship.sail_color = settings["color"]

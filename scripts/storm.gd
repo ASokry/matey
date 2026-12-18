@@ -9,20 +9,18 @@ extends Node3D
 ##   4 Waterspout      : now and then one forms and wanders (waterspout.gd).
 ##
 ## Switched on, it starts at stage 1 and climbs a stage every "Stage Time"
-## seconds up to "Severity". Lowering severity drops it back at once.
+## seconds up to "Severity"; lowering severity drops it back at once.
 ## Switched off, the sky clears, the wind is handed back and any waterspout
-## dies away. Both are on the debug panel ("Storm", "Storm severity").
+## dies away. Both are on the debug panel.
 ##
 ## HOW TO USE
-##   Put this on a Node3D in the main scene and set "Water" to the
-##   WaterVolume. It finds the WorldEnvironment, DirectionalLight3D and the
-##   Water/FarWater meshes by name, and the wind by its "wind" group.
+##   Put this on a Node3D in the main scene and set "Water". It finds the
+##   WorldEnvironment, DirectionalLight3D and Water/FarWater meshes by name,
+##   and the wind by its "wind" group.
 ##
-## The Environment and water materials are shared resources (they'd stay
-## stormy into the next battle), so their original values are put back when
-## this node leaves the scene.
-## Sounds: audio/ambience/placeholder_rain.wav, audio/sfx/placeholder_thunder.wav
-## (placeholders; see audio_manager.gd).
+## The Environment and water materials are shared resources, so their
+## original values are put back when this node leaves the scene.
+## Sounds: placeholder_rain (ambience), placeholder_thunder (sfx).
 
 ## The WaterVolume node: for splashes and ripples where lightning hits.
 @export var water: Area3D
@@ -78,10 +76,10 @@ extends Node3D
 ## How long a waterspout lasts, in seconds.
 @export var spout_life := 25.0
 
-# Stage names by number (the debug panel shows these).
+# Stage names by number, for the debug panel.
 const STAGE_NAMES := ["calm", "clouds and rain", "swirling winds", "lightning", "waterspout"]
 
-# STORMY LOOKS: the scene at the height of the storm.
+# The scene at the height of the storm.
 const DARKNESS_BY_STAGE := [0.0, 0.6, 0.75, 0.9, 1.0]
 const STORM_SKY_ENERGY := 0.2
 const STORM_FOG_COLOR := Color(0.2, 0.22, 0.26)
@@ -127,8 +125,7 @@ var darkness := 0.0
 var roughness := 0.0  # sea and wind streaks (stage 2 and up)
 var rain_level := 0.0
 var flash := 0.0  # 1 right after a strike, fading to 0
-# True once the calm looks have been applied, so they aren't re-sent every
-# frame while nothing is changing.
+# True once the calm looks are applied, so they aren't re-sent every frame.
 var looks_at_rest := true
 var strike_timer := 0.0
 var spout_timer := 0.0
@@ -178,9 +175,10 @@ func _process(delta: float) -> void:
 			set_stage(stage + 1)
 
 	# Ease the looks toward this stage's.
-	darkness = move_toward(darkness, DARKNESS_BY_STAGE[stage], delta / fade_time)
-	roughness = move_toward(roughness, 1.0 if stage >= 2 else 0.0, delta / fade_time)
-	rain_level = move_toward(rain_level, rain_by_stage[stage], delta / fade_time)
+	var step := delta / fade_time
+	darkness = move_toward(darkness, DARKNESS_BY_STAGE[stage], step)
+	roughness = move_toward(roughness, 1.0 if stage >= 2 else 0.0, step)
+	rain_level = move_toward(rain_level, rain_by_stage[stage], step)
 	flash = move_toward(flash, 0.0, delta * FLASH_FADE)
 	var at_rest := darkness == 0.0 and roughness == 0.0 and flash == 0.0
 	if not (at_rest and looks_at_rest):
@@ -188,8 +186,8 @@ func _process(delta: float) -> void:
 	looks_at_rest = at_rest
 	update_rain_and_gusts()
 
-	# Swirl the wind, but only while it's switched on. Switched on mid-storm,
-	# the storm takes it over; switched off, it's handed back untouched.
+	# Swirl the wind while it's on. Switched on mid-storm, the storm takes it
+	# over; switched off, it's handed back.
 	if stage >= 2:
 		if wind == null:
 			take_wind()
@@ -281,8 +279,7 @@ func apply_looks() -> void:
 		environment.fog_light_color = (saved["fog_color"] as Color).lerp(STORM_FOG_COLOR, d)
 		environment.fog_density = lerpf(saved["fog_density"], STORM_FOG_DENSITY, d)
 		environment.fog_sky_affect = lerpf(saved["fog_sky"], 1.0, d)
-		# Fog normally takes the (blue) sky's colour; in the storm it uses its
-		# own grey, which greys out the sky too.
+		# In the storm the fog uses its own grey instead of the sky's blue.
 		environment.fog_aerial_perspective = lerpf(saved["fog_aerial"], 0.0, d)
 		environment.ambient_light_energy = lerpf(saved["ambient"], STORM_AMBIENT, d) + flash
 	if sun:
@@ -327,7 +324,7 @@ func build_clouds() -> void:
 	add_child(clouds)
 
 
-# Rain: thin streaks falling from a wide square over the ships.
+# Rain: thin streaks falling over the ships.
 func build_rain() -> GPUParticles3D:
 	var process := ParticleProcessMaterial.new()
 	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
@@ -348,7 +345,7 @@ func build_rain() -> GPUParticles3D:
 	return make_particles(process, streak, rain_amount, RAIN_HEIGHT / RAIN_SPEED * 1.2)
 
 
-# Wind streaks: long, thin white lines skimming over the water.
+# Wind streaks: thin white lines skimming over the water.
 func build_gusts() -> GPUParticles3D:
 	var process := ParticleProcessMaterial.new()
 	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
@@ -387,7 +384,6 @@ func make_particles(process: ParticleProcessMaterial, mesh: Mesh, count: int, li
 # as heavy as the storm is.
 func update_rain_and_gusts() -> void:
 	if rain_level <= 0.01 and roughness <= 0.01:
-		# Nothing to emit: skip the ship lookup and material updates.
 		rain.emitting = false
 		gusts.emitting = false
 		return
@@ -424,7 +420,7 @@ func ships_middle() -> Vector3:
 # SWIRLING WIND (stage 2 and up)
 # =============================================================================
 
-# Takes over the wind (if it's on): stronger and gustier. _process turns it.
+# Takes over the wind (if it's on), making it stronger and gustier.
 func take_wind() -> void:
 	var found := get_tree().get_first_node_in_group("wind")  # wind.gd
 	if found == null or not found.enabled:

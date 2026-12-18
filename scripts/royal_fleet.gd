@@ -1,13 +1,11 @@
 extends Node3D
-## The Royal Battle Fleet of King Louis XIV, as an event. First one royal
-## ship (royal_ship.gd) sails in from the most convenient edge of the sea and
-## stops. It passes for the French ship that turns pirate: her tricolour, and
-## announced as "A French ship approaches...". "Fleet Delay" seconds later
-## 4 to 8 more sail in from the same edge, and the whole fleet cruises about.
-## The fleet's banner waits until one of those ships is in a player's view.
-## The fleet leaves everyone alone unless attacked (then the whole fleet
-## fights back), but attacks a kraken tentacle and, once it hoists the Jolly
-## Roger, the French ship.
+## The Royal Battle Fleet of King Louis XIV, as an event. One royal ship
+## (royal_ship.gd), dressed and announced as the French ship, sails in from
+## the most convenient edge and stops. "Fleet Delay" seconds later "Min Fleet"
+## to "Max Fleet" more sail in from the same edge, and the whole fleet
+## cruises about. Their banner waits until one of them is in a player's view.
+## The fleet leaves everyone alone unless attacked (then all of it fights
+## back), but attacks kraken tentacles and pirates.
 ##
 ## HOW TO USE
 ##   Put this on a Node3D in the main scene and set "Water". Toggle "Enabled"
@@ -16,9 +14,9 @@ extends Node3D
 ##   whole fleet has sunk it switches itself off.
 ##
 ## THE MOST CONVENIENT EDGE
-##   The spot just inside a wall, with open water, nearest the players' ships,
-##   so the fleet is quickly seen. The first ship stops on its way toward
-##   them, FIRST_SHIP_STOPS short. The rest come in along the same edge.
+##   The open spot just inside a wall nearest the players' ships, so the
+##   fleet is quickly seen. The first ship stops FIRST_SHIP_STOPS short of
+##   them. The rest come in along the same wall.
 
 ## The WaterVolume node, handed on to each ship for its splashes.
 @export var water: Area3D
@@ -44,6 +42,7 @@ extends Node3D
 
 # The first ship stops this far short of the players' ships.
 const FIRST_SHIP_STOPS := 25.0
+const STOP_STEP := 4.0
 # Ships come in by a wall (Sea.find_entry), at least ENTRY_SPACING apart
 # and AWAY_FROM_SHIPS from any other ship, with ENTRY_ROOM of open water.
 const ENTRY_SPACING := 7.0
@@ -64,14 +63,13 @@ const STOP_CHECK := 0.5
 const ARRIVAL_GAP := 0.6
 # Same float height the players' ships start at.
 const FLOAT_HEIGHT := 0.05
-# Until the rest of the fleet arrives, the first ship passes for the French
-# ship: dressed like her, and announced the way stories/normal.txt
-# announces her.
+# The first ship is announced the way stories/normal.txt announces the
+# French ship.
 const FIRST_BANNER := "A French ship approaches..."
 const FLEET_BANNER := "The Royal Battle Fleet of King Louis XIV!"
-# The fleet's banner waits for one of the arriving ships to be on a
-# player's screen and within SEEN_DISTANCE of that camera (further off,
-# it's a speck in the haze). Checked every SEEN_CHECK seconds.
+# The fleet's banner waits for an arriving ship to be on a player's screen
+# within SEEN_DISTANCE of that camera (further off it's a speck in the
+# haze). Checked every SEEN_CHECK seconds.
 const SEEN_DISTANCE := 90.0
 const SEEN_CHECK := 0.25
 
@@ -79,8 +77,8 @@ const SEEN_CHECK := 0.25
 var ships: Array[Node3D] = []
 # Which wall the fleet comes in by (a direction out of the sea).
 var entry_side := Vector3.ZERO
-# Counts up each start and stop, so a waiting arrival gives up if the
-# event was stopped or started over meanwhile.
+# Counts up each start and stop, so a waiting arrival gives up if the event
+# was stopped or restarted meanwhile.
 var run := 0
 
 
@@ -186,8 +184,7 @@ func bring_in(entry: Dictionary, french_colours := false) -> Node3D:
 	ship.french_colours = french_colours
 	ship.water = water
 	ship.position = entry.spot + Vector3.UP * FLOAT_HEIGHT
-	var inward: Vector3 = entry.inward
-	ship.rotation.y = Sea.facing(inward)
+	ship.rotation.y = Sea.facing(entry.inward)
 	# Match the players' cannon knockback (the debug panel may change it).
 	var player_ship := get_tree().get_first_node_in_group("ships")
 	if player_ship:
@@ -222,16 +219,17 @@ func find_entry(near: Vector3, sides: Array) -> Dictionary:
 
 
 # Where the first ship stops: on the way from `entry` toward the players,
-# FIRST_SHIP_STOPS short of them, in open water.
+# FIRST_SHIP_STOPS short of them, in open water (stepping back STOP_STEP
+# at a time until there's room).
 func stopping_place(entry: Dictionary) -> Vector3:
 	var start_spot: Vector3 = entry.spot
 	var toward: Vector3 = Sea.players_middle(self) - start_spot
 	toward.y = 0.0
 	var travel := maxf(toward.length() - FIRST_SHIP_STOPS, SAIL_IN)
 	var direction: Vector3 = toward.normalized() if toward.length() > 0.1 else entry.inward
-	while travel > 4.0:
+	while travel > STOP_STEP:
 		var spot: Vector3 = start_spot + direction * travel
 		if Sea.has_room(self, spot, ENTRY_ROOM):
 			return spot
-		travel -= 4.0
-	return entry.spot + entry.inward * 4.0
+		travel -= STOP_STEP
+	return start_spot + entry.inward * STOP_STEP

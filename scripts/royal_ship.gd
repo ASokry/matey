@@ -1,11 +1,10 @@
 extends "res://scripts/french_ship.gd"
-## A ship of the Royal Battle Fleet of King Louis XIV (royal_fleet.gd brings
-## them in). It's the French ship in royal colours, white Bourbon flags and
-## royal blue sails with a gold stripe, and it never hoists the Jolly Roger.
-## With `french_colours` it keeps the French ship's tricolour look instead
-## (the fleet's first ship), so it can't be told from her by sight.
-## Its captain sails as the "fleet" (computer_captain.gd): it cruises, and
-## fights only a kraken tentacle, a pirate, or whoever attacks the fleet.
+## A ship of the Royal Battle Fleet of King Louis XIV: the French ship in
+## royal colours (white flags, blue and gold sails) that never hoists the
+## Jolly Roger. With `french_colours` it keeps the French ship's tricolour
+## (the fleet's first ship), so it can't be told from her by sight. Its
+## captain sails as the "fleet" (computer_captain.gd): it cruises, and fights
+## only a kraken tentacle, a pirate, or whoever attacks the fleet.
 ##
 ## HOW TO USE
 ##   Don't place it by hand: royal_fleet.gd brings the fleet in (the debug
@@ -35,7 +34,7 @@ func _ready() -> void:
 	peace_left = INF
 	captain.personality = "fleet"
 	captain.peaceful = false
-	captain.add_to_group(captain.FLEET_GROUP)  # its captain was set up as the French one
+	captain.add_to_group(ComputerCaptain.FLEET_GROUP)  # it joined as "aggressive", so not yet in it
 
 
 # The King's ships never turn pirate.

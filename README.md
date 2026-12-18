@@ -26,8 +26,20 @@ The battle never ends, and players come and go during it. Press your player
 button (**1** or **2**) to sail a ship in from the edge of the sea whenever
 you don't have one: if you haven't joined yet, or after your ship sinks. A
 bar at the bottom of the screen says who can join. With two people playing
-the screen splits. If the computer is sailing Player 2's ship, Player 2 can
-join once that ship has sunk.
+the screen splits. If the computer is sailing Player 2's ship, pressing 2
+sends it off to the edge of the sea as Player 2 sails in.
+
+Once a player's ship has sunk, both players can quit. The sunk player
+presses a fire button (**F** or **G** for Player 1, **K** or **L** for
+Player 2). A player still sailing holds both fire buttons for a second, and
+their ship slips under. A player who quits leaves the battle, and their
+button brings a new player in later. Once nobody's left playing, the game
+goes back to the start menu. Quitting with a ship afloat still offers the
+high-rank table first.
+
+Respawning can be switched off (a story can do it with `respawn off`). Then
+a sunk player is out for the rest of the battle, and once every player is
+out the screen says **Game over** and goes back to the start menu.
 
 ## Controls
 
@@ -39,7 +51,7 @@ join once that ship has sunk.
 | Fire left / right | F / G | K / L | LB / RB |
 
 Player 1 has white sails and starts on the left; Player 2 has blue sails and
-starts on the right. Cannons fire out of the **sides**, so turn side-on to aim.
+starts on the right (a seascape can start them elsewhere). Cannons fire out of the **sides**, so turn side-on to aim.
 
 | Other keys | |
 |---|---|
@@ -51,6 +63,10 @@ starts on the right. Cannons fire out of the **sides**, so turn side-on to aim.
 - **6 hits** sink a ship. The rear sail falls at 3 hits and the front sail
   at 5, each making the ship slower.
 - **Ramming** another ship's side at speed does 1 hit to that ship.
+- **Seeing damage:** a row of pips above every ship shows its hit points:
+  green, then yellow at half, red for the last two, dark once lost, and gold
+  for spare health from red bottles. A hurt ship also smokes, rides lower and
+  lists, and small flames break out for its last two hits.
 - **Recoil:** each shot pushes your ship away from the side that fired.
 - The sea is ringed by walls, and its islands, rocks and land depend on the
   [seascape](#seascapes) (the first one is 180 × 180, dotted with islands
@@ -64,15 +80,18 @@ starts on the right. Cannons fire out of the **sides**, so turn side-on to aim.
 Each player position (player 1 and player 2) climbs 13 naval ranks, from
 Landsman to Admiral of the Fleet. The rank shows only as an icon at the top,
 beside your wind sock (player 1 left of it, player 2 right), and the icon pops
-when you're promoted. Every battle starts both players at Landsman, and you
-keep your rank when you sail a new ship in after sinking.
+when you're promoted. Both players start at Landsman and keep their rank
+until the game is quit, through restarts, rejoining and new stories or
+seascapes.
 
 - **Points:** hit a ship 1, hit a kraken tentacle 1, pick up a bottle 2,
   sink a ship 10, win a battle 10.
-- **Promotion:** each rank needs twice the points of the one before: 10, 20,
-  40, 80 ... 20,480 for Admiral of the Fleet.
-- **Instant promotion:** beating a kraken tentacle or sinking the French
-  ship moves you straight up one rank. Sinking a ship of the Royal fleet
+- **Promotion:** the points needed double at first (10, 20, 40, 80), then
+  go up 100 a rank from Lieutenant (100) to Admiral of the Fleet (800).
+- **Instant promotion:** beating the kraken or sinking the French ship
+  moves you straight up one rank. When several tentacles are up at once,
+  only the ship that beats the last of them is promoted, and only if none
+  got away; beating any of the others counts as a sinking. Sinking a ship of the Royal fleet
   counts as an ordinary sink, even the one dressed as the French ship.
 - The computer's ship never earns a rank, and nobody goes past the top.
 
@@ -82,12 +101,54 @@ keep your rank when you sail a new ship in after sinking.
 | Officers | silver diamonds and bars | Midshipman, Master's Mate, Lieutenant, Commander, Captain |
 | Flag officers | gold stars | Commodore, Rear Admiral, Vice Admiral, Admiral, Admiral of the Fleet |
 
+## High scores
+
+The table goes by rank, highest first. Between equal ranks, the one with the
+better score goes higher: your score is the rank points you earned with one
+ship, from when it sails in until it sinks. If your rank (and a score above
+0) makes the top 10, a panel opens in your half of the
+screen when your ship goes down, so you can enter three initials:
+
+| | Player 1 | Player 2 |
+|---|---|---|
+| Change letter (hold to run through them) | W / S | Up / Down |
+| Move between letters | A / D | Left / Right |
+| Next letter, or done on the last one | F or G | K or L |
+
+After 30 seconds the initials are saved as they stand. You sail again (or
+the game ends) once your initials are in. The table shows your initials,
+your ship and your rank. It
+shows on the start menu, and for a few seconds after you enter your
+initials. It's kept between launches.
+
+The table starts out full of famous captains to beat: Nelson (NEL), de Ruyter
+(MDR), John Paul Jones (JPJ), Drake (DRK), Zheng He (ZHE), Ching Shih (CHS),
+Grace O'Malley (GOM), Cook (COK), Blackbeard (BBD) and Bligh (BLI).
+
+## Ship settings
+
+Each kind of ship has a file in **`ships/`** that sets how many hits it takes
+to sink and its top speed. Leave a setting out to keep the normal value.
+
+| File | Ships | Hit points | Top speed |
+|---|---|---:|---:|
+| `player.txt` | Player 1 and Player 2 | 6 | 4 |
+| `computer.txt` | the computer's ship | 6 | 4 |
+| `french.txt` | the French ship | 10 | 4 |
+| `royal.txt` | every Royal fleet ship | 10 | 4 |
+
+```
+hit points 6   # hits to sink; the sails come down at the same share
+top speed 4    # units a second
+```
+
 ## The computer's ship
 
 In single player the computer sails Player 2's ship by the same rules as
 yours. Set it up in **`ships/computer.txt`**:
 
 ```
+hit points 6           # hits to sink
 top speed 4            # your ship's top speed is 4
 cannon power 1         # hits per cannonball
 color #4080ff          # a name (red, gold, dark green...) or a hex code
@@ -96,7 +157,8 @@ personality aggressive # aggressive, friendly or explorer
 
 - **aggressive:** hunts you and fires broadsides.
 - **friendly:** sails beside you and never fires first.
-- **explorer:** roams the sea and picks up bottles.
+- **explorer:** roams the sea. While bottles are on, about once a minute it
+  has a 30% chance of going after the nearest bottle until it gets it.
 
 Hit a friendly ship or an explorer and it fights back for 20 seconds. Any
 computer ship turns on whatever damaged it last (a ship or the kraken); the
@@ -117,6 +179,28 @@ Each is a text file in **`seascapes/`**, and there are five:
 
 A story can choose which one it plays in (see [Stories](#stories)).
 
+### Sailing between seascapes
+
+The seascapes are linked by **passages**: gaps in the sea wall, marked by two
+striped posts and a sign saying where they lead. Sail through one and the
+screen fades while the battle moves to the next seascape. Your ship comes in
+through the passage that leads back, and keeps its damage, bottle effects and
+red sails, and your rank carries on. A player whose ship has sunk arrives
+without one and can sail again there.
+
+| From | Passages |
+|---|---|
+| **begin** | north to islands, east to coast, south to river |
+| **islands** | south to begin, north to coast |
+| **coast** | west to begin, south to islands |
+| **river** | north to begin, south to cove |
+| **cove** | south to river |
+
+With two players, both ships move together: the first ship through a passage
+takes the other one along. The French ship, the fleet, the kraken and the
+bottles start fresh in the new seascape, and a story starts again from its
+first line.
+
 ### Making a seascape
 
 The easiest way is the [Seascape Maker](#seascape-maker). To write one by
@@ -125,6 +209,8 @@ one island, rock or land per line:
 
 ```
 sea size 180                   # wall to wall, 40 to 400
+start 1   -4    0     0        # Player 1's ship: x, z, turn (start 2 for Player 2)
+passage north islands  0  12   # wall, seascape it leads to, at, width
 island    12  -10     0  1     # kind, x, z, turn, size
 rock a   -12   -9   -30  1     # rock a, rock b or rock c
 ```
@@ -132,8 +218,17 @@ rock a   -12   -9   -30  1     # rock a, rock b or rock c
 - **sea size:** how far across the square sea is. The seabed, water and walls
   all follow it. 180 if left out.
 - **x, z:** where it goes. Minus x is left and minus z is up the screen. The
-  middle is 0, 0, so a sea 180 across runs from -90 to 90, and the ships
-  start near the middle: keep it clear.
+  middle is 0, 0, so a sea 180 across runs from -90 to 90.
+- **start 1, start 2:** where each player's ship starts, and which way it
+  faces (turn 0 faces up the screen, 90 faces right). Left out, Player 1
+  starts at -4, 0 and Player 2 at 0, 0, facing up. Keep the water round
+  them clear.
+- **passage:** a gap in the north, south, east or west wall that leads to
+  another seascape. **at** is how far along the wall its middle is (minus is
+  left or up; 0 if left out) and **width** is how wide the gap is (12 if left
+  out, at least 6). Give the other seascape a passage back, so ships arrive
+  through it; without one they come in through the opposite wall. Keep land
+  out of the gap.
 - **turn:** degrees clockwise seen from above (0 if left out).
 - **size:** 1 is normal (1 if left out). An island only grows wider; its hill
   keeps its height.
@@ -184,11 +279,20 @@ The panel on the left:
   - **Land:** click round the shore, either way round. Click the first point
 	or press **Enter** to finish. For a coastline, take points out past the
 	walls.
-- **Picked:** exact x, z, turn and size for the picked piece, or x and z for
-  a picked land point, with Copy and Delete.
+  - **Ship 1 start** and **Ship 2 start:** click the map to put that
+	player's ship there; clicking again moves it. Pick it to drag it, turn it
+	with **Q** and **E**, or Delete it to put the ship back at its usual spot
+	(drawn faintly).
+  - **Passage:** click near a wall to open a passage there; it snaps to the
+	nearest wall. Pick which seascape it **leads to** and how wide it is in
+	the panel. Pick it to drag it along or round the walls, and **[** and
+	**]** change its width.
+- **Picked:** exact x, z, turn and size for the picked piece (no size for a
+  ship start), or x and z for a picked land point, with Copy and Delete.
 - **Checks:** warns about land whose shore crosses itself (drawn in red),
-  islands or rocks outside the walls, and anything on the ships' start (the
-  two circles in the middle).
+  islands or rocks outside the walls, a ship start outside the walls, a
+  passage to a seascape that doesn't exist (or to itself), land in a
+  passage's gap, and anything on a ship's start (the circles round the ships).
 - **Save** writes the file to `seascapes/`. It asks before replacing a
   different seascape. **Save and play** also starts a battle in it, with
   story mode off until the game restarts. **Back to the game** starts a
@@ -204,18 +308,23 @@ notes at the top. Notes in between the pieces are lost when it's saved.
 
 ## Hazards and pickups
 
-All of these are off at the start except the wind and the bottles. Switch
-them on with a story. Ships that join a battle (the French
+The game starts with the wind on, bottles dropping every 5 seconds or so (up
+to 10 at once, with beacons), and the **normal** story playing. Everything
+else is off until a story switches it on. Ships that join a battle (the French
 ship and the Royal fleet) sail in from the edge of the sea, by the open water
 nearest the players.
 
 - **Wind:** half your speed is your own and half comes from the wind. Sailing
   straight into the wind gives about half speed, so zigzag upwind. Your wind
   sock at the top streams the way the wind blows.
-- **Bottles:** sail into one to pick it up.
-  - **Red** repairs 1 hit.
-  - **Blue** makes you **50% faster** for 30 seconds.
-  - **Yellow** blocks **all damage** for 30 seconds.
+- **Bottles:** sail into one to pick it up. Any ship can, including the
+  computer's, the French ship and the Royal fleet. Out of every 7, about 4
+  are red, 2 blue and 1 yellow.
+  - **Red** repairs 1 hit, with no limit: extra repairs are spare health.
+  - **Blue** **doubles** your top speed for 30 seconds. Each one more
+	doubles it again (x4, x8...) and restarts the 30 seconds.
+  - **Yellow** blocks **every hit** at first, then fewer and fewer as its
+	30 seconds run out.
 
   While a blue or yellow effect lasts, your ship glows that colour.
 - **Kraken:** when the green timer runs out, a tentacle rises near the ships.
@@ -224,6 +333,8 @@ nearest the players.
   - Once hit, it chases its attacker and strikes every 2 seconds until it
 	sinks a ship or is beaten.
   - The ship that beats it gets red sails.
+  - A story can summon several tentacles at once (`summon tentacles 3`);
+    the timer then adds up their HP.
 - **Whirlpool:** drags ships and bottles round and in. Its middle does
   1 hit every 2 seconds; at full sail you can break free.
 - **Storm:** it builds a stage every 12 seconds, up to its severity (1–4):
@@ -278,7 +389,8 @@ repeat                     # start again from the top
 ```
 
 - **Switches:** split screen, wind, bottles, bottle beacon, kraken,
-  whirlpool, storm, french ship, royal fleet (or `french fleet`).
+  whirlpool, storm, french ship, royal fleet (or `french fleet`),
+  player respawn (or `respawn`).
 - **Amounts:** wind speed (%), cannon knockback, bottle time, max bottles,
   storm severity.
 - **Turning off:** write `off`, `stop` or similar, e.g. `storm off`.

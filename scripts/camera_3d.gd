@@ -39,17 +39,16 @@ var placed := false
 # On the physics tick, like the ships, so they don't jitter on screen.
 func _physics_process(delta: float) -> void:
 	var ships := get_tree().get_nodes_in_group("ships")
-	if GameMode.player_count() > 0:
+	var players := GameMode.player_count()
+	if players > 0:
 		ships = ships.filter(is_in_the_fight)
-	if GameMode.player_count() == 1:
+	if players == 1:
 		var yours := ships.filter(func(ship): return GameMode.is_person(ship.player))
 		if not yours.is_empty():
 			ships = yours  # chase only your ship
 
-	# The middle of the ships: what the camera looks at.
+	# `focus` is what the camera looks at: the middle of the ships.
 	var focus := Vector3.ZERO
-	for ship: Node3D in ships:
-		focus += ship.global_position
 	var target: Vector3
 	if ships.is_empty():
 		# Nothing to follow: look down over the middle of the sea.
@@ -58,6 +57,8 @@ func _physics_process(delta: float) -> void:
 		focus = ships[0].global_position
 		target = chase_position(ships[0])
 	else:
+		for ship: Node3D in ships:
+			focus += ship.global_position
 		focus /= ships.size()
 		target = group_position(ships, focus)
 

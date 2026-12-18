@@ -24,6 +24,7 @@
 [ext_resource type="Script" uid="uid://bst5afhsabgv5" path="res://scripts/ranks.gd" id="25_ranks"]
 [ext_resource type="Script" uid="uid://c227nbyc8lwth" path="res://scripts/seascape.gd" id="26_seascape"]
 [ext_resource type="Script" uid="uid://dwbnfsj5rgvbn" path="res://scripts/royal_fleet.gd" id="27_royal_fleet"]
+[ext_resource type="Script" path="res://scripts/high_scores.gd" id="28_high_scores"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_efxa6"]
 panorama = ExtResource("2_jscy8")
@@ -241,6 +242,9 @@ script = ExtResource("9_choun")
 
 [node name="Ranks" type="CanvasLayer" parent="." unique_id=1873450291]
 script = ExtResource("25_ranks")
+
+[node name="HighScores" type="CanvasLayer" parent="." unique_id=1528846203]
+script = ExtResource("28_high_scores")
 
 [node name="Fullscreen" type="CanvasLayer" parent="." unique_id=1202416150]
 script = ExtResource("10_0ld40")

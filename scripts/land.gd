@@ -96,8 +96,9 @@ func add_mesh(triangles: PackedVector3Array, color: Color) -> void:
 		if normal.y < 0.0:
 			normal = -normal
 		tool.set_normal(normal)  # one per face: flat, like the islands
-		for corner in [a, b, c]:
-			tool.add_vertex(corner)
+		tool.add_vertex(a)
+		tool.add_vertex(b)
+		tool.add_vertex(c)
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = 1.0
@@ -135,12 +136,12 @@ func add_hills(grass_areas: Array) -> void:
 	material.albedo_color = GRASS
 	material.roughness = 1.0
 	hill_mesh.material = material
-	var reach := Sea.half_size + HILL_REACH
+	var steps := int((Sea.half_size + HILL_REACH) / HILL_SPACING)
 	var inner_areas := []
 	for area in grass_areas:
 		inner_areas.append_array(Geometry2D.offset_polygon(area, -HILL_MARGIN))
-	for x in range(-int(reach / HILL_SPACING), int(reach / HILL_SPACING) + 1):
-		for z in range(-int(reach / HILL_SPACING), int(reach / HILL_SPACING) + 1):
+	for x in range(-steps, steps + 1):
+		for z in range(-steps, steps + 1):
 			var jitter := Vector2(random.randf_range(-0.4, 0.4), random.randf_range(-0.4, 0.4))
 			var spot := (Vector2(x, z) + jitter) * HILL_SPACING
 			if not inner_areas.any(func(area): return Geometry2D.is_point_in_polygon(spot, area)):
@@ -155,8 +156,8 @@ func add_hills(grass_areas: Array) -> void:
 			hill.create_trimesh_collision()
 
 
-# Each corner of `points` moved `distance` outward (for a counter-clockwise
-# shape), along the line halfway between its two edges' outward directions.
+# Each corner of `points` (counter-clockwise) moved `distance` outward,
+# halfway between its two edges' outward directions.
 func offset_corners(points: PackedVector2Array, distance: float) -> PackedVector2Array:
 	var moved := PackedVector2Array()
 	var count := points.size()

@@ -9,6 +9,9 @@
 
 sea size 180
 
+# Passages to other seascapes
+passage south river    3
+
 # All the land is one piece, shaped like a U round the water: up the
 # river's left bank, round the cove, down the right bank, then out and
 # round behind everything.

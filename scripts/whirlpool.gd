@@ -1,17 +1,17 @@
 extends Node3D
-## A whirlpool that wanders slowly between open-water spots, dragging things
-## round it (anticlockwise from above) and in toward the middle, stronger the
-## closer they are.
-##   Ships   : carried, pulled and slowly turned (boat.gd asks pull_at() and
-##             spin_at()). At full sail they can still break free. In the very
-##             middle (`middle_radius`) a ship dips under and takes a hit, at
-##             most one every 2 seconds (boat.gd asks is_in_middle()).
-##   Bottles : carried and pulled. (Cannonballs sink on hitting the water.)
+## A whirlpool that wanders slowly over open water, dragging things round it
+## (anticlockwise from above) and in toward the middle, stronger the closer
+## they are.
+##   Ships   : carried, pulled and turned (boat.gd asks pull_at() and
+##             spin_at()); at full sail they can break free. In the middle
+##             (`middle_radius`) a ship dips and takes a hit, at most one per
+##             boat.gd's whirlpool_hit_gap (boat.gd asks is_in_middle()).
+##   Bottles : carried and pulled.
 ##
 ## HOW TO USE
-##   Add a Node3D with this script to the main scene; it builds its own disc
-##   (whirlpool.gdshader). `enabled` (the debug panel's "Whirlpool") makes it
-##   appear away from the ships and fade in; off, it fades out. Starts off.
+##   Add a Node3D with this script to the main scene; it builds its own disc.
+##   `enabled` (the debug panel's "Whirlpool") makes it appear away from the
+##   ships and fade in; off, it fades out. Starts off.
 
 ## On or off. The debug panel switches it.
 @export var enabled := false:
@@ -40,15 +40,14 @@ extends Node3D
 
 const DISC_HEIGHT := 0.08  # just over the waves
 const FADE_TIME := 1.5     # seconds to fade in or out
-# Within this of the middle the inward pull eases off, so things circle
-# the hole instead of jittering on the exact centre.
+# Inside this distance the inward pull eases off, so things circle the
+# middle instead of jittering on it.
 const EYE := 1.0
-# Things higher than this above the water aren't affected (still in the air).
+# Things higher than this (still in the air) aren't affected.
 const MAX_HEIGHT := 0.6
 # How quickly a floating thing is brought up to the whirlpool's speed.
 const GRIP := 2.0
-# Open water needed all round the middle (Sea.has_room), so it never sits
-# on a rock or the beach.
+# Open water needed round the middle (Sea.has_room): never on rock or beach.
 const CLEARANCE := 3.0
 const AWAY_FROM_SHIPS := 9.0  # appears at least this far from every ship
 const TRIES := 100  # random spots to try when appearing or picking a target
@@ -91,10 +90,8 @@ func pull_at(where: Vector3) -> Vector3:
 	if distance >= radius or distance < 0.001:
 		return Vector3.ZERO
 	var closeness := 1.0 - distance / radius  # 0 at the edge, 1 in the middle
-	var outward := offset / distance  # unit vector away from the middle
-	# A quarter turn from `outward`: round the middle, anticlockwise from above.
-	var around := Vector3(outward.z, 0.0, -outward.x)
-	# Full inward pull outside the eye, easing to nothing at the centre.
+	var outward := offset / distance
+	var around := Vector3(outward.z, 0.0, -outward.x)  # anticlockwise from above
 	var inward_ease := minf(1.0, distance / EYE)
 	var push := around * swirl_speed - outward * pull_speed * inward_ease
 	return push * closeness * strength
@@ -115,14 +112,13 @@ func spin_at(where: Vector3) -> float:
 ## under. Only once it has (mostly) faded in.
 func is_in_middle(where: Vector3) -> bool:
 	if strength < 0.5:
-		return false  # still fading in (or out)
+		return false
 	return Sea.flat_distance(where, global_position) < middle_radius
 
 
 # --- Moving things -------------------------------------------------------
 
-# Carries floating things (bottles): any RigidBody3D added straight into
-# the main scene.
+# Carries floating things (bottles): any RigidBody3D directly in the main scene.
 func carry_floating_things(delta: float) -> void:
 	for body in get_parent().get_children():
 		if body is RigidBody3D:
@@ -204,7 +200,7 @@ func make_rumble() -> void:
 	rumble = AudioStreamPlayer3D.new()
 	rumble.stream = stream
 	rumble.bus = "Ambience"
-	rumble.unit_size = radius * 8.0  # adjust volume based on radius
+	rumble.unit_size = radius * 8.0  # heard further from a bigger whirlpool
 	add_child(rumble)
 
 

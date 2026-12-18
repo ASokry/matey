@@ -14,11 +14,9 @@ extends Node
 ##   0 = -Z (up the screen at the start), 90 = +X, 180 = +Z, 270 = -X.
 
 @export_group("Wind")
-## Switch the wind off and ships sail at full speed in every direction,
-## with no sideways drift. The debug panel (debug.gd) flips this.
-## Starts off.
-## While it's on, the wind's ambient sound plays (audio/ambience/wind.*).
-@export var enabled := false:
+## Off = full speed every way and no drift. Starts on; the debug panel
+## flips it. While on, the wind's ambient sound plays.
+@export var enabled := true:
 	set(on):
 		enabled = on
 		update_sound()
@@ -42,13 +40,11 @@ extends Node
 @export var show_socks := true
 @export_group("")
 
-# The wind's sound: a file name in audio/ambience/, and how loud it is
-# (0 = normal, -10 = quieter).
+# The wind's sound (audio/ambience/) and its volume in dB (0 = normal).
 const WIND_SOUND := "wind"
 const WIND_SOUND_DB := 0.0
 
-# Smooth random values over time ("noise"), one for the direction and one for
-# gusts. Noise is like a random number that changes gently instead of jumping.
+# Smoothly changing random values: one swings the direction, one makes gusts.
 var direction_noise := FastNoiseLite.new()
 var gust_noise := FastNoiseLite.new()
 var time := 0.0
@@ -62,7 +58,8 @@ var sock_layer: CanvasLayer = null
 
 func _ready() -> void:
 	add_to_group("wind")
-	update_sound()  # a restart brings a new Wind node: match the sound to it
+	add_to_group(GameMode.PLAYERS_CHANGED)  # a sock for each player who joins
+	update_sound()  # a new battle brings a new Wind node: match the sound to it
 	direction_noise.seed = randi()
 	gust_noise.seed = randi()
 	update_wind(0.0)
@@ -89,8 +86,7 @@ func _process(delta: float) -> void:
 	update_wind(delta)
 
 
-# Plays the wind's ambient loop while the wind is on, and fades it out when
-# it's off. The file goes in audio/ambience/wind.ogg (or .mp3/.wav).
+# Plays the wind's ambient loop while the wind is on; fades it out when off.
 func update_sound() -> void:
 	if enabled:
 		Audio.play_ambience(WIND_SOUND, WIND_SOUND_DB)
@@ -127,6 +123,7 @@ class WindSock extends Control:
 	var wind: Node
 	var player: int
 	var in_split_half: bool
+	var shown := false  # drawn last frame (so switching off clears it once)
 
 	const RADIUS := 34.0  # the dark disc behind the sock, in pixels
 	# Centre-to-centre gap to the kraken timer (kraken.gd uses the same).
@@ -159,10 +156,12 @@ class WindSock extends Control:
 		return middle - offset if for_player == 1 else middle + offset
 
 	func _process(_delta: float) -> void:
-		queue_redraw()  # the wind and camera keep moving
+		if wind.enabled or shown:
+			queue_redraw()  # the wind and camera keep moving
 
 	func _draw() -> void:
-		if not wind.enabled:
+		shown = wind.enabled
+		if not shown:
 			return
 		var center := Vector2(center_x(get_tree(), size.x, player, in_split_half), CENTER_Y)
 		draw_circle(center, RADIUS, Color(0, 0, 0, 0.35))

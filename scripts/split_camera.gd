@@ -45,16 +45,16 @@ func _physics_process(delta: float) -> void:
 	look_at(target.global_position + Vector3.UP * look_height)
 
 
-# Its player's ship: a new one once they've sailed it in, else the one it
-# had while still visible (including sinking), else any player's ship.
+# Its player's ship afloat, else the one it had while still visible (even
+# sinking), else any player's ship.
 func ship_to_follow() -> Node3D:
+	var any_player: Node3D = null
 	for other in get_tree().get_nodes_in_group("ships"):
 		if other.player == player and not other.sinking:
 			ship = other
 			return ship
+		if any_player == null and other.player > 0:  # not the French ship
+			any_player = other
 	if is_instance_valid(ship) and ship.visible:
 		return ship
-	for other in get_tree().get_nodes_in_group("ships"):
-		if other.player > 0:  # not the computer's French ship
-			return other
-	return null
+	return any_player

@@ -1,32 +1,30 @@
 class_name Sea
-## The sea's size and helpers for picking a spot of open water (bottles,
-## kraken, whirlpool, storm), and for where a new ship sails in from the
-## edge (French ship, Royal fleet). Ships use their own stricter check
-## (is_deep_water in boat.gd).
+## The sea's size, plus helpers for finding open water (bottles, kraken,
+## whirlpool, storm, computer captains) and where a new ship sails in from
+## the edge. Ships keep afloat by their own stricter check (boat.gd).
 ##
 ## HOW TO USE
 ##   Nothing to add to a scene; call from any node, e.g.
 ##       if Sea.has_room(self, spot, 2.0): ...
-##   (the node is only needed to reach the physics world and the ships).
+##   (the node is only used to reach the physics world and the ships).
 
 ## The sea's width when a seascape file doesn't say (seascapes/begin.txt).
 const DEFAULT_SIZE := 180.0
 ## Random spots on the sea keep at least this far inside the walls.
 const EDGE_MARGIN := 8.0
 
-## The sea is a square this far from its middle to each wall (sea_walls.gd).
-## Set by seascape.gd from the seascape file's "sea size" as each battle
-## starts, before the walls are built.
-static var half_size := DEFAULT_SIZE / 2.0
-
-
-## The open seabed is 1.5 below the water; shallower is beach or rock.
+## The open seabed is 1.5 below the water; seabed shallower than this is
+## beach or rock.
 const OPEN_WATER_DEPTH := 1.4
 ## Rays look down from this high to this deep (rock tops to seabed).
 const RAY_TOP := 10.0
 const RAY_BOTTOM := -20.0
 ## Floating things (bottles, cannonballs) a ray may look past before giving up.
 const MAX_FLOATING_IN_THE_WAY := 4
+
+## Distance from the middle of the sea to each wall (sea_walls.gd). Set by
+## seascape.gd from the seascape file's "sea size" before the walls are built.
+static var half_size := DEFAULT_SIZE / 2.0
 
 
 ## How far from the middle a random spot on the sea may be, so it keeps
@@ -95,9 +93,9 @@ const WALLS := [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]
 static func find_entry(node: Node3D, near: Vector3, room: float, away: float, sides: Array = []) -> Dictionary:
 	var best := {}
 	var best_distance := INF
+	var reach := half_size - ENTRY_INSIDE
 	for side: Vector3 in (sides if not sides.is_empty() else WALLS):
 		var along := Vector3(absf(side.z), 0.0, absf(side.x))
-		var reach := half_size - ENTRY_INSIDE
 		var offset := -reach
 		while offset <= reach:
 			var spot := side * reach + along * offset

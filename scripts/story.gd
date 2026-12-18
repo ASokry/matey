@@ -30,16 +30,20 @@ extends CanvasLayer
 ##   A number is seconds, except for a slider, where it's the slider's value
 ##   (wind speed is a percentage: "wind speed 150").
 ##   Switches: split screen, wind, bottles, bottle beacon, kraken,
-##   whirlpool, storm, french ship, royal fleet (also "french fleet").
+##   whirlpool, storm, french ship, royal fleet (also "french fleet"),
+##   player respawn (also "respawn").
 ##   Sliders: wind speed, cannon knockback, bottle time, max bottles,
 ##   storm severity (1-4). Most have other names too (see SETTINGS).
+##   "summon tentacles 3" brings 3 kraken tentacles up at once, right away
+##   (1-8; kraken.gd), and switches the kraken on.
 ##   Off words: off, stop, end, disable, remove, hide, calm, clear, leave.
 ##   Anything else switches on.
 ##   A line it doesn't understand is skipped with a warning in Godot's Output.
 ##
 ## SEASCAPES
 ##   A "seascape" line sets the whole story in that sea, wherever the line is
-##   (put it at the top). While the story is on, it beats the debug panel's
+##   (put it at the top). Sailing through a passage to another sea (seascape.gd)
+##   takes the story along: it plays from the top there. While the story is on, it beats the debug panel's
 ##   Seascape pick. Starting a story set somewhere else starts a new battle
 ##   there, and the story plays from the top. A story without one is played
 ##   in whatever sea the battle has.
@@ -67,8 +71,7 @@ const OFF_WORDS := ["off", "stop", "stops", "end", "ends", "disable", "remove",
 const SAY_WORDS := ["say", "show message", "message", "tell"]
 const WAIT_WORDS := ["wait", "pause"]
 const SEASCAPE_WORDS := ["seascape", "set in"]
-# Where the stories are, for finding a story's seascape before the battle
-# is built (Seascape reads it; see story_seascape).
+# The stories folder for the static story_seascape(), which can't read the export.
 const DEFAULT_FOLDER := "res://stories"
 
 # Everything a story can change: its names, the debug panel handler it calls
@@ -85,12 +88,15 @@ const SETTINGS := [
 	{"names": ["storm"], "handler": "_on_storm_toggled"},
 	{"names": ["french ship", "french", "pirate ship", "pirates", "pirate"], "handler": "_on_french_toggled"},
 	{"names": ["royal fleet", "royal battle fleet", "french fleet", "battle fleet", "fleet", "king louis", "louis"], "handler": "_on_royal_fleet_toggled"},
+	{"names": ["player respawn", "respawn", "respawning", "sail again"], "handler": "_on_respawn_toggled"},
 	# Sliders
 	{"names": ["wind speed", "wind strength"], "handler": "_on_speed_changed", "slider": [0.0, 200.0], "scale": 0.01},
 	{"names": ["cannon knockback", "knockback", "recoil"], "handler": "_on_knockback_changed", "slider": [0.0, 10.0]},
 	{"names": ["bottle time"], "handler": "_on_bottle_time_changed", "slider": [1.0, 120.0]},
 	{"names": ["max bottles", "most bottles"], "handler": "_on_max_bottles_changed", "slider": [1.0, 10.0]},
 	{"names": ["storm severity", "severity"], "handler": "_on_severity_changed", "slider": [1.0, 4.0]},
+	# Actions: done once, like a slider without a slider ("summon tentacles 3").
+	{"names": ["summon tentacles", "summon tentacle", "summon"], "handler": "_on_summon_tentacles", "slider": [1.0, 8.0]},
 ]
 
 var debug: Node = null
@@ -99,8 +105,9 @@ var debug: Node = null
 var run := 0
 var message: Label
 var message_tween: Tween = null
-# Finds the first number in a line; compiled once.
+# Compiled once: the first number in a line, and anything that isn't part of a word.
 var number_regex := RegEx.create_from_string("\\d+(\\.\\d+)?")
+var non_word_regex := RegEx.create_from_string("[^a-z0-9.]")
 
 
 func _ready() -> void:
@@ -112,11 +119,13 @@ func _ready() -> void:
 		# screen) has set itself up.
 		await get_tree().physics_frame
 		await get_tree().physics_frame
-		start()
+		start(true)
 
 
 # Plays the story from the top (stopping it first if it's already going).
-func start() -> void:
+# `at_battle_start`: called as the battle starts. A battle that sailed in
+# through a passage (seascape.gd) stays in its sea, whatever the story's.
+func start(at_battle_start := false) -> void:
 	GameMode.story = true
 	run += 1
 	debug = get_tree().get_first_node_in_group("debug")  # debug.gd
@@ -124,7 +133,7 @@ func start() -> void:
 		push_warning("Story: no debug panel in the scene, so the story can't change anything.")
 		return
 	var sea := story_seascape(GameMode.story_name)
-	if sea != "" and sea != Seascape.built_name:
+	if sea != "" and sea != Seascape.built_name and not (at_battle_start and Seascape.voyaged):
 		# Set somewhere else: a new battle there, which plays the story from
 		# the top (story mode stays on).
 		get_tree().reload_current_scene.call_deferred()
@@ -193,7 +202,7 @@ func read_story() -> Array:
 	return lines
 
 
-# Plays the lines in order. Stops when `run` no longer equals `this_run`.
+# Plays the lines in order, until `run` changes.
 func play(lines: Array, this_run: int) -> void:
 	var index := 0
 	var waited := false  # since the top of the story (see "repeat")
@@ -249,6 +258,7 @@ func do_setting(words: PackedStringArray, amount, this_run: int) -> bool:
 	for word in words:
 		if word in OFF_WORDS:
 			on = false
+			break
 	debug.call(handler, on)
 	if amount != null:
 		# "storm on for 30": switch it back the other way after that long,
@@ -258,10 +268,12 @@ func do_setting(words: PackedStringArray, amount, this_run: int) -> bool:
 	return true
 
 
-# The setting whose name appears in `words`. The longest name wins, so
-# "wind speed 150" is the slider, not the wind switch.
+# The setting whose name appears in `words` (numbers left out). The longest
+# name wins, so "wind speed 150" is the slider, not the wind switch, and
+# "summon 3 tentacles" summons rather than switching the kraken on.
 func find_setting(words: PackedStringArray) -> Dictionary:
-	var line := " " + " ".join(words) + " "
+	var named := Array(words).filter(func(word): return not word.is_valid_float())
+	var line := " " + " ".join(named) + " "
 	var best := {}
 	var best_length := 0
 	for setting in SETTINGS:
@@ -275,9 +287,7 @@ func find_setting(words: PackedStringArray) -> Dictionary:
 # The line in lower case, split into words, punctuation dropped
 # ("Turn ON the storm!" -> ["turn", "on", "the", "storm"]).
 func words_of(line: String) -> PackedStringArray:
-	var clean := ""
-	for character in line.to_lower():
-		clean += character if (character >= "a" and character <= "z") or (character >= "0" and character <= "9") or character == "." else " "
+	var clean := non_word_regex.sub(line.to_lower(), " ", true)
 	# Full stops only count inside numbers ("2.5"), not at the end of a word.
 	var words := PackedStringArray()
 	for word in clean.split(" ", false):

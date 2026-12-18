@@ -19,9 +19,11 @@ extends Node3D
 ##   its side (bow-to-bow or bow-to-stern does nothing).
 ##   Whirlpools drag and turn the ship; their middle pulls it under and hits
 ##   it every "Whirlpool Hit Gap" seconds.
-##   Bottle effects (add_effect): "speed", "shield" (no damage) and "repair"
-##   make the ship glow in the bottle's colour, blinking before they run out.
+##   Bottle effects (add_effect): "speed" (stacks), "shield" (blocks hits,
+##   less often as it runs down) and "repair" make the ship glow in the
+##   bottle's colour, blinking before they run out.
 ##   Kraken slayer: turn_red() gives red sails as a badge.
+##   Damage shows on the ship and as pips above it (damage_look.gd).
 ##   The ship points down -Z (bow); +X is starboard (right).
 
 
@@ -31,9 +33,12 @@ extends Node3D
 
 ## The WaterVolume node: makes splashes and wake rings, and knows the water level.
 @export var water: Area3D
+## Its hit points and top speed (see ships/player.txt). Empty: the settings below.
+@export_file("*.txt") var ship_file := "res://ships/player.txt"
 
 @export_group("Sailing")
 ## Top speed, in units per second: full sails, normal wind, best angle to it.
+## The ship file's "top speed" replaces it.
 @export var move_speed := 4.0
 ## How fast the ship turns, in radians per second (1.5 is a full circle in about 4 s).
 @export var turn_speed := 1.5
@@ -106,7 +111,7 @@ var last_attacker: Node3D = null
 @export var recoil_max := 4.0
 
 @export_group("Damage")
-## Hits before this ship sinks.
+## Hits before this ship sinks. The ship file's "hit points" replaces it.
 @export var max_hits := 6
 ## On this hit, the rear sail comes down.
 @export var rear_sail_hits := 3
@@ -134,8 +139,9 @@ var last_attacker: Node3D = null
 @export var whirlpool_dip := 0.6
 
 @export_group("Bottle Effects")
-## How much faster a blue bottle ("speed") makes the ship: 1.5 = 50% faster.
-@export var speed_boost := 1.5
+## Top speed times this for each blue bottle ("speed") in play: 2 = double,
+## two bottles 4x.
+@export var speed_boost := 2.0
 ## How strongly the ship glows while an effect lasts (0 = not at all).
 @export var effect_glow := 0.7
 
@@ -228,6 +234,8 @@ const GLOW_SHADER := preload("res://shaders/ship_glow.gdshader")
 const EFFECT_WARNING_TIME := 3.0  # blinks for this long before running out...
 const EFFECT_BLINK_RATE := 3.0    # ...this many times a second
 const EFFECT_COLOR_TIME := 1.0    # with two effects, seconds on each colour
+# Effects that add up when picked up again (the others just restart).
+const STACKING_EFFECTS := ["speed"]
 # The smoke trail behind each cannonball.
 const SMOKE_TRAIL := preload("res://scripts/smoke_trail.gd")
 
@@ -248,10 +256,11 @@ const FIRE_LIGHT_ENERGY := 3.0
 const FIRE_LIGHT_RANGE := 5.0
 # Blackens the ship while it burns.
 const BURN_SHADER := preload("res://shaders/burn.gdshader")
+const DamageLook := preload("res://scripts/damage_look.gd")
 
 
 # =============================================================================
-# STATE (changes while the game runs)
+# STATE (changes during play)
 # =============================================================================
 
 ## Sent when this ship takes its last hit and starts to sink.
@@ -281,7 +290,8 @@ var burn_material: ShaderMaterial = null
 var flash_tween: Tween = null
 # Has red kraken-slayer sails.
 var is_red := false
-# Bottle effects in play: {name: {"left": seconds, "total": seconds, "color": glow}}.
+# Bottle effects in play:
+# {name: {"left": seconds, "total": seconds, "color": glow, "stacks": count}}.
 var effects := {}
 # 1 when a shield blocks a hit, fading to 0.
 var shield_flare := 0.0
@@ -289,9 +299,11 @@ var shield_flare := 0.0
 var velocity := Vector3.ZERO
 # Sideways shove from cannon recoil, fading to zero.
 var recoil := Vector3.ZERO
-# Usual height on the water, and how far a whirlpool has dipped it below that.
+# Usual height on the water, and how far a whirlpool, and the damage it has
+# taken (damage_look.gd), have put it below that.
 var float_height := 0.0
 var dip := 0.0
+var damage_depth := 0.0
 # Seconds until a whirlpool's middle can hurt this ship again.
 var whirlpool_timer := 0.0
 var wake_timer := 0.0
@@ -302,6 +314,7 @@ var ram_timers := {}
 
 
 func _ready() -> void:
+	apply_ship_file()
 	setup_controls()
 	paint_sails()
 	flash_material = make_flash_material()
@@ -312,6 +325,22 @@ func _ready() -> void:
 	flags.assign(find_children("flag*", "Node3D", true, false))
 	add_to_group("ships")  # for the camera, and for ships bumping into each other
 	float_height = position.y
+	add_child(DamageLook.new())  # smoke, settling and pips as it's hurt
+
+
+# Sets hit points and top speed from `ship_file`, and returns everything in
+# it. The sails come down at the same share of the hit points as before.
+func apply_ship_file() -> Dictionary:
+	if ship_file == "":
+		return {}
+	var settings := ComputerCaptain.read_ship_file(ship_file)
+	if settings.has("hit points"):
+		var share := float(settings["hit points"]) / max_hits
+		rear_sail_hits = maxi(roundi(rear_sail_hits * share), 1)
+		front_sail_hits = maxi(roundi(front_sail_hits * share), 1)
+		max_hits = settings["hit points"]
+	move_speed = settings.get("top speed", move_speed)
+	return settings
 
 
 # =============================================================================
@@ -364,7 +393,7 @@ func sail(delta: float, pools: Array[Node]) -> bool:
 	else:
 		target_speed = throttle * move_speed * reverse_speed * sail_power()
 	if has_effect("speed"):
-		target_speed *= speed_boost  # a blue bottle
+		target_speed *= pow(speed_boost, effects["speed"]["stacks"])  # blue bottles
 
 	# Momentum: speed up at one rate, coast down at another.
 	var rate := acceleration if absf(target_speed) > absf(speed) else coast_slowdown
@@ -509,7 +538,7 @@ func feel_whirlpool_middle(delta: float, pools: Array[Node]) -> void:
 			in_middle = true
 			break
 	dip = move_toward(dip, whirlpool_dip if in_middle else 0.0, DIP_SPEED * delta)
-	position.y = float_height - dip
+	position.y = float_height - dip - damage_depth
 	if in_middle and whirlpool_timer <= 0.0:
 		whirlpool_timer = whirlpool_hit_gap
 		take_hit(global_position + Vector3.UP * HITBOX_RAISE)
@@ -533,9 +562,8 @@ func is_afloat(pos: Vector3, ship_basis: Basis) -> bool:
 	return true
 
 
-# Casts a ray straight down through `point` and checks that the first solid
-# thing it hits (seabed, shore or rock) is deep enough. The water isn't
-# solid; hitting nothing means off the edge of the world.
+# Casts a ray down through `point`: true if the first solid thing it hits
+# (seabed, shore or rock) is deep enough. The water isn't solid.
 func is_deep_water(point: Vector3) -> bool:
 	var water_level: float = water.water_height
 	var space := get_world_3d().direct_space_state
@@ -653,11 +681,13 @@ func _on_hitbox_body_entered(body: Node3D) -> void:
 			body.pick_up(self)
 		return
 	# Only cannonballs carry a "shooter"; ignore our own.
-	if sinking or not body.has_meta("shooter") or body.get_meta("shooter") == self:
+	if sinking or not body.has_meta("shooter"):
+		return
+	var shooter: Variant = body.get_meta("shooter")
+	if shooter == self:
 		return
 	var where := body.global_position
 	var power: int = body.get_meta("power", 1)
-	var shooter: Variant = body.get_meta("shooter")
 	if not is_instance_valid(shooter):
 		shooter = null  # its ship has gone since it fired
 	body.queue_free()
@@ -670,7 +700,7 @@ func _on_hitbox_body_entered(body: Node3D) -> void:
 func take_hit(where: Vector3, attacker: Node3D = null) -> void:
 	if sinking:
 		return
-	if has_effect("shield"):
+	if has_effect("shield") and randf() < shield_strength():
 		shield_flare = 1.0  # blocked
 		return
 	if attacker:
@@ -824,12 +854,44 @@ func make_glow_material() -> ShaderMaterial:
 	return material
 
 
+## What carries over when the ship sails through a passage to another
+## seascape (game_mode.gd): damage, bottle effects, red sails and speed.
+func carry_state() -> Dictionary:
+	return {"hits": hits, "effects": effects.duplicate(true), "red": is_red, "speed": speed}
+
+
+## Puts back carry_state()'s damage (with its sails down), effects, red
+## sails and speed, on a ship just built in the new seascape.
+func restore_state(state: Dictionary) -> void:
+	var carried_hits: int = state.get("hits", 0)
+	for hit in range(1, carried_hits + 1):
+		if hit == rear_sail_hits:
+			drop_sail(REAR_SAIL)
+		if hit == front_sail_hits:
+			drop_sail(FRONT_SAIL)
+	hits = carried_hits  # below 0 is spare health from bottles
+	effects = state.get("effects", {}).duplicate(true)
+	if state.get("red", false):
+		turn_red()
+	speed = state.get("speed", 0.0)
+
+
 # Gives the ship a bottle's effect for `seconds`, glowing `color`.
-# The same effect again restarts its time.
+# The same effect again restarts its time, and adds a stack if it stacks.
 func add_effect(effect: String, seconds: float, color: Color) -> void:
 	if sinking:
 		return
-	effects[effect] = {"left": seconds, "total": seconds, "color": color}
+	var stacks := 1
+	if has_effect(effect) and effect in STACKING_EFFECTS:
+		stacks += effects[effect]["stacks"]
+	effects[effect] = {"left": seconds, "total": seconds, "color": color, "stacks": stacks}
+
+
+# The chance a shield blocks a hit: 1 when picked up, fading to 0 as it runs out.
+func shield_strength() -> float:
+	if not has_effect("shield"):
+		return 0.0
+	return effects["shield"]["left"] / effects["shield"]["total"]
 
 
 # True while the ship has `effect` ("speed", "shield", ...).
@@ -840,6 +902,8 @@ func has_effect(effect: String) -> bool:
 # Counts the effects down, removes any that have run out, and sets the glow.
 func update_effects(delta: float) -> void:
 	shield_flare = move_toward(shield_flare, 0.0, delta * 2.0)
+	if effects.is_empty():
+		return  # glow already off
 	for effect in effects.keys():
 		effects[effect]["left"] -= delta
 		if effects[effect]["left"] <= 0.0 or sinking:
@@ -861,8 +925,9 @@ func update_effects(delta: float) -> void:
 	var soonest: Dictionary = all.reduce(func(a, b): return a if a["left"] < b["left"] else b)
 	if soonest["left"] < EFFECT_WARNING_TIME and soonest["total"] > EFFECT_WARNING_TIME * 2.0:
 		strength *= 0.5 + 0.5 * sin(time * TAU * EFFECT_BLINK_RATE)
-	# A shield flares brighter for a moment when it blocks a hit.
-	strength += shield_flare * 1.5 if has_effect("shield") else 0.0
+	# A shield's glow fades with it, and flares when it blocks a hit.
+	if has_effect("shield"):
+		strength = strength * (0.25 + 0.75 * shield_strength()) + shield_flare * 1.5
 	glow_material.set_shader_parameter("glow_color", color)
 	glow_material.set_shader_parameter("strength", strength)
 

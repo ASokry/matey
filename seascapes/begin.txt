@@ -8,18 +8,34 @@
 #                                 wall (40 to 400). 180 if left out.
 #   island  x  z  turn  size
 #   rock a  x  z  turn  size      (rock a, rock b or rock c: three shapes)
+#   start 1  x  z  turn           where Player 1's ship starts (start 2 for
+#                                 Player 2's). Left out: Player 1 at -4, 0
+#                                 and Player 2 at 0, 0, both facing up.
+#   passage  side  sea  at  width a gap in the wall (side: north, south,
+#                                 east or west) leading to seascapes/<sea>.txt.
+#                                 at: how far along the wall its middle is
+#                                 (0 = the middle; minus is left or up).
+#                                 width: 12 if left out. A player's ship
+#                                 sailing into it takes the battle there,
+#                                 arriving through that sea's passage back.
 #
 #   x    : across the sea. Minus is left, plus is right (as seen at the start).
 #   z    : up and down the sea. Minus is up the screen, plus is down.
 #          The middle is 0, 0, so a sea 180 across runs from -90 to 90 both
-#          ways. The ships start near the middle, so keep that clear.
-#   turn : degrees, clockwise seen from above. 0 if left out.
+#          ways. Keep the water round the ships' starts clear.
+#   turn : degrees, clockwise seen from above. 0 if left out. A ship at
+#          turn 0 faces up the screen, 90 faces right.
 #   size : 1 is normal, 1.5 is half as big again. 1 if left out. An island
 #          only grows wider; its hill stays the same height.
 #
 # For land of any shape (a coastline, a big island), see coast.txt.
 
 sea size 180
+
+# Passages to other seascapes
+passage north islands  0
+passage east  coast    0
+passage south river    0
 
 # Near the start
 island    12  -10     0  1

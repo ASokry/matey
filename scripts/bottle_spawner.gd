@@ -4,14 +4,13 @@ extends Node3D
 ## While `enabled`, a bottle drops every `bottle_time` seconds on average
 ## (each gap is random, 0.5x to 1.5x), until `max_bottles` are in the sea;
 ## then the clock pauses until one is picked up. Each lands with a splash on
-## open water away from the ships, and is red, blue or yellow at random.
-## Switching off stops new drops; bottles already out stay.
-##
-## The debug panel (debug.gd) changes enabled, bottle_time, max_bottles and
-## beacon while the game runs.
+## open water away from the ships. Its kind is random, weighted by
+## `kind_weights`: about 4 red (heal) to 2 blue (speed) to 1 yellow (shield).
+## Switching off stops new drops; bottles already out stay. The debug panel
+## changes enabled, bottle_time, max_bottles and beacon live.
 ##
 ## HOW TO USE
-##   Add a Node3D to the main scene and put this script on it.
+##   Add a Node3D with this script to the main scene.
 
 ## What gets dropped.
 @export var bottle_scene: PackedScene = preload("res://scenes/bottle.tscn")
@@ -23,19 +22,21 @@ extends Node3D
 			pick_next_gap()
 		enabled = on
 ## Average seconds between bottles (and before the first).
-@export var bottle_time := 30.0:
+@export var bottle_time := 5.0:
 	set(value):
 		bottle_time = value
 		pick_next_gap()
 ## The most bottles in the sea at once.
-@export_range(1, 10) var max_bottles := 3
+@export_range(1, 10) var max_bottles := 10
 ## Give bottles their beam of light and glow, so they're easy to spot.
-@export var beacon := false:
+@export var beacon := true:
 	set(on):
 		beacon = on
 		if is_inside_tree():
 			for bottle in get_tree().get_nodes_in_group("pickups"):
 				bottle.set_beacon(on)
+## How often each kind turns up, relative to the others: heal, speed, shield.
+@export var kind_weights := PackedFloat32Array([4.0, 2.0, 1.0])
 ## Never closer than this to a ship.
 @export var min_distance_from_ships := 6.0
 ## How high above the water it's dropped from (high enough to splash).
@@ -49,11 +50,12 @@ const GAP_MAX := 1.5
 
 # Seconds counted toward the next bottle, and how long this gap lasts.
 var waited := 0.0
-var next_gap := 30.0
+var next_gap := 5.0
+var random := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
-	add_to_group("bottle_spawner")  # so the debug panel can find it
+	add_to_group("bottle_spawner")  # how the debug panel finds it
 	pick_next_gap()
 
 
@@ -82,7 +84,7 @@ func drop_bottle() -> void:
 		push_warning("No open water found for the bottle.")
 		return
 	var bottle := bottle_scene.instantiate() as RigidBody3D
-	bottle.kind = randi() % 3  # red, blue or yellow, equally likely
+	bottle.kind = random.rand_weighted(kind_weights)
 	get_parent().add_child(bottle)
 	bottle.global_position = spot + Vector3.UP * drop_height
 	bottle.rotation.y = randf() * TAU
@@ -91,8 +93,8 @@ func drop_bottle() -> void:
 
 # A random spot of open water away from the ships, or null if none found.
 func find_open_water():
+	var extent := Sea.spot_extent()  # anywhere on the sea, off the walls
 	for attempt in TRIES:
-		var extent := Sea.spot_extent()  # anywhere on the sea, off the walls
 		var spot := Vector3(randf_range(-extent, extent), 0.0, randf_range(-extent, extent))
 		if Sea.is_open_water(self, spot) and Sea.is_away_from_ships(self, spot, min_distance_from_ships):
 			return spot

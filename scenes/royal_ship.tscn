@@ -5,3 +5,4 @@
 
 [node name="RoyalShip" instance=ExtResource("1_french")]
 script = ExtResource("2_royal")
+ship_file = "res://ships/royal.txt"
