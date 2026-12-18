@@ -63,7 +63,7 @@ func _on_body_entered(body: Node3D) -> void:
 	var strength := clampf(speed / 10.0, 0.4, 1.5)
 
 	var splash = splash_scene.instantiate()
-	get_tree().current_scene.add_child(splash)
+	Sea.scene_of(self).add_child(splash)
 	splash.global_position = where
 	Audio.play_sfx_3d("splash", where)
 	splash.setup(strength)

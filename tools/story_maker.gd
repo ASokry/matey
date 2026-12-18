@@ -135,7 +135,8 @@ func open_story(story_name: String) -> void:
 				seascape_picker.select(index)
 				continue
 			step = {"kind": Kind.LINE, "text": line}  # unknown seascape
-		if step["kind"] == Kind.LINE and not words_match(line, REPEAT_WORDS):
+		if step["kind"] == Kind.LINE and not words_match(line, REPEAT_WORDS) \
+				and parser.part_sea(parser.words_of(line)) == "":  # "in river" is kept as written
 			strange.append(line)
 		steps.append(step)
 	parser.free()

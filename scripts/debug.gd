@@ -27,6 +27,8 @@ extends CanvasLayer
 ##   French ship      a third ship the computer sails, in from the edge (french_ship_spawner.gd).
 ##   Royal fleet      the Royal Battle Fleet of King Louis XIV (royal_fleet.gd):
 ##                    one royal ship sails in and stops, then 4 to 8 more.
+##   High scorers     a captain from the high ranks table sails in, with an
+##                    escort of 3 if an admiral (high_scorers.gd).
 ##   WEATHER
 ##   Wind / speed     wind on or off (wind.gd); 100% normal, 0% calm, 200% gale.
 ##   Storm / severity a storm that builds a stage every 12 s (storm.gd), up to
@@ -119,6 +121,7 @@ var seascape_list: OptionButton
 var knockback_slider: HSlider
 var french_toggle: CheckButton
 var royal_fleet_toggle: CheckButton
+var high_scorers_toggle: CheckButton
 var wind_toggle: CheckButton
 var speed_slider: HSlider
 var storm_toggle: CheckButton
@@ -149,6 +152,13 @@ func _ready() -> void:
 	add_to_group(GameMode.PLAYERS_CHANGED)
 	build_panel()
 	panel.hide()
+	if Sea.is_extra(self):
+		# An extra sea's panel is never seen: it's only there for the story
+		# (story.gd) and to apply the saved settings to this sea.
+		visible = false
+		set_process_unhandled_input(false)
+		restore_saved()
+		return
 	# The start menu asked for split screen: switch it on once the ships are set up.
 	if SplitScreen.remembered and GameMode.player_count() == 2:
 		SplitScreen.set_on.call_deferred(get_tree(), true)
@@ -157,6 +167,8 @@ func _ready() -> void:
 
 # A player joined (game_mode.gd): with two people playing, split the screen.
 func _on_players_changed() -> void:
+	if Sea.is_extra(self):
+		return
 	if GameMode.player_count() == 2 and not SplitScreen.is_on(get_tree()):
 		SplitScreen.set_on(get_tree(), true)
 	if panel.visible:
@@ -177,6 +189,9 @@ func _process(_delta: float) -> void:
 	var fleet := find_royal_fleet()
 	if fleet and royal_fleet_toggle.button_pressed != fleet.enabled:
 		royal_fleet_toggle.set_pressed_no_signal(fleet.enabled)
+	var scorers := find_high_scorers()
+	if scorers and high_scorers_toggle.button_pressed != scorers.enabled:
+		high_scorers_toggle.set_pressed_no_signal(scorers.enabled)
 
 
 # The 3 key opens and closes the panel.
@@ -199,31 +214,35 @@ func _unhandled_input(event: InputEvent) -> void:
 # =============================================================================
 
 func find_wind() -> Node:
-	return get_tree().get_first_node_in_group("wind")            # wind.gd
+	return Sea.first(self, "wind")            # wind.gd
 
 func find_spawner() -> Node:
-	return get_tree().get_first_node_in_group("bottle_spawner")  # bottle_spawner.gd
+	return Sea.first(self, "bottle_spawner")  # bottle_spawner.gd
 
 func find_kraken() -> Node:
-	return get_tree().get_first_node_in_group("kraken")          # kraken.gd
+	return Sea.first(self, "kraken")          # kraken.gd
 
 func find_whirlpool() -> Node:
-	return get_tree().get_first_node_in_group("whirlpool")       # whirlpool.gd
+	return Sea.first(self, "whirlpool")       # whirlpool.gd
 
 func find_story() -> Node:
-	return get_tree().get_first_node_in_group("story")           # story.gd
+	return Sea.first(self, "story")           # story.gd
 
 func find_storm() -> Node:
-	return get_tree().get_first_node_in_group("storm")           # storm.gd
+	return Sea.first(self, "storm")           # storm.gd
 
 func find_french() -> Node:
-	return get_tree().get_first_node_in_group("french_ship_spawner")  # french_ship_spawner.gd
+	return Sea.first(self, "french_ship_spawner")  # french_ship_spawner.gd
 
 func find_royal_fleet() -> Node:
-	return get_tree().get_first_node_in_group("royal_fleet_spawner")  # royal_fleet.gd
+	return Sea.first(self, "royal_fleet_spawner")  # royal_fleet.gd
+
+
+func find_high_scorers() -> Node:
+	return Sea.first(self, "high_scorers_spawner")  # high_scorers.gd
 
 func find_game_mode() -> Node:
-	return get_tree().get_first_node_in_group("game_mode")       # game_mode.gd
+	return Sea.first(self, "game_mode")       # game_mode.gd
 
 
 # Makes the controls match the game (runs each time the panel opens).
@@ -254,7 +273,7 @@ func refresh() -> void:
 				story_list.select(story_list.item_count - 1)
 
 	# --- Ships ---
-	var ship := get_tree().get_first_node_in_group("ships")  # boat.gd
+	var ship := Sea.first(self, "ships")  # boat.gd
 	knockback_slider.editable = ship != null
 	if ship:
 		knockback_slider.set_value_no_signal(ship.recoil_kick)
@@ -268,6 +287,10 @@ func refresh() -> void:
 	royal_fleet_toggle.disabled = fleet == null
 	if fleet:
 		royal_fleet_toggle.set_pressed_no_signal(fleet.enabled)
+	var scorers := find_high_scorers()
+	high_scorers_toggle.disabled = scorers == null
+	if scorers:
+		high_scorers_toggle.set_pressed_no_signal(scorers.enabled)
 
 	# --- Weather ---
 	var wind := find_wind()
@@ -335,6 +358,7 @@ func refresh() -> void:
 func _on_reset_pressed() -> void:
 	refresh()  # start from what the game is doing now
 	var switches: Array[CheckButton] = [story_toggle, french_toggle, royal_fleet_toggle,
+		high_scorers_toggle,
 		storm_toggle, whirlpool_toggle, kraken_toggle, bottles_toggle, beacon_toggle,
 		mute_toggle]
 	for switch in switches:
@@ -391,7 +415,7 @@ func _on_story_picked(index: int) -> void:
 # --- Ships ---
 
 func _on_knockback_changed(value: float) -> void:
-	for ship in get_tree().get_nodes_in_group("ships"):
+	for ship in Sea.nodes(self, "ships"):
 		ship.recoil_kick = value
 	show_knockback(value)
 
@@ -404,6 +428,29 @@ func _on_french_toggled(on: bool) -> void:
 	var french := find_french()
 	if french:
 		french.enabled = on
+
+
+func _on_high_scorers_toggled(on: bool) -> void:
+	var scorers := find_high_scorers()
+	if scorers:
+		scorers.enabled = on
+
+
+# Story only (story.gd's "friendly captains on"): the high scorers sail
+# beside the players instead of hunting them.
+func _on_friendly_captains_toggled(on: bool) -> void:
+	var scorers := find_high_scorers()
+	if scorers:
+		scorers.friendly = on
+
+
+# Story only ("summon admirals 2"): admirals from the high ranks table sail
+# in, each with an escort.
+func _on_summon_admirals(count: float) -> void:
+	var scorers := find_high_scorers()
+	if scorers:
+		scorers.summon_admirals(roundi(count))
+		high_scorers_toggle.set_pressed_no_signal(scorers.enabled)
 
 
 func _on_royal_fleet_toggled(on: bool) -> void:
@@ -458,7 +505,7 @@ func refresh_seascape_list() -> void:
 	seascape_list.clear()
 	for seascape_name in Seascape.seascape_names():
 		seascape_list.add_item(seascape_name)
-		if seascape_name == Seascape.built_name:
+		if Seascape.of(self) and seascape_name == Seascape.of(self).built_name:
 			seascape_list.select(seascape_list.item_count - 1)
 	var story_sets_sea := GameMode.story and StoryScript.story_seascape(GameMode.story_name) != ""
 	seascape_list.disabled = story_sets_sea
@@ -539,6 +586,8 @@ func _on_damage_toggled(on: bool) -> void:
 
 
 func _on_split_toggled(on: bool) -> void:
+	if Sea.is_extra(self):
+		return  # an extra sea's story can't switch the screen
 	SplitScreen.set_on(get_tree(), on)
 
 
@@ -637,6 +686,7 @@ func build_panel() -> void:
 	knockback_slider = add_slider(rows, "Cannon knockback", MIN_KNOCKBACK, MAX_KNOCKBACK, 0.5, _on_knockback_changed)
 	french_toggle = add_switch(rows, "French ship", _on_french_toggled)
 	royal_fleet_toggle = add_switch(rows, "Royal fleet", _on_royal_fleet_toggled)
+	high_scorers_toggle = add_switch(rows, "High scorers", _on_high_scorers_toggled)
 
 	add_heading(rows, "Weather")
 	wind_toggle = add_switch(rows, "Wind", _on_wind_toggled)
@@ -678,6 +728,7 @@ func build_panel() -> void:
 	remember(knockback_slider, "cannon knockback", _on_knockback_changed)
 	remember(french_toggle, "french ship", _on_french_toggled)
 	remember(royal_fleet_toggle, "royal fleet", _on_royal_fleet_toggled)
+	remember(high_scorers_toggle, "high scorers", _on_high_scorers_toggled)
 	remember(wind_toggle, "wind", _on_wind_toggled)
 	remember(speed_slider, "wind speed", _on_speed_changed)
 	remember(storm_toggle, "storm", _on_storm_toggled)

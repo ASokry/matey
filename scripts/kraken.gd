@@ -153,7 +153,7 @@ func _on_tentacle_gone(tentacle: Node3D) -> void:
 # A random spot of open water near the middle of the ships (`further` out
 # than usual), clear of the other tentacles, or null.
 func find_spot(further := 0.0):
-	var ships := get_tree().get_nodes_in_group("ships")
+	var ships := Sea.nodes(self, "ships")
 	if ships.is_empty():
 		return null
 	var middle := Vector3.ZERO
@@ -202,8 +202,11 @@ class KrakenTimer extends Control:
 		# Top centre; shifted right of a lone wind sock (two players' socks
 		# sit either side of it instead).
 		var center := Vector2(size.x / 2.0, CENTER_Y)
-		var wind := get_tree().get_first_node_in_group("wind")  # wind.gd
-		if wind and wind.enabled and wind.show_socks and GameMode.player_count() < 2:
+		var wind := Sea.first(self, "wind")  # wind.gd
+		# Beside the one sock in this view: one player, or an extra sea shown
+		# in its player's half (game_mode.gd).
+		if wind and wind.enabled and wind.show_socks \
+				and (GameMode.player_count() < 2 or Sea.is_extra(self)):
 			center.x += SPACING / 2.0
 		draw_circle(center, RADIUS, Color(0, 0, 0, 0.35))  # the empty circle
 

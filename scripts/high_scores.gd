@@ -47,6 +47,12 @@ const DEFAULT_TABLE := [
 	{"initials": "BLI", "score": 15, "hp": 5, "rank": 5, "player": 1, "color": "ffffff"},  # William Bligh
 	{"initials": "BBD", "score": 30, "hp": 6, "rank": 4, "player": 2, "color": "2a2a2a"},  # Blackbeard
 ]
+## The famous captains' names, by their initials in DEFAULT_TABLE: what
+## their ships sail under when they come into the battle (high_scorers.gd).
+const CAPTAIN_NAMES := {"ZHE": "Zheng He", "MDR": "Michiel de Ruyter",
+	"CHS": "Ching Shih", "NEL": "Horatio Nelson", "DRK": "Francis Drake",
+	"GOM": "Grace O'Malley", "JPJ": "John Paul Jones", "COK": "James Cook",
+	"BLI": "William Bligh", "BBD": "Blackbeard"}
 const TABLE_SIZE := 10
 const LETTERS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 ## Seconds to enter initials before they're saved as they stand.
@@ -65,8 +71,9 @@ static var entering := {}
 static var last_initials := {1: "AAA", 2: "AAA"}
 
 # Each player ship being watched: {ship: {"start": rank points when it
-# sailed in, "best_hp": most hit points it has had}}.
-var watched := {}
+# sailed in, "best_hp": most hit points it has had}}. Static: a ship in an
+# extra sea (game_mode.gd) carries on while the main sea is built again.
+static var watched := {}
 # The left and right halves of the screen, for player 1's and 2's panels.
 var halves := {}
 # What was being watched on each player's ship before it sailed through a
@@ -139,6 +146,11 @@ func _ready() -> void:
 		if not watching.is_empty():
 			carried[player] = watching.duplicate()
 	add_to_group(GameMode.PLAYERS_CHANGED)
+	for ship in watched.keys():
+		if is_instance_valid(ship) and ship.is_inside_tree() and not ship.sinking:
+			listen(ship)  # still sailing, in an extra sea
+		else:
+			watched.erase(ship)
 	for player in [1, 2]:
 		var half := CenterContainer.new()
 		half.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -166,9 +178,15 @@ func _on_players_changed() -> void:
 			if carried.has(ship.player):  # sailed in from another seascape
 				watched[ship] = carried[ship.player]
 				carried.erase(ship.player)
-			ship.sank.connect(record.bind(ship))
+			listen(ship)
 			for old in halves[ship.player].get_children():
 				old.queue_free()
+
+
+# Records `ship`'s high score when it sinks.
+func listen(ship: Node3D) -> void:
+	if not ship.sank.is_connected(record):
+		ship.sank.connect(record.bind(ship))
 
 
 # Keeps each ship's best hit points (red bottles can raise it past full).

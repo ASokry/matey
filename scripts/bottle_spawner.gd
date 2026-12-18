@@ -33,7 +33,7 @@ extends Node3D
 	set(on):
 		beacon = on
 		if is_inside_tree():
-			for bottle in get_tree().get_nodes_in_group("pickups"):
+			for bottle in Sea.nodes(self, "pickups"):
 				bottle.set_beacon(on)
 ## How often each kind turns up, relative to the others: heal, speed, shield.
 @export var kind_weights := PackedFloat32Array([4.0, 2.0, 1.0])
@@ -93,7 +93,7 @@ func drop_bottle() -> void:
 
 # A random spot of open water away from the ships, or null if none found.
 func find_open_water():
-	var extent := Sea.spot_extent()  # anywhere on the sea, off the walls
+	var extent := Sea.spot_extent(self)  # anywhere on the sea, off the walls
 	for attempt in TRIES:
 		var spot := Vector3(randf_range(-extent, extent), 0.0, randf_range(-extent, extent))
 		if Sea.is_open_water(self, spot) and Sea.is_away_from_ships(self, spot, min_distance_from_ships):

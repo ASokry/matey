@@ -136,7 +136,7 @@ func add_hills(grass_areas: Array) -> void:
 	material.albedo_color = GRASS
 	material.roughness = 1.0
 	hill_mesh.material = material
-	var steps := int((Sea.half_size + HILL_REACH) / HILL_SPACING)
+	var steps := int((Sea.half_size(self) + HILL_REACH) / HILL_SPACING)
 	var inner_areas := []
 	for area in grass_areas:
 		inner_areas.append_array(Geometry2D.offset_polygon(area, -HILL_MARGIN))

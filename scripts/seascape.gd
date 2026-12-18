@@ -17,8 +17,9 @@ extends Node3D
 ## PASSAGES
 ##   "passage north cove" leaves a gap in the north wall that leads to
 ##   seascapes/cove.txt (passage.gd). A player's ship sailing into it takes
-##   the battle there (GameMode.sail_through). The ships arrive through the
-##   new sea's passage back, else through the middle of the opposite wall.
+##   that player there (GameMode.sail_through), in a sea of their own if the
+##   other player stays behind. Ships arrive through the new sea's passage
+##   back, else through the middle of the opposite wall.
 
 ## Which seascape to build: a file name in seascapes/, without ".txt".
 ## Empty: the playing story's seascape if it has one (story.gd), otherwise
@@ -31,13 +32,13 @@ extends Node3D
 @export var water: MeshInstance3D
 @export var water_volume: Area3D
 
-## The seascape this battle was built in.
-static var built_name := ""
-## This battle's passages: [{kind: "passage", side, to, at, width}]. Read by
+## The seascape this sea was built in.
+var built_name := ""
+## This sea's passages: [{kind: "passage", side, to, at, width}]. Read by
 ## sea_walls.gd to leave the gaps.
-static var passages: Array = []
-## True if this battle was built by sailing through a passage.
-static var voyaged := false
+var passages: Array = []
+## True if this sea was built by sailing through a passage.
+var voyaged := false
 
 const FOLDER := "res://seascapes/"
 const StoryScript := preload("res://scripts/story.gd")  # for a story's seascape
@@ -78,6 +79,7 @@ const WAVE_POINTS_PER_UNIT := 2.5
 
 # Picks the seascape, sizes the sea to it, and builds its land, islands and rocks.
 func _ready() -> void:
+	add_to_group("seascape")
 	var picked := seascape
 	voyaged = GameMode.voyage.has("to") and GameMode.voyage["to"] in seascape_names()
 	if voyaged:
@@ -91,7 +93,7 @@ func _ready() -> void:
 	built_name = picked
 	var path := FOLDER + picked + ".txt"
 	var plan := read_seascape(path)
-	Sea.half_size = plan.size / 2.0
+	Sea.half_sizes[Sea.world_of(self)] = plan.size / 2.0
 	resize_sea(plan.size)
 	passages = []
 	for piece in plan.pieces:
@@ -107,17 +109,27 @@ func _ready() -> void:
 		if piece.kind in START_KINDS:
 			place_ship(piece)
 			continue
-		if absf(piece.x) > Sea.half_size or absf(piece.z) > Sea.half_size:
+		if absf(piece.x) > plan.size / 2.0 or absf(piece.z) > plan.size / 2.0:
 			push_warning("%s: a %s at %s, %s is outside a sea %s across." % [path, piece.kind, piece.x, piece.z, plan.size])
 		add_piece(piece)
 	if voyaged:
 		place_arrivals(GameMode.voyage)
 
 
-## Where a passage's gap is: the middle of the gap, on the wall line.
-static func passage_spot(passage: Dictionary) -> Vector3:
+func _exit_tree() -> void:
+	Sea.half_sizes.erase(Sea.world_of(self))
+
+
+## The seascape `node`'s sea was built from (its Seascape node), or null.
+static func of(node: Node) -> Seascape:
+	return Sea.first(node, "seascape") as Seascape
+
+
+## Where a passage's gap is in a sea `half` from the middle to each wall:
+## the middle of the gap, on the wall line.
+static func passage_spot(passage: Dictionary, half: float) -> Vector3:
 	var out: Vector3 = SIDES[passage.side]
-	return out * Sea.half_size + along_wall(out) * passage.at
+	return out * half + along_wall(out) * passage.at
 
 
 ## The direction along a wall facing `out`: x for north and south, z for
@@ -130,24 +142,29 @@ static func along_wall(out: Vector3) -> Vector3:
 # back there, else the middle of the wall opposite the one they left by.
 # They come in side by side, facing into the sea.
 func place_arrivals(voyage: Dictionary) -> void:
-	var back := {"side": opposite_side(voyage["side"]), "at": 0.0}
+	var arriving: Array = voyage["ships"].keys()
+	arriving.sort()
+	for ship in Sea.nodes(self, "ships"):
+		var index := arriving.find(ship.player)
+		if index >= 0:
+			place_arrival(ship, voyage["from"], voyage["side"], index, arriving.size())
+
+
+## Puts `ship` where ships sail in from the seascape `from`, having left it
+## by its `side` wall: number `index` of `count` coming in side by side.
+func place_arrival(ship: Node3D, from: String, side: String, index := 0, count := 1) -> void:
+	var back := {"side": opposite_side(side), "at": 0.0}
 	for passage in passages:
-		if passage.to == voyage["from"]:
+		if passage.to == from:
 			back = passage
 			break
 	var out: Vector3 = SIDES[back.side]
-	var middle := passage_spot(back) - out * ARRIVE_DEPTH
-	var arriving: Array = voyage["ships"].keys()
-	arriving.sort()
-	for ship in get_tree().get_nodes_in_group("ships"):
-		var index := arriving.find(ship.player)
-		if index < 0:
-			continue
-		var offset := (index - (arriving.size() - 1) / 2.0) * ARRIVE_SPACING
-		var spot := middle + along_wall(out) * offset
-		ship.position.x = spot.x
-		ship.position.z = spot.z
-		ship.rotation.y = Sea.facing(-out)
+	var middle := passage_spot(back, Sea.half_size(self)) - out * ARRIVE_DEPTH
+	var offset := (index - (count - 1) / 2.0) * ARRIVE_SPACING
+	var spot := middle + along_wall(out) * offset
+	ship.position.x = spot.x
+	ship.position.z = spot.z
+	ship.rotation.y = Sea.facing(-out)
 
 
 static func opposite_side(side: String) -> String:
@@ -195,7 +212,7 @@ func resize_collision(node: Node, size: float) -> void:
 # (clockwise from above, like the pieces). Its height is left alone.
 func place_ship(piece: Dictionary) -> void:
 	var player := int(String(piece.kind).right(1))
-	for ship in get_tree().get_nodes_in_group("ships"):
+	for ship in Sea.nodes(self, "ships"):
 		if ship.player == player:
 			ship.position.x = piece.x
 			ship.position.z = piece.z

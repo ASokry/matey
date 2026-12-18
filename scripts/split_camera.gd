@@ -49,7 +49,7 @@ func _physics_process(delta: float) -> void:
 # sinking), else any player's ship.
 func ship_to_follow() -> Node3D:
 	var any_player: Node3D = null
-	for other in get_tree().get_nodes_in_group("ships"):
+	for other in Sea.nodes(self, "ships"):
 		if other.player == player and not other.sinking:
 			ship = other
 			return ship

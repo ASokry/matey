@@ -196,10 +196,17 @@ without one and can sail again there.
 | **river** | north to begin, south to cove |
 | **cove** | south to river |
 
-With two players, both ships move together: the first ship through a passage
-takes the other one along. The French ship, the fleet, the kraken and the
-bottles start fresh in the new seascape, and a story starts again from its
-first line.
+The French ship, the fleet, the kraken and the bottles start fresh in the
+new seascape, and a story starts again from its first line.
+
+With two players, each sails their own way. A player who sails through a
+passage goes on alone, and their half of the split screen shows their new
+sea while the other player carries on where they were. Each sea has its own
+French ship, fleet, kraken, bottles, weather and story. Sail into the
+seascape the other player is in and you meet again, in the same sea. A
+player whose ship sinks sails again in the sea they were in; if the other
+player sails off meanwhile, the sunk player goes along and sails again
+there.
 
 ### Making a seascape
 
@@ -362,6 +369,20 @@ nearest the players.
   - It takes the French ship's 10 hits to sink a royal ship. The fleet
 	doesn't count towards winning, and switches itself off once every ship
 	has sunk.
+- **High scorers:** a captain from the [high ranks table](#high-scores),
+  picked at random, sails in from the nearest open edge in a ship like
+  yours, in their own sail colours, with their rank and name above it and
+  announced as it arrives ("Vice Admiral Francis Drake sails in with an
+  escort!"). The famous captains go by their names; a player's own entry
+  sails under its initials.
+  - **Admirals' escort:** a rear admiral or higher brings an escort of 3
+	more ships in the same colours, following along the same edge.
+  - **Who it fights:** they hunt the players, and never each other.
+  - Each ship takes 6 hits to sink, like the computer's ship. They don't
+	count towards winning, and the event ends once every one of them has
+	sunk. The normal story brings one in after the storm.
+  - If no edge has room (as in the cove), they appear out at sea, away from
+	every ship.
 
 ## Stories
 
@@ -373,6 +394,9 @@ a boss fight, or write a tutorial. Stories are text files in **`stories/`**:
   then the French ship.
 - **storm:** split screen; after a calm minute, a full storm that passes again.
 - **kraken_ambush:** kraken, wind and a whirlpool, repeating forever.
+- **voyage_to_the_cove:** sail south from begin, down the river past a storm
+  and a tentacle, to the cove, where two friendly admirals sail in with
+  their escorts.
 
 To make your own, use the [Story Maker](#story-maker), or add a `.txt` file
 to `stories/` with one instruction per line, in plain English:
@@ -390,13 +414,22 @@ repeat                     # start again from the top
 
 - **Switches:** split screen, wind, bottles, bottle beacon, kraken,
   whirlpool, storm, french ship, royal fleet (or `french fleet`),
-  player respawn (or `respawn`).
+  high scorers (or `famous captains`), friendly captains, player respawn
+  (or `respawn`).
+- **Friendly captains:** `friendly captains on` makes high scorers sail
+  alongside the players instead of hunting them.
+- **Summoning:** `summon tentacles 3`, or `summon admirals 2` to bring in
+  admirals from the high ranks table, each with an escort of 3.
 - **Amounts:** wind speed (%), cannon knockback, bottle time, max bottles,
   storm severity.
 - **Turning off:** write `off`, `stop` or similar, e.g. `storm off`.
 - **Seascape:** a story set in a seascape always plays there. Switching it on
   starts a new battle in that sea. Without a `seascape` line a story plays in
   whatever sea the battle has.
+- **Parts:** a story that sails between seascapes can give each sea its own
+  part, starting with `in river` (or `at cove`). Arriving in that sea plays
+  its part; a part ends at the next `in` line, and `repeat` goes back to the
+  start of the part it's in.
 
 Capitals don't matter and `#` starts a note. Godot's Output panel names
 any line the story doesn't understand.

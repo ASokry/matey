@@ -168,10 +168,12 @@ func announce_when_seen(fleet: Array[Node3D], this_run: int) -> void:
 
 
 # True if `spot` is on a screen the players are watching: the main camera,
-# or each half's camera in split screen (whichever are current).
+# or each half's camera in split screen (whichever are current) looking at
+# this sea.
 func in_view(spot: Vector3) -> bool:
 	for camera: Camera3D in get_tree().root.find_children("*", "Camera3D", true, false):
-		if camera.current and camera.is_position_in_frustum(spot) \
+		if camera.current and Sea.world_of(camera) == Sea.world_of(self) \
+				and camera.is_position_in_frustum(spot) \
 				and camera.global_position.distance_to(spot) <= SEEN_DISTANCE:
 			return true
 	return false
@@ -186,7 +188,7 @@ func bring_in(entry: Dictionary, french_colours := false) -> Node3D:
 	ship.position = entry.spot + Vector3.UP * FLOAT_HEIGHT
 	ship.rotation.y = Sea.facing(entry.inward)
 	# Match the players' cannon knockback (the debug panel may change it).
-	var player_ship := get_tree().get_first_node_in_group("ships")
+	var player_ship := Sea.first(self, "ships")
 	if player_ship:
 		ship.recoil_kick = player_ship.recoil_kick
 	ship.sank.connect(_on_ship_sank.bind(ship))

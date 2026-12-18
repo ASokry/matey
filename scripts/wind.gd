@@ -144,9 +144,10 @@ class WindSock extends Control:
 
 	## Where `player`'s sock is centred across a view `view_width` wide.
 	## ranks.gd uses this too, to put each rank icon beside its sock.
-	static func center_x(tree: SceneTree, view_width: float, for_player: int, split_half: bool) -> float:
+	## `kraken` is the kraken of the sea this view shows (its timer sits
+	## beside the sock while it's on).
+	static func center_x(kraken: Node, view_width: float, for_player: int, split_half: bool) -> float:
 		var middle := view_width / 2.0
-		var kraken := tree.get_first_node_in_group("kraken")
 		var kraken_up: bool = kraken != null and kraken.enabled
 		if split_half or GameMode.player_count() < 2:
 			# One sock in this view: centre, or left of the timer.
@@ -156,6 +157,8 @@ class WindSock extends Control:
 		return middle - offset if for_player == 1 else middle + offset
 
 	func _process(_delta: float) -> void:
+		if not is_instance_valid(wind):
+			return  # its sea has closed; split_screen.gd swaps it for another
 		if wind.enabled or shown:
 			queue_redraw()  # the wind and camera keep moving
 
@@ -163,7 +166,7 @@ class WindSock extends Control:
 		shown = wind.enabled
 		if not shown:
 			return
-		var center := Vector2(center_x(get_tree(), size.x, player, in_split_half), CENTER_Y)
+		var center := Vector2(center_x(Sea.first(self, "kraken"), size.x, player, in_split_half), CENTER_Y)
 		draw_circle(center, RADIUS, Color(0, 0, 0, 0.35))
 		draw_arc(center, RADIUS, 0.0, TAU, 48, Color(1, 1, 1, 0.6), 2.0)
 

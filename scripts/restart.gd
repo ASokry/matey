@@ -88,7 +88,9 @@ func _on_players_changed() -> void:
 # A player's ship (or the computer's) has taken its last hit.
 func _on_ship_sank(ship: Node3D) -> void:
 	var player: int = ship.player
-	var afloat := players_afloat()
+	# The last player ship afloat in its sea wins (seas apart don't count).
+	var afloat := players_afloat().filter(
+		func(other): return Sea.world_of(other) == Sea.world_of(ship))
 	if afloat.size() == 1:
 		Ranks.award(afloat[0], "win")  # only a player's own ship has a rank
 	await get_tree().create_timer(show_delay).timeout

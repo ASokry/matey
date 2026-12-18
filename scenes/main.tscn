@@ -25,6 +25,7 @@
 [ext_resource type="Script" uid="uid://c227nbyc8lwth" path="res://scripts/seascape.gd" id="26_seascape"]
 [ext_resource type="Script" uid="uid://dwbnfsj5rgvbn" path="res://scripts/royal_fleet.gd" id="27_royal_fleet"]
 [ext_resource type="Script" path="res://scripts/high_scores.gd" id="28_high_scores"]
+[ext_resource type="Script" path="res://scripts/high_scorers.gd" id="29_high_scorers"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_efxa6"]
 panorama = ExtResource("2_jscy8")
@@ -274,6 +275,10 @@ water = NodePath("../WaterVolume")
 
 [node name="RoyalFleet" type="Node3D" parent="." unique_id=1984305127 node_paths=PackedStringArray("water")]
 script = ExtResource("27_royal_fleet")
+water = NodePath("../WaterVolume")
+
+[node name="HighScorers" type="Node3D" parent="." unique_id=1739204618 node_paths=PackedStringArray("water")]
+script = ExtResource("29_high_scorers")
 water = NodePath("../WaterVolume")
 
 [node name="GameMode" type="Node" parent="." unique_id=1046349805]

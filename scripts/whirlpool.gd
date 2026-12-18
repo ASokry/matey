@@ -234,5 +234,5 @@ func make_disc() -> void:
 
 # A random spot somewhere on the sea (not checked for open water).
 func random_spot() -> Vector3:
-	var extent := Sea.spot_extent()  # keeps off the walls
+	var extent := Sea.spot_extent(self)  # keeps off the walls
 	return Vector3(randf_range(-extent, extent), 0.0, randf_range(-extent, extent))

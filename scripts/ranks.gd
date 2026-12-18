@@ -175,7 +175,10 @@ func icon_center(player: int) -> Vector2:
 		view_width = (width - SplitScreen.DIVIDER_WIDTH) / 2.0
 		if player == 2:
 			view_left = width - view_width
-	var sock_x := view_left + WindSock.center_x(get_tree(), view_width, player, split)
+	# The kraken of the sea this player is in (game_mode.gd's separate seas).
+	var holder := GameMode.home_of(player)
+	var sea: Node = holder.get_child(0) if holder and holder.get_child_count() > 0 else self
+	var sock_x := view_left + WindSock.center_x(Sea.first(sea, "kraken"), view_width, player, split)
 	var reach := WindSock.RADIUS + gap + icon_size / 2.0
 	return Vector2(sock_x - reach if player == 1 else sock_x + reach, WindSock.CENTER_Y)
 

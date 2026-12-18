@@ -159,7 +159,7 @@ func creep_toward(target: Node3D, delta: float) -> void:
 func nearest_ship() -> Node3D:
 	var best: Node3D = null
 	var best_distance := INF
-	for ship in get_tree().get_nodes_in_group("ships"):
+	for ship in Sea.nodes(self, "ships"):
 		if ship.sinking:
 			continue
 		var distance := global_position.distance_to(ship.global_position)
@@ -291,7 +291,7 @@ func splash(where: Vector3, size: float) -> void:
 		return
 	var spot := Vector3(where.x, water.water_height, where.z)
 	var effect = water.splash_scene.instantiate()
-	get_tree().current_scene.add_child(effect)
+	Sea.scene_of(self).add_child(effect)
 	effect.global_position = spot
 	effect.setup(size)
 	water.add_impact(spot, size)

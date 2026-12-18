@@ -12,7 +12,9 @@ extends Node
 ## PERSONALITIES
 ##   aggressive : hunts the nearest enemy and fights it side-on with broadsides.
 ##   friendly   : sails beside you, never fires first. Hit it and it fights
-##                back for "Grudge Time" seconds.
+##                back for "Grudge Time" seconds. With `escorting` set, it
+##                sails beside that ship instead (an admiral's escort,
+##                high_scorers.gd).
 ##   explorer   : roams the sea. While bottles are switched on, about once a
 ##                minute ("Bottle Hunt Gap") it has a "Bottle Hunt Chance"
 ##                of going after the nearest bottle, anywhere, until it has
@@ -85,6 +87,8 @@ const SHIP_FILE := "res://ships/computer.txt"
 @export_range(0.0, 1.0) var bottle_hunt_chance := 0.3
 ## Friendly: how far from your ship it likes to sail.
 @export var escort_distance := 5.0
+## Friendly: the ship to sail beside; null = the nearest player's.
+var escorting: Node3D = null
 
 # Waypoints: this close counts as arrived; new ones are at least
 # MIN_WAYPOINT_DISTANCE away and need WAYPOINT_CLEARANCE of open water.
@@ -276,7 +280,7 @@ func may_fight(other: Node3D) -> bool:
 
 # Fleet: a kraken tentacle that's up, else the nearest pirate, else null.
 func fleet_enemy() -> Node3D:
-	var kraken := get_tree().get_first_node_in_group("kraken")  # kraken.gd
+	var kraken := Sea.first(self, "kraken")  # kraken.gd
 	var tentacle: Node3D = kraken.nearest_tentacle(ship.global_position) if kraken else null
 	if is_still_a_target(tentacle):
 		return tentacle
@@ -345,7 +349,7 @@ func cruise() -> Vector3:
 # Friendly: sail beside the nearest player's ship, the same way and about
 # as fast, "Escort Distance" away.
 func escort() -> Vector3:
-	var friend := nearest_player()
+	var friend: Node3D = escorting if is_still_a_target(escorting) else nearest_player()
 	if friend == null:
 		return cruise()
 	var to_friend := flat(friend.global_position - ship.global_position)
@@ -382,7 +386,7 @@ func explore(delta: float) -> Vector3:
 
 # True if bottles are being dropped (the debug panel's "Bottles" switch).
 func bottles_on() -> bool:
-	var spawner := get_tree().get_first_node_in_group("bottle_spawner")
+	var spawner := Sea.first(self, "bottle_spawner")
 	return spawner != null and spawner.enabled
 
 
@@ -591,7 +595,7 @@ static func read_ship_file(path: String = SHIP_FILE) -> Dictionary:
 # A spot of open water to cruise to, away from where it is now.
 func pick_waypoint() -> void:
 	for attempt in WAYPOINT_TRIES:
-		var extent := Sea.spot_extent()  # anywhere on the sea, off the walls
+		var extent := Sea.spot_extent(self)  # anywhere on the sea, off the walls
 		var spot := Vector3(randf_range(-extent, extent), 0.0, randf_range(-extent, extent))
 		if Sea.flat_distance(spot, ship.global_position) >= MIN_WAYPOINT_DISTANCE \
 				and Sea.has_room(ship, spot, WAYPOINT_CLEARANCE):
@@ -616,7 +620,7 @@ func nearest_player() -> Node3D:
 func nearest_ship(wanted: Callable) -> Node3D:
 	var nearest: Node3D = null
 	var nearest_distance := INF
-	for other: Node3D in get_tree().get_nodes_in_group("ships"):
+	for other: Node3D in Sea.nodes(self, "ships"):
 		if not is_still_a_target(other) or not wanted.call(other):
 			continue
 		var distance := Sea.flat_distance(other.global_position, ship.global_position)
@@ -631,7 +635,7 @@ func nearest_ship(wanted: Callable) -> Node3D:
 func nearest_bottle() -> Node3D:
 	var nearest: Node3D = null
 	var nearest_distance := INF
-	for bottle: Node3D in get_tree().get_nodes_in_group("pickups"):
+	for bottle: Node3D in Sea.nodes(self, "pickups"):
 		if bottle == given_up_bottle and give_up_left > 0.0:
 			continue
 		var distance := Sea.flat_distance(bottle.global_position, ship.global_position)

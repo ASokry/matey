@@ -111,8 +111,8 @@ func wander(delta: float) -> void:
 # Somewhere near a random ship (so it's a danger), or anywhere at sea.
 func pick_target() -> void:
 	target_timer = NEW_TARGET_TIME
-	var ships := get_tree().get_nodes_in_group("ships")
-	var extent := Sea.spot_extent()  # stays inside the walls
+	var ships := Sea.nodes(self, "ships")
+	var extent := Sea.spot_extent(self)  # stays inside the walls
 	var spot: Vector3
 	if not ships.is_empty() and randf() < 0.7:
 		spot = ships.pick_random().global_position + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4))
@@ -131,7 +131,7 @@ func pick_target() -> void:
 # Throws any ship close enough to the middle, unless it threw that ship
 # only a moment ago.
 func catch_ships() -> void:
-	for ship: Node3D in get_tree().get_nodes_in_group("ships"):
+	for ship: Node3D in Sea.nodes(self, "ships"):
 		if ship.sinking or ship.thrown or not ship.visible:
 			continue
 		if last_thrown.has(ship) and age - last_thrown[ship] < catch_again_after:
@@ -205,7 +205,7 @@ func land(ship: Node3D, landing: Vector3) -> void:
 # others; failing that, back where it was caught.
 func landing_spot(ship: Node3D, middle: Vector3) -> Vector3:
 	var float_height: float = ship.float_height
-	var extent := Sea.spot_extent()
+	var extent := Sea.spot_extent(self)
 	for attempt in LANDING_TRIES:
 		var angle := randf() * TAU
 		var distance := randf_range(throw_distance_min, throw_distance_max)

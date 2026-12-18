@@ -1,7 +1,7 @@
 extends Node3D
 ## A passage to another seascape: a gap in the wall (sea_walls.gd leaves it
 ## open) between two striped posts, with the name of where it leads above.
-## A player's own ship sailing into the gap takes the battle there
+## A player's own ship sailing into the gap takes that player there
 ## (GameMode.sail_through). Computer ships never go through.
 ##
 ## HOW TO USE
@@ -22,13 +22,14 @@ var passage: Dictionary
 
 var out: Vector3  # the way the wall faces, out of the sea
 var along: Vector3  # along the wall
-var used := false
+# Ships that have sailed through already: {ship: true}.
+var used := {}
 
 
 func _ready() -> void:
 	out = Seascape.SIDES[passage.side]
 	along = Seascape.along_wall(out)
-	position = Seascape.passage_spot(passage)
+	position = Seascape.passage_spot(passage, Sea.half_size(self))
 	if not passage.to in Seascape.seascape_names():
 		push_warning("A passage leads to '%s', but there's no seascapes/%s.txt." % [passage.to, passage.to])
 	for end in [-1.0, 1.0]:
@@ -64,14 +65,13 @@ func add_post(offset: Vector3) -> void:
 
 # Watches for a player's own ship coming into the gap.
 func _physics_process(_delta: float) -> void:
-	if used:
-		return
-	for ship in get_tree().get_nodes_in_group("ships"):
-		if not GameMode.is_person(ship.player) or ship.captain != null or ship.sinking:
+	for ship in Sea.nodes(self, "ships"):
+		if not GameMode.is_person(ship.player) or ship.captain != null or ship.sinking \
+				or used.has(ship):
 			continue
 		var from_gap: Vector3 = ship.global_position - position
 		var depth := -from_gap.dot(out)  # how far inside the wall
 		if depth < TRIGGER_DEPTH and absf(from_gap.dot(along)) < passage.width / 2.0:
-			used = true
-			get_tree().get_first_node_in_group("game_mode").sail_through(passage)
+			used[ship] = true
+			Sea.first(self, "game_mode").sail_through(passage, ship)
 			return

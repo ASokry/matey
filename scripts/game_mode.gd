@@ -19,12 +19,22 @@ extends Node
 ##   With `respawn` off (the debug panel's "Player respawn", or a story), a
 ##   player whose own ship sank can't sail again; restart.gd ends the game
 ##   once every player is out.
-##   VOYAGES: a player's ship sailing into a passage (passage.gd) takes the
-##   battle to that seascape (sail_through): the screen fades, the battle
-##   is built again there, and every player's ship afloat arrives keeping
-##   its damage, bottle effects and red sails (boat.gd's carry_state). A
-##   player with no ship afloat arrives without one, as before. Everything
-##   else in the new sea starts fresh; ranks always carry on.
+##   VOYAGES: a player's ship sailing into a passage (passage.gd) takes that
+##   player to its seascape (sail_through). Their view fades, and the ship
+##   arrives through the passage back, keeping its damage, bottle effects
+##   and red sails (boat.gd's carry_state). Ranks always carry on.
+##   SEPARATE SEAS: each player sails their own way. If the other player is
+##   already in that seascape, the ship joins them there (receive).
+##   Otherwise, if nobody else is in the main sea (the main scene), it's
+##   built again in the new seascape, as when the game had only one sea;
+##   a sunk player in it goes along without a ship. Otherwise the player
+##   gets an extra sea of their own (open_sea): a copy of the main scene in
+##   a 3D world of its own, minus the parts there's only one of (MAIN_ONLY),
+##   shown in their half of the split screen (split_screen.gd). An extra
+##   sea nobody's in any more is closed. Each sea has its own French ship,
+##   fleet, kraken, bottles, weather and story; the 1 and 2 keys, the quit
+##   prompts and the high scores belong to the main one. `homes` says which
+##   sea each player is in; a sunk player sails again in theirs.
 ##   QUITTING: once a person's ship has sunk, both players are offered Quit
 ##   (restart.gd). A player who quits leaves (leave): their seat empties,
 ##   and when nobody's left playing it's back to the start menu.
@@ -90,15 +100,24 @@ static var computer_personality: String = saved_setting("computer", "personality
 ## True once a player has quit (leave); restart.gd then goes back to the
 ## start menu when nobody's left playing.
 var someone_left := false
-## Set while sailing through a passage to another seascape, until the new
-## battle is built: {to, from, side, ships: {player: boat.gd's carry_state},
-## out}. seascape.gd, this script and high_scores.gd read it.
+## Set while a sea is being built for ships sailing in through a passage:
+## {to, from, side, ships: {player: boat.gd's carry_state}}. seascape.gd,
+## this script and high_scores.gd read it as the sea is built.
 static var voyage := {}
+## Which sea each player is in: {player: an extra sea's holder}. A player
+## who isn't in it (or whose holder has gone) is in the main sea.
+static var homes := {}
+## The main scene's parts there's only one of: left out of extra seas.
+const MAIN_ONLY := ["Restart", "Ranks", "HighScores", "Fullscreen", "Camera3D"]
+const MAIN_SCENE := "res://scenes/main.tscn"
 ## Players may sail again after sinking. Each battle starts with it on; the
-## debug panel's saved setting or a story can switch it off.
+## debug panel's saved setting or a story can switch it off. The main sea's
+## counts.
 var respawn := true
-# Players whose own ship has sunk this battle: {player: true}.
-var out := {}
+## Players whose own ship has sunk this battle, in any sea: {player: true}.
+static var out := {}
+# Players on their way to another sea, until they get there: {player: true}.
+static var travelling := {}
 # A fresh, unused copy of each player's ship, to build new ones from:
 # {player: Node3D}. Taken before the ships set themselves up.
 var spare_ships := {}
@@ -134,12 +153,32 @@ func _exit_tree() -> void:
 	for copy in spare_ships.values():
 		copy.free()  # never added to the tree, so nothing else frees them
 	spare_ships.clear()
+	if not Sea.is_extra(self) and voyage.is_empty():
+		# The battle is over (or starting again): the extra seas go with it.
+		split_screen().give_back_words(get_tree())
+		for holder in extra_seas():
+			holder.queue_free()
+		homes.clear()
+		travelling.clear()
 
 
 func _ready() -> void:
 	add_to_group("game_mode")  # how the debug panel and restart.gd find it
-	for ship in get_tree().get_nodes_in_group("ships"):
+	var extra := Sea.is_extra(self)
+	if not extra and voyage.is_empty():
+		out = {}  # a new battle
+	var arriving: Dictionary = voyage.get("ships", {})
+	for ship in Sea.nodes(self, "ships"):
 		if not ship.player in [1, 2]:
+			continue
+		if extra or (voyage.has("ships") and is_person(ship.player)):
+			# Only the ships sailing in.
+			if arriving.has(ship.player):
+				ship.restore_state(arriving[ship.player])
+				watch(ship)
+			else:
+				ship.remove_from_group("ships")  # so nothing sees it this frame
+				ship.queue_free()
 			continue
 		match seats[ship.player]:
 			COMPUTER:
@@ -149,53 +188,253 @@ func _ready() -> void:
 				ship.remove_from_group("ships")  # so nothing sees it this frame
 				ship.queue_free()
 			_:
-				if voyage.has("ships") and not voyage["ships"].has(ship.player):
-					ship.remove_from_group("ships")  # had no ship afloat when they left
-					ship.queue_free()
-					continue
-				if voyage.has("ships"):
-					ship.restore_state(voyage["ships"][ship.player])
 				watch(ship)
-	if voyage.has("out"):
-		out = voyage["out"].duplicate()
+	for player in arriving:
+		travelling.erase(player)
 	end_voyage.call_deferred()  # once everything has read it
+	if extra:
+		# Let the main sea's parts (high scores, quit prompts, split screen)
+		# know about the ship that sailed in.
+		get_tree().call_group.call_deferred(PLAYERS_CHANGED, "_on_players_changed")
 
 
 func end_voyage() -> void:
 	voyage = {}
 
 
-## Takes the battle through `passage` to its seascape: fades to "Sailing to
-## <sea>...", builds the battle again there, and fades back in.
-func sail_through(passage: Dictionary) -> void:
-	if not voyage.is_empty() or not passage.to in Seascape.seascape_names():
+## Takes `ship`'s player through `passage` to its seascape (see VOYAGES and
+## SEPARATE SEAS in the header): their view fades to "Sailing to <sea>...",
+## the ship moves there, and the view fades back in.
+func sail_through(passage: Dictionary, ship: Node3D) -> void:
+	var player: int = ship.player
+	if not voyage.is_empty() or travelling.has(player) \
+			or not passage.to in Seascape.seascape_names():
 		return  # already on the way, or it leads nowhere
-	var ships := {}
+	var here := Seascape.of(self)
+	var state: Dictionary = ship.carry_state()
 	var scores := get_tree().get_first_node_in_group("high_scores")
-	for player in [1, 2]:
-		var ship := ship_afloat(player)
-		if is_person(player) and ship and ship.captain == null:
-			ships[player] = ship.carry_state()
-			if scores:
-				ships[player]["high_score"] = scores.watched.get(ship, {})
-	voyage = {"to": passage.to, "from": Seascape.built_name, "side": passage.side,
-		"ships": ships, "out": out.duplicate()}
-	var fade := VoyageFade.new("Sailing to %s..." % String(passage.to).capitalize())
-	get_tree().root.add_child(fade)  # outlives this battle
-	fade.cover(func(): fade.get_tree().reload_current_scene())
+	if scores:
+		state["high_score"] = scores.watched.get(ship, {})
+	var trip := {"to": passage.to, "from": here.built_name if here else "",
+		"side": passage.side, "ships": {player: state}}
+	var my_holder := Sea.holder_of(self)
+	var meeting := sea_built_as(passage.to, my_holder)
+	var rebuild_main := meeting == null and main_sea_free(player)
+	var followers := sunk_players_in(my_holder, player)
+	travelling[player] = true
+	var half := player if split_screen().is_on(get_tree()) and not rebuild_main_alone(rebuild_main) else 0
+	var fade := VoyageFade.new("Sailing to %s..." % String(passage.to).capitalize(), half)
+	get_tree().root.add_child(fade)  # outlives this sea
+	fade.cover(func():
+		if not is_instance_valid(ship):
+			travelling.erase(player)
+			return  # sank or quit meanwhile
+		leave_sea(ship)
+		if rebuild_main:
+			voyage = trip
+			for other in followers + [player]:
+				homes.erase(other)
+			close_if_empty(my_holder)
+			get_tree().reload_current_scene()
+			return
+		if scores and not state["high_score"].is_empty():
+			scores.carried[player] = state["high_score"]
+		if meeting:
+			meeting.receive(player, trip)
+		else:
+			open_sea(trip)
+		for other in followers:
+			if home_of(player):
+				homes[other] = home_of(player)
+			else:
+				homes.erase(other)
+		close_if_empty(my_holder))
 
 
-## The screen going dark with a message while the battle changes seas, then
-## clearing again. It sits on the root, so it outlives the old battle.
+# True if the whole screen should fade as the main sea is built again: when
+# it's the only sea there is (nobody's in an extra one).
+func rebuild_main_alone(rebuild_main: bool) -> bool:
+	return rebuild_main and extra_seas().is_empty()
+
+
+# The game mode of a sea, other than the one held by `except` (null: the
+# main sea), built in `seascape` with a player in it; or null.
+func sea_built_as(seascape: String, except: Node) -> GameMode:
+	for other in [1, 2]:
+		var holder := home_of(other)
+		if not is_person(other) or holder == except or travelling.has(other):
+			continue
+		var mode := game_mode_of(holder)
+		var built := Seascape.of(mode) if mode else null
+		if built and built.built_name == seascape:
+			return mode
+	return null
+
+
+# True if nobody but `player` is sailing in the main sea (so it can be
+# built again somewhere else) and nobody's entering initials, which would
+# be lost.
+func main_sea_free(player: int) -> bool:
+	for other in [1, 2]:
+		if other != player and is_person(other) and home_of(other) == null \
+				and ship_afloat(other) != null:
+			return false
+	var scores := get_tree().get_first_node_in_group("high_scores")
+	return scores == null or scores.entering.is_empty()
+
+
+# The other players in the sea held by `holder` (null: the main sea) with
+# no ship afloat: they go along with `player` (without a ship) and sail
+# again in the new sea.
+func sunk_players_in(holder: Node, player: int) -> Array:
+	var sunk := []
+	for other in [1, 2]:
+		if other != player and is_person(other) and home_of(other) == holder \
+				and ship_afloat(other) == null and not travelling.has(other):
+			sunk.append(other)
+	return sunk
+
+
+## The extra sea `player` is in (its holder), or null for the main sea.
+static func home_of(player: int) -> Node:
+	var holder: Node = homes.get(player)
+	if is_instance_valid(holder) and not holder.is_queued_for_deletion():
+		return holder
+	return null
+
+
+## Every extra sea's holder still open.
+func extra_seas() -> Array[Node]:
+	var open: Array[Node] = []
+	for holder in get_tree().get_nodes_in_group(Sea.EXTRA_SEAS):
+		if not holder.is_queued_for_deletion():
+			open.append(holder)
+	return open
+
+
+## The game mode of the sea held by `holder` (null: the main sea).
+func game_mode_of(holder: Node) -> GameMode:
+	for mode in get_tree().get_nodes_in_group("game_mode"):
+		if Sea.holder_of(mode) == holder and not mode.is_queued_for_deletion():
+			return mode
+	return null
+
+
+# `ship` leaves this sea for another, quietly (it isn't sinking).
+func leave_sea(ship: Node3D) -> void:
+	var scores := get_tree().get_first_node_in_group("high_scores")
+	if scores:
+		scores.watched.erase(ship)
+	ship.remove_from_group("ships")
+	ship.queue_free()
+
+
+# Closes the extra sea held by `holder` if no player is in it any more
+# (`leaving` is on the way out).
+func close_if_empty(holder: Node, leaving := 0) -> void:
+	if not is_instance_valid(holder):
+		return
+	for other in [1, 2]:
+		if other != leaving and is_person(other) and homes.get(other) == holder:
+			return
+	if homes.get(leaving) == holder:
+		homes.erase(leaving)
+	split_screen().give_back_words(get_tree(), holder)
+	holder.queue_free()
+	if extra_seas().is_empty() and GameMode.player_count() < 2:
+		split_screen().set_on(get_tree(), false)  # back to one view
+
+
+## Builds an extra sea for the ship sailing in on `trip` ({to, from, side,
+## ships}): a copy of the main scene in a 3D world of its own, which split
+## screen shows in that player's half.
+func open_sea(trip: Dictionary) -> void:
+	var holder := SubViewport.new()
+	holder.own_world_3d = true
+	holder.size = Vector2i(2, 2)  # never shown itself: the split screen draws its world
+	holder.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	holder.audio_listener_enable_3d = false
+	holder.add_to_group(Sea.EXTRA_SEAS)
+	var battle: Node = load(MAIN_SCENE).instantiate()
+	for part in MAIN_ONLY:
+		var node := battle.get_node_or_null(part)
+		if node:
+			battle.remove_child(node)
+			node.free()
+	own_looks(battle)
+	for player in trip["ships"]:
+		homes[player] = holder
+	voyage = trip  # read as the sea is built, then cleared
+	get_tree().root.add_child(holder)  # outlives the main scene being built again
+	holder.add_child(battle)
+	split_screen().set_on(get_tree(), true)
+
+
+# split_screen.gd, loaded when needed rather than named: naming it here
+# would make every script that names GameMode load the wind and audio too.
+static func split_screen() -> GDScript:
+	return load("res://scripts/split_screen.gd")
+
+
+# Gives an extra sea its own sky, fog and water looks: every copy of the
+# main scene shares the ones saved in it, so a storm (storm.gd) or a change
+# of sky in one sea would show in the other.
+static func own_looks(battle: Node) -> void:
+	var world := battle.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if world and world.environment:
+		world.environment = world.environment.duplicate(true)
+	for mesh_name in ["Water", "FarWater"]:
+		var mesh := battle.get_node_or_null(mesh_name) as MeshInstance3D
+		if mesh and mesh.get_surface_override_material(0):
+			mesh.set_surface_override_material(0, mesh.get_surface_override_material(0).duplicate())
+
+
+## `player`'s ship sails in on `trip` ({to, from, side, ships}) from another
+## sea, keeping its damage and effects.
+func receive(player: int, trip: Dictionary) -> void:
+	var ship := new_ship(player)
+	var seascape := Seascape.of(self)
+	if seascape:
+		# Side by side with any ship already there (the other player's, say).
+		for step in [0, 1, -1, 2, -2, 3, -3]:
+			seascape.place_arrival(ship, trip["from"], trip["side"], step)
+			if Sea.is_away_from_ships(self, ship.position, Seascape.ARRIVE_SPACING):
+				break
+	get_parent().add_child(ship)
+	ship.restore_state(trip["ships"][player])
+	watch(ship)
+	var holder := Sea.holder_of(self)
+	if holder:
+		homes[player] = holder
+	else:
+		homes.erase(player)
+	travelling.erase(player)
+	get_tree().call_group(PLAYERS_CHANGED, "_on_players_changed")
+
+
+# A new ship for `player`, copied from the spare, at its starting height.
+func new_ship(player: int) -> Node3D:
+	var ship: Node3D = spare_ships[player].duplicate(Node.DUPLICATE_SCRIPTS | Node.DUPLICATE_USE_INSTANTIATION)
+	ship.water = spare_ships[player].water
+	ship.recoil_kick = current_knockback(ship.recoil_kick)
+	return ship
+
+
+## The screen (or one player's half of it: `half` 1 or 2) going dark with a
+## message while a player changes seas, then clearing again. It sits on the
+## root, so it outlives the old sea.
 class VoyageFade extends CanvasLayer:
 	const FADE_TIME := 0.7
-	const HOLD_TIME := 0.6  # dark, while the new battle builds
+	const HOLD_TIME := 0.6  # dark, while the new sea builds
 	var screen := ColorRect.new()
 
-	func _init(message: String) -> void:
+	func _init(message: String, half := 0) -> void:
 		layer = 20  # over everything but the quit message
 		screen.color = Color(0.02, 0.05, 0.12)
 		screen.set_anchors_preset(Control.PRESET_FULL_RECT)
+		if half != 0:
+			screen.anchor_left = 0.0 if half == 1 else 0.5
+			screen.anchor_right = 0.5 if half == 1 else 1.0
 		screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		screen.modulate.a = 0.0
 		add_child(screen)
@@ -221,8 +460,10 @@ class VoyageFade extends CanvasLayer:
 
 
 # 1 and 2 bring a player in when let go (see the header). Not marked as
-# handled: exit.gd needs 1 and 2 too.
+# handled: exit.gd needs 1 and 2 too. Only the main sea listens.
 func _input(event: InputEvent) -> void:
+	if Sea.is_extra(self):
+		return
 	var key := event as InputEventKey
 	if key == null or key.echo or not key.physical_keycode in [KEY_1, KEY_2]:
 		return
@@ -246,13 +487,26 @@ func join(player: int) -> void:
 	var scores := get_tree().get_first_node_in_group("high_scores")
 	if scores and scores.entering.has(player):
 		return  # entering their initials first (high_scores.gd)
+	if travelling.has(player):
+		return
 	var afloat := ship_afloat(player)
 	if afloat and afloat.captain:
 		send_away(afloat)
-	elif afloat or not spare_ships.has(player) or (out.has(player) and not respawn):
+	elif afloat or (out.has(player) and not respawn):
 		return
-	var ship: Node3D = spare_ships[player].duplicate(Node.DUPLICATE_SCRIPTS | Node.DUPLICATE_USE_INSTANTIATION)
-	ship.water = spare_ships[player].water
+	# A player sails again in the sea they were last in.
+	var mode := game_mode_of(home_of(player))
+	if mode and mode != self:
+		mode.sail_in(player)
+	else:
+		sail_in(player)
+
+
+## Sails a new ship in from the edge of this sea for `player`.
+func sail_in(player: int) -> void:
+	if not spare_ships.has(player):
+		return
+	var ship := new_ship(player)
 	var height: float = ship.position.y  # the float height it was made with
 	var entry := Sea.find_entry(get_parent(), Sea.players_middle(self), CLEARANCE, AWAY_FROM_SHIPS)
 	if entry.is_empty():
@@ -260,7 +514,6 @@ func join(player: int) -> void:
 	else:
 		ship.position = entry.spot + Vector3.UP * height
 		ship.rotation.y = Sea.facing(entry.inward)
-	ship.recoil_kick = current_knockback(ship.recoil_kick)
 	get_parent().add_child(ship)
 	seats[player] = PLAYER
 	watch(ship)
@@ -310,6 +563,10 @@ func leave(player: int) -> void:
 		slip_under(ship)
 	seats[player] = EMPTY
 	out.erase(player)
+	var holder := home_of(player)
+	if holder:
+		# Their extra sea closes once its ship has slipped under.
+		get_tree().create_timer(LEAVE_SINK_TIME).timeout.connect(close_if_empty.bind(holder, player))
 	someone_left = true
 	get_tree().call_group(PLAYERS_CHANGED, "_on_players_changed")
 
@@ -325,7 +582,7 @@ func ship_afloat(player: int) -> Node3D:
 # The cannon knockback the other ships have now (the debug panel may have
 # changed it), else the debug panel's saved setting, else `fallback`.
 func current_knockback(fallback: float) -> float:
-	var other := get_tree().get_first_node_in_group("ships")
+	var other := Sea.first(self, "ships")
 	if other:
 		return other.recoil_kick
 	return saved_setting("debug", "cannon knockback", fallback)

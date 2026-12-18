@@ -62,7 +62,7 @@ func bring_in() -> void:
 	ship.position = entry.spot + Vector3.UP * FLOAT_HEIGHT
 	ship.rotation.y = Sea.facing(entry.inward)
 	# Match the players' cannon knockback (the debug panel may change it).
-	var player_ship := get_tree().get_first_node_in_group("ships")
+	var player_ship := Sea.first(self, "ships")
 	if player_ship:
 		ship.recoil_kick = player_ship.recoil_kick
 	ship.sank.connect(_on_ship_sank.bind(ship))
@@ -90,7 +90,7 @@ func _on_ship_sank(sunk: Node3D) -> void:
 # A random spot of open water away from every ship, or null.
 func find_spot():
 	for attempt in TRIES:
-		var extent := Sea.spot_extent()
+		var extent := Sea.spot_extent(self)
 		var spot := Vector3(randf_range(-extent, extent), 0.0, randf_range(-extent, extent))
 		if Sea.has_room(self, spot, CLEARANCE) and Sea.is_away_from_ships(self, spot, min_distance_from_ships):
 			return spot

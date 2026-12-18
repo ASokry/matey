@@ -164,7 +164,17 @@ func _exit_tree() -> void:
 	apply_looks()
 	if stage >= 2:
 		give_back_wind()
-	Audio.stop_ambience("placeholder_rain", 0.0)
+	if not raining_elsewhere():
+		Audio.stop_ambience("placeholder_rain", 0.0)
+
+
+# True if a storm in another sea (game_mode.gd's separate seas) is raining,
+# so the rain sound, which every sea shares, keeps going.
+func raining_elsewhere() -> bool:
+	for other in get_tree().get_nodes_in_group("storm"):
+		if other != self and other.stage >= 1:
+			return true
+	return false
 
 
 func _process(delta: float) -> void:
@@ -215,7 +225,7 @@ func set_stage(new_stage: int) -> void:
 	stage = new_stage
 	if stage >= 1 and before == 0:
 		Audio.play_ambience("placeholder_rain", -4.0)
-	elif stage == 0 and before >= 1:
+	elif stage == 0 and before >= 1 and not raining_elsewhere():
 		Audio.stop_ambience("placeholder_rain")
 	if stage >= 2 and before < 2:
 		take_wind()
@@ -405,7 +415,7 @@ func update_rain_and_gusts() -> void:
 
 # The middle of all the ships at sea level, or the middle of the sea if none.
 func ships_middle() -> Vector3:
-	var ships := get_tree().get_nodes_in_group("ships")
+	var ships := Sea.nodes(self, "ships")
 	if ships.is_empty():
 		return Vector3.ZERO
 	var middle := Vector3.ZERO
@@ -422,7 +432,7 @@ func ships_middle() -> Vector3:
 
 # Takes over the wind (if it's on), making it stronger and gustier.
 func take_wind() -> void:
-	var found := get_tree().get_first_node_in_group("wind")  # wind.gd
+	var found := Sea.first(self, "wind")  # wind.gd
 	if found == null or not found.enabled:
 		return  # the wind is off: leave it alone
 	wind = found
@@ -451,7 +461,7 @@ func give_back_wind() -> void:
 
 # One bolt: usually into the sea near a ship, now and then onto a ship.
 func strike() -> void:
-	var ships := get_tree().get_nodes_in_group("ships").filter(
+	var ships := Sea.nodes(self, "ships").filter(
 		func(ship): return ship.visible and not ship.sinking and not ship.thrown)
 	var victim: Node3D = null
 	var point: Vector3

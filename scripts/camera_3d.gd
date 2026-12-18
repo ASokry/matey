@@ -38,7 +38,7 @@ var placed := false
 
 # On the physics tick, like the ships, so they don't jitter on screen.
 func _physics_process(delta: float) -> void:
-	var ships := get_tree().get_nodes_in_group("ships")
+	var ships := Sea.nodes(self, "ships")
 	var players := GameMode.player_count()
 	if players > 0:
 		ships = ships.filter(is_in_the_fight)

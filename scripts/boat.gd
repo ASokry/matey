@@ -352,8 +352,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if wind == null:
 		# The Wind node may start up after the ships, so look for it here.
-		wind = get_tree().get_first_node_in_group("wind")
-	var pools := get_tree().get_nodes_in_group("whirlpools")
+		wind = Sea.first(self, "wind")
+	var pools := Sea.nodes(self, "whirlpools")
 	var moved := sail(delta, pools)
 	feel_whirlpool_middle(delta, pools)
 	fire_cannons(delta)
@@ -585,7 +585,7 @@ func is_deep_water(point: Vector3) -> bool:
 # The ship this one would overlap at `pos`, turned to `ship_basis`, or null.
 # Sinking ships don't count, so others can sail over them.
 func ship_in_the_way(pos: Vector3, ship_basis: Basis) -> Node3D:
-	for other in get_tree().get_nodes_in_group("ships"):
+	for other in Sea.nodes(self, "ships"):
 		if other == self or other.sinking:
 			continue
 		var touch := closest_hull_points(pos, ship_basis, other.global_position, other.global_basis)
