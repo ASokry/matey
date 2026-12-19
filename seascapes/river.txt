@@ -12,6 +12,10 @@
 
 sea size 180
 
+# Passages to other seascapes
+passage north begin    0
+passage south cove     -12
+
 land
      -40    600
      -40    100

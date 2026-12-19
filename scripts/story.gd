@@ -12,6 +12,13 @@ extends CanvasLayer
 ##   Each story is a .txt file in stories/, named after the file
 ##   (stories/normal.txt is "normal"). Pick one in the panel's "Story" list.
 ##
+## PARTS
+##   A story can go from seascape to seascape. "in river" on a line of its
+##   own starts the part played in the river: a battle there (sailed into
+##   through a passage, or set there) plays from the line after it, up to
+##   the next part. Elsewhere it plays from the top up to the first part.
+##   "repeat" goes back to the start of the part.
+##
 ## WRITING A STORY
 ##   Plain English, one thing per line; case and full stops don't matter.
 ##   Anything after a # is a note and is skipped.
@@ -26,20 +33,29 @@ extends CanvasLayer
 ##     say Beware the kraken! show a message for a few seconds
 ##     repeat                 start again from the top
 ##     seascape coast         set the story in a seascape (seascapes/coast.txt)
+##     in river               the part played in the river (see PARTS)
 ##
 ##   A number is seconds, except for a slider, where it's the slider's value
 ##   (wind speed is a percentage: "wind speed 150").
 ##   Switches: split screen, wind, bottles, bottle beacon, kraken,
-##   whirlpool, storm, french ship, royal fleet (also "french fleet").
+##   whirlpool, storm, french ship, royal fleet (also "french fleet"),
+##   high scorers (also "famous captains"; high_scorers.gd), player respawn
+##   (also "respawn").
 ##   Sliders: wind speed, cannon knockback, bottle time, max bottles,
 ##   storm severity (1-4). Most have other names too (see SETTINGS).
+##   "summon tentacles 3" brings 3 kraken tentacles up at once, right away
+##   (1-8; kraken.gd), and switches the kraken on.
+##   "summon admirals 2" brings in 2 admirals from the high ranks table,
+##   each with an escort (high_scorers.gd); "friendly captains on" makes the
+##   high scorers sail beside the players instead of hunting them.
 ##   Off words: off, stop, end, disable, remove, hide, calm, clear, leave.
 ##   Anything else switches on.
 ##   A line it doesn't understand is skipped with a warning in Godot's Output.
 ##
 ## SEASCAPES
 ##   A "seascape" line sets the whole story in that sea, wherever the line is
-##   (put it at the top). While the story is on, it beats the debug panel's
+##   (put it at the top). Sailing through a passage to another sea (seascape.gd)
+##   takes the story along: it plays from the top there. While the story is on, it beats the debug panel's
 ##   Seascape pick. Starting a story set somewhere else starts a new battle
 ##   there, and the story plays from the top. A story without one is played
 ##   in whatever sea the battle has.
@@ -67,8 +83,9 @@ const OFF_WORDS := ["off", "stop", "stops", "end", "ends", "disable", "remove",
 const SAY_WORDS := ["say", "show message", "message", "tell"]
 const WAIT_WORDS := ["wait", "pause"]
 const SEASCAPE_WORDS := ["seascape", "set in"]
-# Where the stories are, for finding a story's seascape before the battle
-# is built (Seascape reads it; see story_seascape).
+# Words that start a seascape's part: "in river".
+const PART_WORDS := ["in", "at"]
+# The stories folder for the static story_seascape(), which can't read the export.
 const DEFAULT_FOLDER := "res://stories"
 
 # Everything a story can change: its names, the debug panel handler it calls
@@ -85,12 +102,18 @@ const SETTINGS := [
 	{"names": ["storm"], "handler": "_on_storm_toggled"},
 	{"names": ["french ship", "french", "pirate ship", "pirates", "pirate"], "handler": "_on_french_toggled"},
 	{"names": ["royal fleet", "royal battle fleet", "french fleet", "battle fleet", "fleet", "king louis", "louis"], "handler": "_on_royal_fleet_toggled"},
+	{"names": ["high scorers", "high scorer", "high ranks", "high rank", "famous captains", "famous captain", "captains"], "handler": "_on_high_scorers_toggled"},
+	{"names": ["friendly captains", "friendly high scorers", "friendly admirals", "friendly"], "handler": "_on_friendly_captains_toggled"},
+	{"names": ["player respawn", "respawn", "respawning", "sail again"], "handler": "_on_respawn_toggled"},
 	# Sliders
 	{"names": ["wind speed", "wind strength"], "handler": "_on_speed_changed", "slider": [0.0, 200.0], "scale": 0.01},
 	{"names": ["cannon knockback", "knockback", "recoil"], "handler": "_on_knockback_changed", "slider": [0.0, 10.0]},
 	{"names": ["bottle time"], "handler": "_on_bottle_time_changed", "slider": [1.0, 120.0]},
 	{"names": ["max bottles", "most bottles"], "handler": "_on_max_bottles_changed", "slider": [1.0, 10.0]},
 	{"names": ["storm severity", "severity"], "handler": "_on_severity_changed", "slider": [1.0, 4.0]},
+	# Actions: done once, like a slider without a slider ("summon tentacles 3").
+	{"names": ["summon tentacles", "summon tentacle", "summon"], "handler": "_on_summon_tentacles", "slider": [1.0, 8.0]},
+	{"names": ["summon admirals", "summon admiral"], "handler": "_on_summon_admirals", "slider": [1.0, 4.0]},
 ]
 
 var debug: Node = null
@@ -99,8 +122,9 @@ var debug: Node = null
 var run := 0
 var message: Label
 var message_tween: Tween = null
-# Finds the first number in a line; compiled once.
+# Compiled once: the first number in a line, and anything that isn't part of a word.
 var number_regex := RegEx.create_from_string("\\d+(\\.\\d+)?")
+var non_word_regex := RegEx.create_from_string("[^a-z0-9.]")
 
 
 func _ready() -> void:
@@ -112,19 +136,26 @@ func _ready() -> void:
 		# screen) has set itself up.
 		await get_tree().physics_frame
 		await get_tree().physics_frame
-		start()
+		start(true)
 
 
 # Plays the story from the top (stopping it first if it's already going).
-func start() -> void:
+# `at_battle_start`: called as the battle starts. A battle that sailed in
+# through a passage (seascape.gd) stays in its sea, whatever the story's.
+func start(at_battle_start := false) -> void:
 	GameMode.story = true
 	run += 1
-	debug = get_tree().get_first_node_in_group("debug")  # debug.gd
+	debug = Sea.first(self, "debug")  # debug.gd
 	if debug == null:
 		push_warning("Story: no debug panel in the scene, so the story can't change anything.")
 		return
 	var sea := story_seascape(GameMode.story_name)
-	if sea != "" and sea != Seascape.built_name:
+	var here := Seascape.of(self)
+	var built: String = here.built_name if here else ""
+	var sailed_in: bool = here != null and here.voyaged
+	if Sea.is_extra(self):
+		sea = ""  # an extra sea (game_mode.gd) is always where its player sailed
+	if sea != "" and sea != built and not (at_battle_start and sailed_in):
 		# Set somewhere else: a new battle there, which plays the story from
 		# the top (story mode stays on).
 		get_tree().reload_current_scene.call_deferred()
@@ -193,10 +224,12 @@ func read_story() -> Array:
 	return lines
 
 
-# Plays the lines in order. Stops when `run` no longer equals `this_run`.
+# Plays the lines in order, until `run` changes: this seascape's part (see
+# PARTS), or from the top if it has none, up to the next part.
 func play(lines: Array, this_run: int) -> void:
-	var index := 0
-	var waited := false  # since the top of the story (see "repeat")
+	var part_start := start_of_part(lines)
+	var index := part_start
+	var waited := false  # since the top of the part (see "repeat")
 	while index < lines.size():
 		var number: int = lines[index][0]
 		var line: String = lines[index][1]
@@ -207,8 +240,10 @@ func play(lines: Array, this_run: int) -> void:
 			if not waited:
 				push_warning("Story line %d: 'repeat' with no waiting would never end; stopping." % number)
 				return
-			index = 0
+			index = part_start
 			waited = false
+		elif part_sea(words) != "":
+			return  # the next seascape's part: it plays when the ships sail there
 		elif starts_with_any(words, SEASCAPE_WORDS):
 			pass  # read before the battle is built (story_seascape)
 		elif starts_with_any(words, SAY_WORDS):
@@ -220,6 +255,26 @@ func play(lines: Array, this_run: int) -> void:
 				return  # stopped (or started over) while waiting
 		elif not do_setting(words, amount, this_run):
 			push_warning("Story line %d: don't understand '%s'; skipped." % [number, line])
+
+
+# Where this sea's part of the story starts: just after its "in <seascape>"
+# line, else the top.
+func start_of_part(lines: Array) -> int:
+	var here := Seascape.of(self)
+	if here == null:
+		return 0
+	for i in lines.size():
+		if part_sea(words_of(lines[i][1])) == here.built_name:
+			return i + 1
+	return 0
+
+
+## The seascape a part line starts the part for ("in river" or "at river"),
+## or "" if `words` aren't one.
+func part_sea(words: PackedStringArray) -> String:
+	if words.size() == 2 and words[0] in PART_WORDS and words[1] in Seascape.seascape_names():
+		return words[1]
+	return ""
 
 
 # True for a line that just waits: "20", "20 seconds" or "wait 20".
@@ -249,6 +304,7 @@ func do_setting(words: PackedStringArray, amount, this_run: int) -> bool:
 	for word in words:
 		if word in OFF_WORDS:
 			on = false
+			break
 	debug.call(handler, on)
 	if amount != null:
 		# "storm on for 30": switch it back the other way after that long,
@@ -258,10 +314,12 @@ func do_setting(words: PackedStringArray, amount, this_run: int) -> bool:
 	return true
 
 
-# The setting whose name appears in `words`. The longest name wins, so
-# "wind speed 150" is the slider, not the wind switch.
+# The setting whose name appears in `words` (numbers left out). The longest
+# name wins, so "wind speed 150" is the slider, not the wind switch, and
+# "summon 3 tentacles" summons rather than switching the kraken on.
 func find_setting(words: PackedStringArray) -> Dictionary:
-	var line := " " + " ".join(words) + " "
+	var named := Array(words).filter(func(word): return not word.is_valid_float())
+	var line := " " + " ".join(named) + " "
 	var best := {}
 	var best_length := 0
 	for setting in SETTINGS:
@@ -275,9 +333,7 @@ func find_setting(words: PackedStringArray) -> Dictionary:
 # The line in lower case, split into words, punctuation dropped
 # ("Turn ON the storm!" -> ["turn", "on", "the", "storm"]).
 func words_of(line: String) -> PackedStringArray:
-	var clean := ""
-	for character in line.to_lower():
-		clean += character if (character >= "a" and character <= "z") or (character >= "0" and character <= "9") or character == "." else " "
+	var clean := non_word_regex.sub(line.to_lower(), " ", true)
 	# Full stops only count inside numbers ("2.5"), not at the end of a word.
 	var words := PackedStringArray()
 	for word in clean.split(" ", false):

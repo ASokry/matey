@@ -1,14 +1,14 @@
 extends Node3D
 ## A waterspout: a spinning funnel of spray reaching up into the storm clouds.
 ## It fades in, wanders toward the ships, and dies away after "Life" seconds.
-## A ship that comes within "Catch Radius" is lifted, spun round, thrown
-## "Throw Distance" across the sea (no steering or firing meanwhile: boat.gd's
-## `thrown`) and lands in open water taking "Damage" hits. If there's no clear
-## landing spot it comes back down where it was caught.
+## A ship within "Catch Radius" is lifted, spun round and thrown "Throw
+## Distance" across the sea (no steering or firing meanwhile: boat.gd's
+## `thrown`), landing in open water with "Damage" hits. With no clear landing
+## spot it comes back down where it was caught.
 ##
 ## HOW TO USE
-##   storm.gd makes these at severity 4. To try one on its own, add a Node3D
-##   with this script to the main scene and set "Water".
+##   storm.gd makes these at stage 4. To try one alone, add a Node3D with
+##   this script to the main scene and set "Water".
 
 ## The WaterVolume node: for the splash when a thrown ship lands.
 @export var water: Area3D
@@ -75,7 +75,7 @@ func _physics_process(delta: float) -> void:
 		catch_ships()
 
 
-# Shrinks, fades and frees itself. The storm calls this too when it calms.
+# Shrinks, fades and frees itself. storm.gd calls this too when it calms.
 func die_away() -> void:
 	if dying:
 		return
@@ -87,7 +87,7 @@ func die_away() -> void:
 	tween.chain().tween_callback(queue_free)
 
 
-# Sets how see-through the funnel is (tweened in and out).
+# Tweened to fade the funnel in and out.
 func set_opacity(opacity: float) -> void:
 	funnel_material.set_shader_parameter("opacity", opacity)
 
@@ -111,9 +111,9 @@ func wander(delta: float) -> void:
 # Somewhere near a random ship (so it's a danger), or anywhere at sea.
 func pick_target() -> void:
 	target_timer = NEW_TARGET_TIME
-	var ships := get_tree().get_nodes_in_group("ships")
+	var ships := Sea.nodes(self, "ships")
+	var extent := Sea.spot_extent(self)  # stays inside the walls
 	var spot: Vector3
-	var extent := Sea.spot_extent()  # stays inside the walls
 	if not ships.is_empty() and randf() < 0.7:
 		spot = ships.pick_random().global_position + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4))
 	else:
@@ -131,7 +131,7 @@ func pick_target() -> void:
 # Throws any ship close enough to the middle, unless it threw that ship
 # only a moment ago.
 func catch_ships() -> void:
-	for ship: Node3D in get_tree().get_nodes_in_group("ships"):
+	for ship: Node3D in Sea.nodes(self, "ships"):
 		if ship.sinking or ship.thrown or not ship.visible:
 			continue
 		if last_thrown.has(ship) and age - last_thrown[ship] < catch_again_after:
@@ -205,11 +205,12 @@ func land(ship: Node3D, landing: Vector3) -> void:
 # others; failing that, back where it was caught.
 func landing_spot(ship: Node3D, middle: Vector3) -> Vector3:
 	var float_height: float = ship.float_height
+	var extent := Sea.spot_extent(self)
 	for attempt in LANDING_TRIES:
 		var angle := randf() * TAU
 		var distance := randf_range(throw_distance_min, throw_distance_max)
 		var spot := middle + Vector3(sin(angle), 0.0, cos(angle)) * distance
-		if absf(spot.x) > Sea.spot_extent() or absf(spot.z) > Sea.spot_extent():
+		if absf(spot.x) > extent or absf(spot.z) > extent:
 			continue
 		spot.y = float_height
 		if Sea.has_room(self, spot, LANDING_CLEARANCE) and Sea.is_away_from_ships(self, spot, LANDING_FROM_SHIPS) \

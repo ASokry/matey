@@ -16,6 +16,10 @@
 
 sea size 180
 
+# Passages to other seascapes
+passage west  begin    0
+passage south islands  0
+
 # The coast, left wall to right wall along the shore, then back round
 # behind the top wall.
 land

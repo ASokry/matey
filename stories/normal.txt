@@ -25,10 +25,12 @@
 # A number means seconds, except when setting a slider.
 #
 # Switches: split screen, wind, bottles, bottle beacon, kraken,
-#           whirlpool, storm, french ship, royal fleet (or french fleet)
+#           whirlpool, storm, french ship, royal fleet (or french fleet),
+#           high scorers (or famous captains), player respawn (or respawn)
 # Sliders:  wind speed (percent, 100 = normal), cannon knockback,
 #           bottle time (seconds), max bottles,
 #           storm severity (1 to 4)
+# Summon:   summon tentacles 3   (1 to 8 kraken tentacles up right away)
 #
 # Made with the Story Maker (tools/story_maker.tscn).
 
@@ -64,6 +66,9 @@ french ship on
 say The storm passes.
 storm off
 20
+
+high scorers on
+90
 
 royal fleet on
 120

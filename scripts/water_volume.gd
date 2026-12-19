@@ -37,8 +37,7 @@ var next_slot := 0  # the slot the next ring goes into
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	impacts.resize(MAX_IMPACTS)
-	for i in MAX_IMPACTS:
-		impacts[i] = Vector4(0.0, 0.0, FINISHED_AGE, 0.0)  # empty slot
+	impacts.fill(Vector4(0.0, 0.0, FINISHED_AGE, 0.0))  # all slots empty
 
 
 # Ages every ring, then sends the whole list to the shader.
@@ -50,8 +49,7 @@ func _process(delta: float) -> void:
 	water_material.set_shader_parameter("impacts", impacts)
 
 
-# Something entered the water: if it's a physics object moving fast enough,
-# splash and start a ring where it went in.
+# A physics object entering fast enough splashes and starts a ring.
 func _on_body_entered(body: Node3D) -> void:
 	var falling := body as RigidBody3D
 	if falling == null:
@@ -65,7 +63,7 @@ func _on_body_entered(body: Node3D) -> void:
 	var strength := clampf(speed / 10.0, 0.4, 1.5)
 
 	var splash = splash_scene.instantiate()
-	get_tree().current_scene.add_child(splash)
+	Sea.scene_of(self).add_child(splash)
 	splash.global_position = where
 	Audio.play_sfx_3d("splash", where)
 	splash.setup(strength)

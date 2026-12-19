@@ -3,8 +3,9 @@ extends CanvasLayer
 ## Split screen: Player 1 on the left half, Player 2 on the right, each with a
 ## chase camera behind their ship (split_camera.gd).
 ##
-## Each half is a SubViewport onto the same 3D world, with its own camera
-## and its player's wind sock (turned to match that camera). The normal
+## Each half is a SubViewport onto the 3D world of the sea its player is
+## in (game_mode.gd's separate seas: usually the same one), with its own
+## camera and its player's wind sock (turned to match that camera). The normal
 ## camera and wind socks are switched off meanwhile and put back when split
 ## screen is switched off. Other UI (timers, debug panel, buttons) stays
 ## drawn over both halves.
@@ -26,14 +27,24 @@ const DIVIDER_COLOR := Color.BLACK
 const WindScript := preload("res://scripts/wind.gd")
 const SplitCamera := preload("res://scripts/split_camera.gd")
 
+# Screen layers that never move to a half (an extra sea has no others).
+const WHOLE_SCREEN := ["Restart", "Ranks", "HighScores", "Fullscreen", "Debug"]
+
 # What was switched off, to put back afterwards.
 var main_camera: Camera3D
 var wind: Node
 var wind_sock_layer: CanvasLayer
+# Each half's SubViewport and the wind sock in it: {player: ...}.
+var views := {}
+var socks := {}
 
 
 ## Switches split screen on or off in the running game.
 static func set_on(tree: SceneTree, on: bool) -> void:
+	var seas_apart := tree.get_nodes_in_group(Sea.EXTRA_SEAS).any(
+		func(holder: Node) -> bool: return not holder.is_queued_for_deletion())
+	if not on and seas_apart:
+		return  # each player needs their half while they're in different seas
 	remembered = on
 	var existing := tree.get_first_node_in_group("split_screen") as SplitScreen
 	if on and existing == null:
@@ -73,7 +84,7 @@ func hide_normal_view() -> void:
 	if main_camera:
 		main_camera.current = false
 		main_camera.process_mode = Node.PROCESS_MODE_DISABLED  # stop it following
-	wind = get_tree().get_first_node_in_group("wind")
+	wind = Sea.first(self, "wind")  # the main sea's
 	if wind and wind.show_socks:
 		# wind.gd keeps its socks on a CanvasLayer of its own.
 		for child in wind.get_children():
@@ -112,7 +123,8 @@ func make_half(player: int) -> SubViewportContainer:
 	container.size_flags_horizontal = Control.SIZE_EXPAND_FILL  # each takes half
 	container.mouse_filter = Control.MOUSE_FILTER_IGNORE  # clicks go to the game's buttons
 
-	# A SubViewport with no world of its own draws the main scene's 3D world.
+	# A SubViewport with no world of its own draws the main scene's 3D world
+	# (show_seas() points it at an extra sea's instead).
 	var view := SubViewport.new()
 	view.audio_listener_enable_3d = true   # lets this half "hear" 3D sounds
 	# Same smoothing as the main window, so the halves look the same.
@@ -125,7 +137,93 @@ func make_half(player: int) -> SubViewportContainer:
 	view.add_child(camera)
 	camera.current = true  # the camera for this half (each SubViewport has its own)
 
-	# The wind sock, drawn inside this half so it turns with this camera.
-	if is_instance_valid(wind):
-		view.add_child(WindScript.WindSock.new(wind, player, true))
+	views[player] = view
+	add_sock(player, wind)
 	return container
+
+
+# The wind sock for `player`'s half, drawn inside it so it turns with its
+# camera, showing the wind of the sea that half shows.
+func add_sock(player: int, sea_wind) -> void:
+	if is_instance_valid(socks.get(player)):
+		socks[player].queue_free()
+	socks.erase(player)
+	if is_instance_valid(sea_wind):
+		socks[player] = WindScript.WindSock.new(sea_wind, player, true)
+		views[player].add_child(socks[player])
+
+
+func _process(_delta: float) -> void:
+	show_seas()
+	show_sea_words()
+
+
+# An extra sea's own words on screen (its story's, its kraken timer,
+# banners) go in the half of a player in that sea, laid out to fit it. The
+# main sea's stay over the whole screen, as ever.
+func show_sea_words() -> void:
+	for holder: SubViewport in get_tree().get_nodes_in_group(Sea.EXTRA_SEAS):
+		if holder.get_child_count() == 0:
+			continue
+		var view: SubViewport = null
+		for player in views:
+			if GameMode.is_person(player) and GameMode.home_of(player) == holder:
+				view = views[player]
+				break
+		if view and holder.size != view.size:
+			holder.size = view.size  # the words lay themselves out in the holder's size
+		var target: Viewport = view if view else holder  # holder: drawn where nobody sees
+		for layer in sea_layers(holder.get_child(0)):
+			if layer.custom_viewport != target:
+				layer.custom_viewport = target
+
+
+# Gives each extra sea's words back to its own holder, before the halves
+# they're drawn in go (split screen off, or the main sea built again), or
+# before the sea itself closes.
+static func give_back_words(tree: SceneTree, only_holder: Node = null) -> void:
+	for holder in tree.get_nodes_in_group(Sea.EXTRA_SEAS):
+		if holder.get_child_count() == 0 or (only_holder and holder != only_holder):
+			continue
+		for layer in sea_layers(holder.get_child(0)):
+			if layer.custom_viewport != holder:
+				layer.custom_viewport = holder
+
+
+func _exit_tree() -> void:
+	give_back_words(get_tree())
+
+
+# A sea's own screen layers: the story's, the kraken timer's and banners'.
+# Not its debug panel (never shown in an extra sea) nor its wind socks
+# (each half has its own).
+static func sea_layers(top: Node) -> Array[CanvasLayer]:
+	var layers: Array[CanvasLayer] = []
+	for child in top.get_children():
+		if child is SplitScreen or String(child.name) in WHOLE_SCREEN:
+			continue
+		if child is CanvasLayer:
+			layers.append(child)
+		elif child.name != "Wind":
+			for grandchild in child.get_children():
+				if grandchild is CanvasLayer:
+					layers.append(grandchild)
+	return layers
+
+
+# Points each half at the sea its player is in, and at that sea's wind.
+func show_seas() -> void:
+	for player in views:
+		var view: SubViewport = views[player]
+		var holder := GameMode.home_of(player) as SubViewport
+		var world: World3D = holder.find_world_3d() if holder else null
+		if view.world_3d == world:
+			continue
+		view.world_3d = world  # null: the main scene's
+		for camera in view.get_children():
+			if camera is Camera3D:
+				camera.placed = false  # jump to the ship, not glide across the sea
+		var sea_wind: Node = wind
+		if holder and holder.get_child_count() > 0:
+			sea_wind = Sea.first(holder.get_child(0), "wind")
+		add_sock(player, sea_wind)

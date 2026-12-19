@@ -1,71 +1,84 @@
 extends Control
-## Seascape Maker: builds seascapes (seascapes/*.txt) on a map of the sea
-## seen from above, and edits the ones there are. Everything comes from the
-## game: the islands and rocks are outlined from their own models, land is
-## drawn the way land.gd builds it, and files are read with seascape.gd's
-## own reader. The file it writes is a normal seascape the game builds as is.
+## Seascape Maker: builds and edits seascapes (seascapes/*.txt) on a
+## top-down map. Islands and rocks are outlined from their real models, land
+## is drawn as land.gd builds it, and files are read with seascape.gd's own
+## reader, so what it writes is a normal seascape file.
 ##
 ## HOW TO USE
-##   Open tools/seascape_maker.tscn in the Godot editor and run it with Run
-##   Current Scene (Cmd+R on a Mac, F6 on Windows). Or from a terminal in the
-##   project folder:
+##   Run tools/seascape_maker.tscn in the editor (Run Current Scene), or:
 ##     /Applications/Godot.app/Contents/MacOS/Godot --path . res://tools/seascape_maker.tscn
-##   The debug menu's "Open the Seascape Maker" button opens it from a battle.
-##   Pick a tool on the left (Pick, Island, Rock A/B/C, Land), work on the
-##   map, then Save. "Save and play" also starts a battle in it;
-##   "Back to the game" starts one in the sea picked before.
-##   It writes into the project's seascapes/ folder, so it only works run
-##   from the project (exports leave tools/ out).
+##   The debug menu's "Open the Seascape Maker" button also opens it.
+##   Pick a tool (Pick, Island, Rock A/B/C, Land, Ship 1/2 start, Passage),
+##   edit the map, then Save. Each ship has one start: placing it again moves
+##   it, and deleting it puts the ship back at its usual spot (drawn faintly).
+##   A passage is a gap in a wall leading to another seascape: it sticks to
+##   the nearest wall, and the Picked panel sets where it leads and its width.
+##   "Save and play" starts a battle in it; "Back to the game" starts one in
+##   the sea picked before.
+##   It writes to seascapes/, so run it from the project, not an export.
 ##
-## KEYS (with the map clicked)
-##   Q / E turn the picked piece, [ / ] shrink and grow it, Delete removes it
-##   (or the picked land point). Enter finishes a land, Esc stops what's
-##   going on. Cmd+Z (Ctrl+Z) undoes.
+## KEYS (with the map focused)
+##   Q / E turn the picked piece, [ / ] resize it, Delete removes it (or the
+##   picked land point). Enter finishes land, Esc cancels. Cmd/Ctrl+Z undoes.
 
 const MapScript := preload("res://tools/seascape_map.gd")
 const LandScript := preload("res://scripts/land.gd")
 const FOLDER := "res://seascapes"
 const MAIN_SCENE := "res://scenes/main.tscn"
-# Written under the notes at the top of a file, and skipped when it's opened.
+# Written under the top notes; skipped when the file is opened.
 const MADE_WITH := "Made with the Seascape Maker (tools/seascape_maker.tscn)."
 const TITLE := "SEASCAPE: "
 
-## The kinds of island and rock (seascape.gd's PIECES), in the order they're written.
+## Island and rock kinds (seascape.gd's PIECES), in the order they're written.
 const PIECE_KINDS := ["island", "rock a", "rock b", "rock c"]
-## Where the two ships start (main.tscn), and the room to keep clear round
-## each, from the edge of anything nearby.
-const SHIP_STARTS := [Vector2(-4, 0), Vector2(0, 0)]
+## The ships' start kinds (seascape.gd), where each starts without one
+## (main.tscn), and the gap to keep between a start and any piece's edge.
+const START_KINDS := Seascape.START_KINDS
+const DEFAULT_STARTS := {"start 1": Vector2(-4, 0), "start 2": Vector2(0, 0)}
 const START_CLEARANCE := 4.0
+## Passages (seascape.gd): the turn each side's passage is drawn at, so its
+## outline points into the sea, and how deep the drawn gap is.
+const PASSAGE := "passage"
+const PASSAGE_TURNS := {"north": 0.0, "east": 90.0, "south": 180.0, "west": -90.0}
+const PASSAGE_DEPTH := 4.0
+const WIDTH_STEP := 2.0  # passage width per [ or ]
+## A ship from above, bow up (-z), for drawing and picking a start.
+const SHIP_OUTLINE := [Vector2(0, -1.8), Vector2(0.6, -0.8), Vector2(0.6, 1.5),
+	Vector2(-0.6, 1.5), Vector2(-0.6, -0.8)]
 const TURN_STEP := 15.0  # degrees, for Q and E
 const SIZE_STEP := 0.1  # for [ and ]
 const MIN_PIECE_SIZE := 0.3
 const MAX_PIECE_SIZE := 4.0
 const COPY_OFFSET := Vector2(8, 8)  # where Copy puts the copy
 const MAX_UNDO := 100
+const ROCK_HINT := "Click the map to place rocks. Right-click or Esc goes back to Pick."
 const HINTS := {
-	"select": "Click an island, rock or land to pick it, and drag to move it. Q and E turn it, [ and ] size it, and Delete removes it.\nOn picked land, drag its points, double-click its edge to add a point, and right-click a point to remove it.\nDrag empty sea or right-drag to look around, and use the wheel to zoom. Hold Shift for fine steps.",
+	"select": "Click an island, rock, land or ship start to pick it, and drag to move it. Q and E turn it, [ and ] size it, and Delete removes it.\nOn picked land, drag its points, double-click its edge to add a point, and right-click a point to remove it.\nDrag empty sea or right-drag to look around, and use the wheel to zoom. Hold Shift for fine steps.",
 	"island": "Click the map to place islands. Right-click or Esc goes back to Pick.",
-	"rock a": "Click the map to place rocks. Right-click or Esc goes back to Pick.",
-	"rock b": "Click the map to place rocks. Right-click or Esc goes back to Pick.",
-	"rock c": "Click the map to place rocks. Right-click or Esc goes back to Pick.",
+	"rock a": ROCK_HINT,
+	"rock b": ROCK_HINT,
+	"rock c": ROCK_HINT,
+	"start 1": "Click the map to put Player 1's ship there. Q and E turn it; it faces up at first.",
+	"start 2": "Click the map to put Player 2's ship there. Q and E turn it; it faces up at first.",
+	"passage": "Click by a wall to put a passage to another seascape there. It sticks to the nearest wall. Pick where it leads and its width under Picked; [ and ] change the width.",
 	"land": "Click round the shore, either way round. To finish, click the first point or press Enter. Right-click or Backspace takes off the last point, and Esc gives up.\nFor a coastline, take points out past the walls so the land runs off the edge of the sea (zoom out).",
 }
 
-# The seascape being made, in seascape.gd's read_seascape form: islands and
-# rocks are {kind, x, z, turn, size}, land is {kind: "land", shore}.
+# The seascape, in seascape.gd's read_seascape form: islands and rocks are
+# {kind, x, z, turn, size}, land is {kind: "land", shore}.
 var sea_size: float = Sea.DEFAULT_SIZE
 var pieces: Array = []
 var selected := -1  # the picked piece's index, or -1
 var selected_point := -1  # the picked point of picked land, or -1
 var tool := "select"  # "select", a PIECE_KINDS kind, or "land"
 var new_shore := PackedVector2Array()  # the land being drawn
-var outlines := {}  # kind -> its outline seen from above, at size 1, turn 0
+var outlines := {}  # kind -> top-down outline at size 1, turn 0
 var undo_stack: Array = []
-var opened_name := ""
-var changed := false
-var picked_seascape := 0  # the Open list's pick
-var on_confirm := Callable()
-var updating := false  # filling in the Picked fields, so don't treat it as an edit
+var opened_name := ""  # the seascape opened from seascapes/, or "" for a new one
+var changed := false  # anything not saved yet
+var picked_seascape := 0  # the Open list's pick, restored if a switch is cancelled
+var on_confirm := Callable()  # run when the confirm dialog's OK is pressed
+var updating := false  # true while code fills the fields, so it isn't an edit
 
 var map: Control
 var seascape_picker: OptionButton
@@ -79,6 +92,9 @@ var x_box: SpinBox
 var z_box: SpinBox
 var turn_box: SpinBox
 var piece_size_box: SpinBox
+var passage_row: Control  # "Leads to" and width, shown for a passage
+var passage_to: OptionButton
+var passage_width: SpinBox
 var picked_buttons: HBoxContainer
 var checks: Label
 var status: Label
@@ -120,6 +136,7 @@ func open_seascape(sea_name: String) -> void:
 	pieces = []
 	for piece: Dictionary in plan["pieces"]:
 		pieces.append(piece.duplicate(true))
+	sync_passages()
 	notes_edit.text = read_notes(path)
 	undo_stack.clear()
 	after_load()
@@ -127,7 +144,7 @@ func open_seascape(sea_name: String) -> void:
 	set_status("Opened %s. Notes among the pieces aren't kept when it's saved; the notes at the top are." % path)
 
 
-# The notes at the top of the file, before the first line that isn't one.
+# The comment lines at the top of the file, minus the title and MADE_WITH.
 func read_notes(path: String) -> String:
 	var notes := PackedStringArray()
 	var file := FileAccess.open(path, FileAccess.READ)
@@ -152,11 +169,8 @@ func after_load() -> void:
 	selected = -1
 	selected_point = -1
 	new_shore = PackedVector2Array()
-	updating = true
-	size_box.value = sea_size
-	updating = false
-	if map.fitted or map.size.x > 0:
-		map.fit_view()
+	show_sea_size()
+	map.fit_view()  # does nothing until the map has a size
 	refresh()
 	changed = false
 
@@ -174,6 +188,20 @@ func seascape_text() -> String:
 	lines.append("# How to write one by hand: see begin.txt (islands and rocks) and coast.txt (land).")
 	lines.append("")
 	lines.append("sea size " + number_text(sea_size))
+	for kind: String in START_KINDS:
+		var start := start_index(kind)
+		if start >= 0:
+			var piece: Dictionary = pieces[start]
+			lines.append("%s %6s %6s %6s" % [kind, number_text(piece["x"]), number_text(piece["z"]),
+				number_text(piece["turn"])])
+	var wrote_passage := false
+	for piece: Dictionary in pieces:
+		if piece["kind"] == PASSAGE:
+			if not wrote_passage:
+				lines.append("")
+				wrote_passage = true
+			lines.append("passage %-5s %-10s %6s %6s" % [piece["side"], piece["to"],
+				number_text(piece["at"]), number_text(piece["width"])])
 	for piece: Dictionary in pieces:
 		if piece["kind"] == "land":
 			lines.append("")
@@ -223,8 +251,8 @@ func write_seascape(sea_name: String, then_play: bool) -> void:
 	refresh_seascape_picker()
 	set_status("Saved %s." % path_of(sea_name))
 	if then_play:
-		# A battle in this sea, for this run only (nothing saved): story mode
-		# off, since a story could set a different sea.
+		# A battle in this sea, for this run only (not saved). Story mode
+		# off, since a story could pick another sea.
 		GameMode.story = false
 		GameMode.seascape_name = sea_name
 		get_tree().change_scene_to_file(MAIN_SCENE)
@@ -267,7 +295,7 @@ func pick_point(index: int) -> void:
 
 
 ## The island or rock under `world`, else the land, else -1. Later pieces
-## sit on top, so they're tried first.
+## are on top, so they're tried first.
 func piece_at(world: Vector2) -> int:
 	for i in range(pieces.size() - 1, -1, -1):
 		if pieces[i]["kind"] != "land" and Geometry2D.is_point_in_polygon(world, outline_of(pieces[i])):
@@ -293,8 +321,8 @@ func point_near(world: Vector2, reach: float) -> int:
 	return best
 
 
-## Adds a point to the picked land's edge where `world` is (within
-## `reach`), picks it, and returns its index; -1 if no edge is that near.
+## Adds a point on the picked land's edge nearest `world` (within `reach`),
+## picks it and returns its index; -1 if no edge is that near.
 func insert_point_near(world: Vector2, reach: float) -> int:
 	if not is_land(selected):
 		return -1
@@ -312,7 +340,7 @@ func insert_point_near(world: Vector2, reach: float) -> int:
 	return -1
 
 
-# Where a piece is: an island or rock's middle, or a land's first point.
+# An island or rock's middle, or a land's first point.
 func piece_position(index: int) -> Vector2:
 	var piece: Dictionary = pieces[index]
 	if piece["kind"] == "land":
@@ -331,6 +359,8 @@ func move_selected_to(where: Vector2) -> void:
 		for i in shore.size():
 			shore[i] += shift
 		piece["shore"] = shore
+	elif piece["kind"] == PASSAGE:
+		snap_passage(piece, where)
 	else:
 		piece["x"] = where.x
 		piece["z"] = where.y
@@ -345,8 +375,7 @@ func move_point(where: Vector2) -> void:
 		edited()
 
 
-# A drag remembers the seascape first, so it can be undone in one go;
-# a click that didn't move anything forgets it again.
+# A drag is one undo step; a click that moved nothing drops it again.
 func start_drag() -> void:
 	remember()
 
@@ -358,7 +387,21 @@ func end_drag(moved: bool) -> void:
 
 func add_piece(kind: String, where: Vector2) -> void:
 	remember()
-	pieces.append({"kind": kind, "x": where.x, "z": where.y, "turn": 0.0, "size": 1.0})
+	var start := start_index(kind) if kind in START_KINDS else -1
+	if start >= 0:  # one start per ship: move it
+		pieces[start]["x"] = where.x
+		pieces[start]["z"] = where.y
+		selected = start
+		selected_point = -1
+		edited()
+		return
+	if kind == PASSAGE:
+		var passage := {"kind": PASSAGE, "side": "north", "to": default_passage_target(),
+			"at": 0.0, "width": Seascape.PASSAGE_WIDTH}
+		snap_passage(passage, where)
+		pieces.append(passage)
+	else:
+		pieces.append({"kind": kind, "x": where.x, "z": where.y, "turn": 0.0, "size": 1.0})
 	selected = pieces.size() - 1
 	selected_point = -1
 	edited()
@@ -373,7 +416,7 @@ func add_shore_point(where: Vector2, reach: float) -> void:
 	map.queue_redraw()
 
 
-## Turns the land being drawn into a piece (if it has 3 points or more).
+## Turns the land being drawn into a piece, or drops it if under 3 points.
 func finish_land() -> void:
 	if new_shore.size() >= 3:
 		remember()
@@ -389,7 +432,7 @@ func finish_land() -> void:
 	map.queue_redraw()
 
 
-# Right-click: drawing land, takes off its last point; with an island or
+# Right-click: with Land, removes the last point drawn; with an island or
 # rock tool, goes back to Pick; with Pick, removes the land point clicked.
 func right_click(world: Vector2, reach: float) -> void:
 	if tool == "land":
@@ -429,6 +472,9 @@ func delete_picked() -> void:
 func copy_picked() -> void:
 	if selected < 0:
 		return
+	if is_start(selected):
+		set_status("Each ship has just one start: drag it, or click with its tool, to move it.", true)
+		return
 	remember()
 	var copy: Dictionary = pieces[selected].duplicate(true)
 	if copy["kind"] == "land":
@@ -436,6 +482,8 @@ func copy_picked() -> void:
 		for i in shore.size():
 			shore[i] += COPY_OFFSET
 		copy["shore"] = shore
+	elif copy["kind"] == PASSAGE:
+		snap_passage(copy, Vector2(copy["x"], copy["z"]) + COPY_OFFSET)
 	else:
 		copy["x"] += COPY_OFFSET.x
 		copy["z"] += COPY_OFFSET.y
@@ -446,20 +494,26 @@ func copy_picked() -> void:
 
 
 func turn_picked(degrees: float) -> void:
-	if selected >= 0 and not is_land(selected):
+	if selected >= 0 and not is_land(selected) and not is_passage(selected):
 		remember()
 		pieces[selected]["turn"] = wrapf(pieces[selected]["turn"] + degrees, -180.0, 180.0)
 		edited()
 
 
 func size_picked(by: float) -> void:
-	if selected >= 0 and not is_land(selected):
+	if is_passage(selected):
+		remember()
+		var passage: Dictionary = pieces[selected]
+		passage["width"] = clampf(passage["width"] + signf(by) * WIDTH_STEP, Seascape.MIN_PASSAGE_WIDTH, sea_size)
+		snap_passage(passage, Vector2(passage["x"], passage["z"]))
+		edited()
+	elif selected >= 0 and not is_land(selected) and not is_start(selected):
 		remember()
 		pieces[selected]["size"] = clampf(pieces[selected]["size"] + by, MIN_PIECE_SIZE, MAX_PIECE_SIZE)
 		edited()
 
 
-# Saves the seascape as it is, for Undo.
+# Pushes a copy of the seascape onto the undo stack.
 func remember() -> void:
 	var copy: Array = []
 	for piece: Dictionary in pieces:
@@ -482,18 +536,25 @@ func undo() -> void:
 	pieces = last["pieces"]
 	selected = -1
 	selected_point = -1
-	updating = true
-	size_box.value = sea_size
-	updating = false
+	show_sea_size()
 	edited()
 
 
-# After any change: redraw, refill the side panel, recheck.
+# Puts sea_size in its box without counting it as an edit.
+func show_sea_size() -> void:
+	updating = true
+	size_box.value = sea_size
+	updating = false
+
+
+# After any change: marks it unsaved, then refresh().
 func edited() -> void:
 	changed = true
+	sync_passages()  # they stay on the walls when the sea is resized
 	refresh()
 
 
+# Refills the side panel and checks, and redraws the map.
 func refresh() -> void:
 	if selected >= pieces.size():
 		selected = -1
@@ -506,12 +567,77 @@ func is_land(index: int) -> bool:
 	return index >= 0 and index < pieces.size() and pieces[index]["kind"] == "land"
 
 
+func is_passage(index: int) -> bool:
+	return index >= 0 and index < pieces.size() and pieces[index]["kind"] == PASSAGE
+
+
+## Puts `passage` on the wall nearest `where`, centred as near `where` as
+## its width allows, and works out where it's drawn.
+func snap_passage(passage: Dictionary, where: Vector2) -> void:
+	if absf(where.y) >= absf(where.x):
+		passage["side"] = "north" if where.y < 0.0 else "south"
+		passage["at"] = where.x
+	else:
+		passage["side"] = "west" if where.x < 0.0 else "east"
+		passage["at"] = where.y
+	passage["at"] = roundf(passage["at"])
+	place_passage(passage)
+
+
+# Works out a passage's x, z and turn (where it's drawn and picked) from
+# its side and place along the wall, keeping its gap within the wall.
+func place_passage(passage: Dictionary) -> void:
+	var reach := maxf(sea_size / 2.0 - passage["width"] / 2.0, 0.0)
+	passage["at"] = clampf(passage["at"], -reach, reach)
+	var out: Vector3 = Seascape.SIDES[passage["side"]]
+	var spot: Vector3 = out * sea_size / 2.0 + Seascape.along_wall(out) * passage["at"]
+	passage["x"] = spot.x
+	passage["z"] = spot.z
+	passage["turn"] = PASSAGE_TURNS[passage["side"]]
+	passage["size"] = 1.0
+
+
+func sync_passages() -> void:
+	for piece: Dictionary in pieces:
+		if piece["kind"] == PASSAGE:
+			place_passage(piece)
+
+
+# Where a new passage leads at first: the first other seascape.
+func default_passage_target() -> String:
+	for sea in Seascape.seascape_names():
+		if sea != clean_name(name_edit.text):
+			return sea
+	return ""
+
+
+func is_start(index: int) -> bool:
+	return index >= 0 and index < pieces.size() and pieces[index]["kind"] in START_KINDS
+
+
+## The index of the `kind` start ("start 1" or "start 2"), or -1 if unplaced.
+func start_index(kind: String) -> int:
+	for i in pieces.size():
+		if pieces[i]["kind"] == kind:
+			return i
+	return -1
+
+
+## Where each ship starts: its placed start, else its usual spot.
+func ship_starts() -> Array[Vector2]:
+	var starts: Array[Vector2] = []
+	for kind: String in START_KINDS:
+		var start := start_index(kind)
+		starts.append(piece_position(start) if start >= 0 else DEFAULT_STARTS[kind])
+	return starts
+
+
 # =============================================================================
 # OUTLINES AND CHECKS
 # =============================================================================
 
-# Measures each island and rock from above: the outline round all of its
-# model's corners, at size 1 and turn 0.
+# Outlines each island and rock from above: the convex hull of its model's
+# vertices, at size 1 and turn 0.
 func measure_pieces() -> void:
 	for kind: String in PIECE_KINDS:
 		var scene: PackedScene = Seascape.PIECES[kind]
@@ -534,11 +660,21 @@ func measure_pieces() -> void:
 			outline.remove_at(outline.size() - 1)  # the hull repeats its first point
 		outlines[kind] = outline
 		piece.free()
+	for kind: String in START_KINDS:
+		outlines[kind] = PackedVector2Array(SHIP_OUTLINE)
 
 
 ## An island or rock's outline on the sea (x, z), turned and sized as the
 ## game builds it (seascape.gd's add_piece).
 func outline_of(piece: Dictionary) -> PackedVector2Array:
+	if piece["kind"] == PASSAGE:  # the gap, reaching into the sea
+		var half_width: float = piece["width"] / 2.0
+		var gap := PackedVector2Array([Vector2(-half_width, -1.0), Vector2(half_width, -1.0),
+			Vector2(half_width, PASSAGE_DEPTH), Vector2(-half_width, PASSAGE_DEPTH)])
+		var turned := PackedVector2Array()
+		for point in gap:
+			turned.append(Vector2(piece["x"], piece["z"]) + point.rotated(deg_to_rad(piece["turn"])))
+		return turned
 	var placed := PackedVector2Array()
 	var middle := Vector2(piece["x"], piece["z"])
 	var turn := deg_to_rad(piece["turn"])
@@ -547,32 +683,50 @@ func outline_of(piece: Dictionary) -> PackedVector2Array:
 	return placed
 
 
-# Things worth knowing before playing it.
+# Fills the Checks label with problems worth fixing before playing.
 func refresh_checks() -> void:
 	var found := PackedStringArray()
 	var half := sea_size / 2.0
 	var outside := 0
 	var on_start := 0
+	var starts := ship_starts()
+	for start: Vector2 in starts:
+		if absf(start.x) > half or absf(start.y) > half:
+			found.append("A ship's start is outside the walls.")
+	var names := Seascape.seascape_names()
 	for piece: Dictionary in pieces:
+		if piece["kind"] == PASSAGE:
+			if not piece["to"] in names:
+				found.append("A passage leads to '%s', which isn't a seascape." % piece["to"])
+			elif piece["to"] == clean_name(name_edit.text):
+				found.append("A passage leads to this same seascape.")
+			var out: Vector3 = Seascape.SIDES[piece["side"]]
+			var inside := Vector2(piece["x"], piece["z"]) - Vector2(out.x, out.z) * Seascape.ARRIVE_DEPTH
+			for other: Dictionary in pieces:
+				if other["kind"] == "land" and Geometry2D.is_point_in_polygon(inside, other["shore"]):
+					found.append("A passage to %s opens onto land, so ships can't reach it." % piece["to"])
+	for piece: Dictionary in pieces:
+		if piece["kind"] in START_KINDS or piece["kind"] == PASSAGE:
+			continue
 		if piece["kind"] == "land":
 			var shore: PackedVector2Array = piece["shore"]
 			if Geometry2D.triangulate_polygon(shore).is_empty():
 				found.append("A land's shore crosses itself (drawn in red), so it can't be built.")
-			for start: Vector2 in SHIP_STARTS:
+			for start: Vector2 in starts:
 				if Geometry2D.is_point_in_polygon(start, shore):
 					on_start += 1
 			continue
 		if absf(piece["x"]) > half or absf(piece["z"]) > half:
 			outside += 1
 		var outline := outline_of(piece)
-		for start: Vector2 in SHIP_STARTS:
+		for start: Vector2 in starts:
 			if distance_to_outline(start, outline) < START_CLEARANCE:
 				on_start += 1
 				break
 	if outside > 0:
 		found.append("%d island(s) or rock(s) outside the walls." % outside)
 	if on_start > 0:
-		found.append("Something is on or right by the ships' start (the circles in the middle).")
+		found.append("Something is on or right by a ship's start (the circles round the ships).")
 	checks.text = "\n".join(found) if not found.is_empty() else "No problems found."
 	checks.modulate = Color(1, 0.75, 0.4) if not found.is_empty() else Color(0.7, 1, 0.7)
 
@@ -599,7 +753,12 @@ func refresh_picked() -> void:
 	var land := is_land(selected)
 	var has_point := land and selected_point >= 0
 	x_box.get_parent().visible = has_piece and (not land or has_point)
-	turn_box.get_parent().visible = has_piece and not land
+	var passage := is_passage(selected)
+	turn_box.get_parent().visible = has_piece and not land and not passage
+	passage_row.visible = passage
+	var start := is_start(selected)
+	piece_size_box.visible = not start  # a ship's start has no size
+	piece_size_box.get_parent().get_child(piece_size_box.get_index() - 1).visible = not start
 	picked_buttons.visible = has_piece
 	if not has_piece:
 		picked_title.text = "Nothing picked"
@@ -612,7 +771,17 @@ func refresh_picked() -> void:
 			z_box.value = shore[selected_point].y
 	else:
 		var piece: Dictionary = pieces[selected]
-		picked_title.text = String(piece["kind"]).capitalize()
+		picked_title.text = "Player %s's ship start" % String(piece["kind"]).right(1) if start \
+			else String(piece["kind"]).capitalize()
+		if passage:
+			picked_title.text = "Passage in the %s wall" % piece["side"]
+			passage_to.clear()
+			for sea in Seascape.seascape_names():
+				passage_to.add_item(sea)
+				if sea == piece["to"]:
+					passage_to.select(passage_to.item_count - 1)
+			passage_width.max_value = sea_size
+			passage_width.value = piece["width"]
 		x_box.value = piece["x"]
 		z_box.value = piece["z"]
 		turn_box.value = piece["turn"]
@@ -629,12 +798,24 @@ func _on_field_changed(_value: float) -> void:
 			var shore: PackedVector2Array = pieces[selected]["shore"]
 			shore[selected_point] = Vector2(x_box.value, z_box.value)
 			pieces[selected]["shore"] = shore
+	elif is_passage(selected):
+		var passage: Dictionary = pieces[selected]
+		passage["width"] = passage_width.value
+		snap_passage(passage, Vector2(x_box.value, z_box.value))
 	else:
 		var piece: Dictionary = pieces[selected]
 		piece["x"] = x_box.value
 		piece["z"] = z_box.value
 		piece["turn"] = turn_box.value
 		piece["size"] = piece_size_box.value
+	edited()
+
+
+func _on_passage_to_picked(index: int) -> void:
+	if updating or not is_passage(selected):
+		return
+	remember()
+	pieces[selected]["to"] = passage_to.get_item_text(index)
 	edited()
 
 
@@ -679,9 +860,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key.keycode == KEY_Z and (key.ctrl_pressed or key.meta_pressed):
 		undo()
 	elif key.keycode == KEY_ESCAPE:
-		if tool == "land" and not new_shore.is_empty():
-			new_shore = PackedVector2Array()
-			map.queue_redraw()
+		new_shore = PackedVector2Array()  # drop any land being drawn
 		set_tool("select")
 		pick(-1)
 	elif key.keycode in [KEY_ENTER, KEY_KP_ENTER] and tool == "land":
@@ -793,7 +972,8 @@ func build_ui() -> void:
 	tool_grid.columns = 3
 	panel.add_child(tool_grid)
 	for entry in [["select", "Pick"], ["island", "Island"], ["land", "Land"],
-			["rock a", "Rock A"], ["rock b", "Rock B"], ["rock c", "Rock C"]]:
+			["rock a", "Rock A"], ["rock b", "Rock B"], ["rock c", "Rock C"],
+			["start 1", "Ship 1 start"], ["start 2", "Ship 2 start"], [PASSAGE, "Passage"]]:
 		var tool_button := Button.new()
 		tool_button.text = entry[1]
 		tool_button.toggle_mode = true
@@ -819,6 +999,18 @@ func build_ui() -> void:
 	panel.add_child(shape_row)
 	turn_box = number_field(shape_row, "turn", -180, 180, 5)
 	piece_size_box = number_field(shape_row, "size", MIN_PIECE_SIZE, MAX_PIECE_SIZE, 0.1)
+	var passage_box := HBoxContainer.new()
+	passage_row = passage_box
+	panel.add_child(passage_box)
+	var to_label := Label.new()
+	to_label.text = "leads to"
+	passage_box.add_child(to_label)
+	passage_to = OptionButton.new()
+	passage_to.focus_mode = Control.FOCUS_NONE
+	passage_to.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	passage_to.item_selected.connect(_on_passage_to_picked)
+	passage_box.add_child(passage_to)
+	passage_width = number_field(passage_box, "width", Seascape.MIN_PASSAGE_WIDTH, Seascape.MAX_SIZE, 1)
 	picked_buttons = HBoxContainer.new()
 	panel.add_child(picked_buttons)
 	button(picked_buttons, "Copy", copy_picked)

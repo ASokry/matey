@@ -21,7 +21,7 @@ func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
 		return
-	if not key.physical_keycode in EXIT_KEYS:
+	if key.physical_keycode not in EXIT_KEYS:
 		return
 	# This key just went down: are the others already held?
 	for code in EXIT_KEYS:

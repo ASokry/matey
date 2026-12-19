@@ -1,12 +1,9 @@
 extends "res://scripts/boat.gd"
-## A third ship sailed by the computer. It starts as a peaceful French ship
-## (tricolour flags and striped sails) that cruises about. After "Peace Time"
-## seconds it hoists the Jolly Roger: flags and sails go dark, a banner goes
-## up, and its (aggressive) captain stops being peaceful and hunts the nearest
-## enemy (see computer_captain.gd for how it picks and fights targets).
-##
-## Everything else is boat.gd. Its hit points and sail damage are set in
-## scenes/french_ship.tscn.
+## A computer-sailed ship that starts as a peaceful French ship (tricolour
+## flags, striped sails) cruising about. After "Peace Time" seconds it hoists
+## the Jolly Roger: flags and sails go dark, a banner goes up, and its
+## aggressive captain (computer_captain.gd) starts hunting the nearest enemy.
+## Everything else is boat.gd.
 ##
 ## HOW TO USE
 ##   Don't place it by hand: french_ship_spawner.gd brings it in and takes
@@ -15,8 +12,6 @@ extends "res://scripts/boat.gd"
 
 ## Sent the moment it hoists the Jolly Roger.
 signal hoisted
-
-const CAPTAIN := preload("res://scripts/computer_captain.gd")
 
 @export_group("French Ship")
 ## Seconds of peaceful cruising before it hoists the Jolly Roger.
@@ -59,7 +54,7 @@ func _ready() -> void:
 	paint_french_sails()
 	peace_left = peace_time
 	# The computer sails it: peaceful now, aggressive once it hoists.
-	captain = CAPTAIN.new()
+	captain = ComputerCaptain.new()
 	captain.personality = "aggressive"
 	captain.peaceful = true
 	add_child(captain)
@@ -90,11 +85,10 @@ func hoist_jolly_roger() -> void:
 # LOOKS
 # =============================================================================
 
-# Paints upright French stripes on both sails using a 3-pixel texture. The
-# sails' UVs only point at one spot of the model's colour sheet, so the
-# stripes are mapped by position instead (triplanar, in the sail's own space)
-# and stretched from its left edge to its right. Originals are kept in
-# sail_textures.
+# Paints upright stripes (one per french_flags colour) on both sails. The
+# sails' UVs only cover one spot of the model's colour sheet, so the stripes
+# are mapped by position instead (triplanar, in the sail's own space) from
+# its left edge to its right. Original textures are kept in sail_textures.
 func paint_french_sails() -> void:
 	var flag := Image.create(french_flags.size(), 1, false, Image.FORMAT_RGBA8)
 	for i in french_flags.size():
@@ -119,7 +113,7 @@ func paint_french_sails() -> void:
 
 
 # Fades the striped sails to black, swaps back the plain sailcloth while
-# they're dark (hiding the switch), then fades to the pirate colour.
+# dark (hiding the switch), then fades to the pirate colour.
 func strike_french_sails() -> void:
 	for material: StandardMaterial3D in sail_textures:
 		var tween := create_tween()

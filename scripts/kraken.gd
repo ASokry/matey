@@ -7,13 +7,19 @@ extends Node3D
 ##   the debug panel's Kraken switch turns it on.
 ##
 ## THE CYCLE
-##   A countdown of "First Wait", later "Next Wait", seconds (a green pie at
-##   the top of the screen), then a tentacle rises in open water near the
-##   ships (the pie turns red and shows its hit points). When the tentacle
-##   is gone the countdown restarts. Beating a tentacle switches the kraken
-##   off. Switched off, the countdown pauses and any tentacle sinks back.
-##   The ship that lands a tentacle's last blow gets red sails (turn_red()
-##   in boat.gd).
+##   A countdown ("First Wait", then "Next Wait"; a green pie at the top of
+##   the screen), then a tentacle rises in open water near the ships (the pie
+##   turns red and shows its hit points). When it's gone the countdown
+##   restarts. Switched off, the countdown pauses and any tentacle sinks back.
+##
+## WAVES
+##   A story can summon several tentacles at once (summon(), "summon
+##   tentacles 3"). The tentacles up together are a wave; the timer shows
+##   their hit points added up. Each ship that beats a tentacle gets red
+##   sails (boat.gd's turn_red()). Beating the last of a wave, with none of
+##   it escaping, beats the kraken: an instant promotion (ranks.gd) and the
+##   kraken switches off. Beating any other tentacle is worth a sinking's
+##   points. A lone tentacle is a wave of one.
 
 ## The WaterVolume node, for the tentacle's splashes.
 @export var water: Area3D
@@ -27,8 +33,10 @@ extends Node3D
 @export var enabled := false:
 	set(on):
 		enabled = on
-		if not on and tentacle != null and tentacle.state != "leaving":
-			tentacle.sink_back()
+		if not on:
+			for tentacle in tentacles:
+				if tentacle.state != "leaving":
+					tentacle.sink_back()
 
 @export_group("Where it appears")
 ## Minimum distance from the middle of the ships.
@@ -42,16 +50,23 @@ extends Node3D
 # Open water needed around a spot (see Sea.has_room), and spots to try.
 const CLEARANCE := 2.0
 const TRIES := 100
+# Tentacles of one wave come up at least this far apart; when the ring
+# round the ships is full, further out by WIDEN each time, up to WIDEN_TIMES.
+const TENTACLE_GAP := 3.0
+const WIDEN := 3.0
+const WIDEN_TIMES := 4
 
 # Seconds left, and what the countdown started from (for the pie).
 var time_left := 0.0
 var countdown_length := 0.0
-# The tentacle that's up right now, or null while counting down.
-var tentacle: Node3D = null
+# The tentacles up right now (the wave), empty while counting down.
+var tentacles: Array[Node3D] = []
+# True once a tentacle of this wave has gone back under unbeaten.
+var wave_escaped := false
 
 
 func _ready() -> void:
-	add_to_group("kraken")  # so the debug panel can find it
+	add_to_group("kraken")  # how the debug panel finds it
 	start_countdown(first_wait)
 	var layer := CanvasLayer.new()  # draws the timer over the 3D view
 	layer.add_child(KrakenTimer.new(self))
@@ -59,13 +74,13 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if not enabled:
-		return  # switched off: the countdown pauses
-	if tentacle != null:
-		return  # one is up: the countdown waits
+	if not enabled or not tentacles.is_empty():
+		return  # paused while off or while tentacles are up
 	time_left -= delta
 	if time_left <= 0.0:
-		send_tentacle()
+		summon(1)
+		if tentacles.is_empty():
+			start_countdown(5.0)  # nowhere free right now: try again shortly
 
 
 # Restarts the countdown (and the pie) from `seconds`.
@@ -74,34 +89,71 @@ func start_countdown(seconds: float) -> void:
 	time_left = seconds
 
 
-# The countdown reached zero: bring a tentacle up near the ships.
-func send_tentacle() -> void:
-	var spot = find_spot()
-	if spot == null:
-		start_countdown(5.0)  # nowhere free right now: try again shortly
+## Brings `count` tentacles up near the ships now, joining any already up,
+## and switches the kraken on (a story's "summon tentacles 3").
+func summon(count: int) -> void:
+	enabled = true
+	var risen := 0
+	for i in count:
+		var spot = null
+		for widen in WIDEN_TIMES + 1:
+			spot = find_spot(widen * WIDEN)
+			if spot != null:
+				break
+		if spot == null:
+			break  # no open water left round the ships
+		var tentacle: Node3D = tentacle_scene.instantiate()
+		tentacle.water = water
+		tentacle.position = spot
+		tentacle.rotation.y = randf() * TAU
+		get_parent().add_child(tentacle)
+		tentacle.gone.connect(_on_tentacle_gone.bind(tentacle))
+		tentacle.beaten.connect(_on_tentacle_beaten.bind(tentacle))
+		tentacles.append(tentacle)
+		risen += 1
+	if risen > 0:
+		Audio.play_sfx("kraken")
+
+
+## The nearest tentacle still up and unbeaten, or null (for ships that fight it).
+func nearest_tentacle(from: Vector3) -> Node3D:
+	var best: Node3D = null
+	for tentacle in tentacles:
+		if tentacle.hp > 0 and tentacle.state != "leaving" and (best == null \
+				or from.distance_to(tentacle.global_position) < from.distance_to(best.global_position)):
+			best = tentacle
+	return best
+
+
+# `slayer` beat `tentacle`: red sails, and a promotion if that beats the
+# whole wave, else a sinking's points.
+func _on_tentacle_beaten(slayer: Node3D, _tentacle: Node3D) -> void:
+	if is_instance_valid(slayer) and slayer.has_method("turn_red"):
+		slayer.turn_red()
+	if not wave_escaped and tentacles.all(func(other): return other.hp <= 0):
+		Ranks.promote(slayer)
+	else:
+		Ranks.award(slayer, "sink")
+
+
+# A tentacle is finished. Once the whole wave is, the next countdown starts,
+# and the kraken switches off if none of the wave escaped.
+func _on_tentacle_gone(tentacle: Node3D) -> void:
+	if tentacle.hp > 0:
+		wave_escaped = true
+	tentacles.erase(tentacle)
+	if not tentacles.is_empty():
 		return
-	tentacle = tentacle_scene.instantiate()
-	tentacle.water = water
-	tentacle.position = spot
-	tentacle.rotation.y = randf() * TAU
-	get_parent().add_child(tentacle)
-	tentacle.gone.connect(_on_tentacle_gone)
-	Audio.play_sfx("kraken")
-
-
-# The tentacle is finished: start the next countdown, and switch off if it
-# was beaten.
-func _on_tentacle_gone() -> void:
-	var beaten: bool = tentacle.hp <= 0
-	tentacle = null
 	start_countdown(next_wait)
-	if beaten:
+	if not wave_escaped:
 		enabled = false
+	wave_escaped = false
 
 
-# A random spot of open water near the middle of the ships, or null.
-func find_spot():
-	var ships := get_tree().get_nodes_in_group("ships")
+# A random spot of open water near the middle of the ships (`further` out
+# than usual), clear of the other tentacles, or null.
+func find_spot(further := 0.0):
+	var ships := Sea.nodes(self, "ships")
 	if ships.is_empty():
 		return null
 	var middle := Vector3.ZERO
@@ -110,18 +162,17 @@ func find_spot():
 	middle /= ships.size()
 	for attempt in TRIES:
 		var angle := randf() * TAU
-		var distance := randf_range(min_distance, max_distance)
+		var distance := randf_range(min_distance, max_distance) + further
 		var spot := Vector3(middle.x + sin(angle) * distance, 0.0, middle.z + cos(angle) * distance)
-		if Sea.has_room(self, spot, CLEARANCE) and Sea.is_away_from_ships(self, spot, min_distance_from_ships):
+		if Sea.has_room(self, spot, CLEARANCE) and Sea.is_away_from_ships(self, spot, min_distance_from_ships) \
+				and tentacles.all(func(other): return Vector2(other.position.x - spot.x, other.position.z - spot.z).length() >= TENTACLE_GAP):
 			return spot
 	return null
 
 
 # ---------------------------------------------------------------------------
-# The pie timer at the top centre, beside a lone wind sock (wind.gd), or
-# between two players' socks.
-# Green while counting down (shrinks clockwise), red with the tentacle's
-# hit points while one is up.
+# The pie timer at the top centre, beside the wind socks (wind.gd). Green
+# while counting down, red with the tentacles' hit points while they're up.
 # ---------------------------------------------------------------------------
 class KrakenTimer extends Control:
 	var kraken: Node
@@ -141,27 +192,38 @@ class KrakenTimer extends Control:
 		set_anchors_preset(Control.PRESET_FULL_RECT)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE  # clicks pass through
 
+	# Hidden (and not redrawn) while the kraken is off.
 	func _process(_delta: float) -> void:
-		queue_redraw()  # the countdown keeps moving
+		visible = kraken.enabled
+		if visible:
+			queue_redraw()
 
 	func _draw() -> void:
-		if not kraken.enabled:
-			return
-		# Top centre; shifted right to make room for a lone wind sock (two
-		# players' socks sit either side of it instead).
+		# Top centre; shifted right of a lone wind sock (two players' socks
+		# sit either side of it instead).
 		var center := Vector2(size.x / 2.0, CENTER_Y)
-		var wind := get_tree().get_first_node_in_group("wind")  # wind.gd
-		if wind and wind.enabled and wind.show_socks and GameMode.player_count() < 2:
+		var wind := Sea.first(self, "wind")  # wind.gd
+		# Beside the one sock in this view: one player, or an extra sea shown
+		# in its player's half (game_mode.gd).
+		if wind and wind.enabled and wind.show_socks \
+				and (GameMode.player_count() < 2 or Sea.is_extra(self)):
 			center.x += SPACING / 2.0
 		draw_circle(center, RADIUS, Color(0, 0, 0, 0.35))  # the empty circle
 
 		var fraction: float
 		var color: Color
 		var caption: String
-		if kraken.tentacle != null:
-			fraction = float(kraken.tentacle.hp) / kraken.tentacle.max_hp
+		if not kraken.tentacles.is_empty():
+			var hp := 0
+			var max_hp := 0
+			for tentacle in kraken.tentacles:  # a wave's hit points, added up
+				hp += tentacle.hp
+				max_hp += tentacle.max_hp
+			fraction = float(hp) / max_hp
 			color = RED
-			caption = "KRAKEN! %d/%d" % [kraken.tentacle.hp, kraken.tentacle.max_hp]
+			caption = "KRAKEN! %d/%d" % [hp, max_hp]
+			if kraken.tentacles.size() > 1:
+				caption = "KRAKEN x%d! %d/%d" % [kraken.tentacles.size(), hp, max_hp]
 		else:
 			fraction = clampf(kraken.time_left / kraken.countdown_length, 0.0, 1.0)
 			color = GREEN

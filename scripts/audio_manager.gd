@@ -81,7 +81,7 @@ func _ready() -> void:
 # ── Volume ───────────────────────────────────────────────────────────────────
 
 ## Sets a channel's volume from 0.0 (silent) to 1.0 (full). `bus_name` is
-## "Master", "Music", "Ambience" or "SFX". Handy for a future volume menu.
+## "Master", "Music", "Ambience" or "SFX".
 func set_volume(bus_name: String, amount: float) -> void:
 	var index := AudioServer.get_bus_index(bus_name)
 	if index == -1:
@@ -134,14 +134,13 @@ func stop_music(fade: float = FADE_TIME) -> void:
 ## Starts a looping ambient sound from audio/ambience/. `volume_db` is for
 ## balancing layers against each other: 0 = normal, -10 = quieter.
 func play_ambience(ambience_name: String, volume_db: float = 0.0, fade: float = FADE_TIME) -> void:
-	if ambience_players.has(ambience_name) and ambience_players[ambience_name].playing \
-			and not ambience_players[ambience_name].get_meta("stopping", false):
+	var player: AudioStreamPlayer = ambience_players.get(ambience_name)
+	if player and player.playing and not player.get_meta("stopping", false):
 		return  # already playing (one that is fading out doesn't count)
 	var stream := load_stream("ambience", ambience_name)
 	if stream == null:
 		return
 	set_loop(stream, true)
-	var player: AudioStreamPlayer = ambience_players.get(ambience_name)
 	if player == null:
 		player = AudioStreamPlayer.new()
 		player.bus = BUS_AMBIENCE
@@ -172,6 +171,7 @@ func play_sfx(sfx_name: String, volume_db: float = 0.0, pitch_variation: float =
 		return
 	var player := AudioStreamPlayer.new()
 	player.bus = BUS_SFX
+	add_child(player)
 	start_sfx(player, stream, volume_db, pitch_variation)
 
 
@@ -191,8 +191,6 @@ func play_sfx_3d(sfx_name: String, position: Vector3, volume_db: float = 0.0, pi
 
 # Shared setup for both play_sfx functions. The player frees itself when done.
 func start_sfx(player: Node, stream: AudioStream, volume_db: float, pitch_variation: float) -> void:
-	if player.get_parent() == null:
-		add_child(player)
 	player.stream = stream
 	player.volume_db = volume_db
 	player.pitch_scale = 1.0 + randf_range(-pitch_variation, pitch_variation)

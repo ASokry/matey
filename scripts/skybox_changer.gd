@@ -1,38 +1,29 @@
 extends WorldEnvironment
 ## Changes the skybox while the game runs, with a smooth cross-fade.
 ##
-## HOW TO SET IT UP (once)
-##   1. Select the WorldEnvironment node in main.tscn.
-##   2. Drag this script onto it (or Script > Load in the Inspector).
-##   3. In the Inspector, find "Skyboxes" and press "Add Key/Value Pair" once
-##      per sky: type its name (e.g. "sunset") as the key and drag the
-##      panorama image into the value. Then type the name of the one to
-##      show at the start into "Start Skybox".
-##      (If you leave it empty, the sky already in the scene is used.)
+## HOW TO SET IT UP
+##   On main.tscn's WorldEnvironment. In "Skyboxes", add one entry per sky:
+##   its name (e.g. "sunset") as the key, the panorama image as the value.
+##   Put the first one to show in "Start Skybox". With no skyboxes, the
+##   scene's own sky is used.
 ##
-## HOW TO CHANGE THE SKY
-##   Any script can find this node and call one of the functions below, e.g.
-##   from a script on another node in the main scene:
-##
+## HOW TO CHANGE THE SKY (from any script)
 ##       var sky := get_tree().get_first_node_in_group("skybox")
 ##       sky.show_skybox("sunset")       # go to the sky named "sunset"
 ##       sky.show_skybox("night", 5.0)   # ... fading over 5 seconds
-##       sky.show_skybox(1)              # a number still works: the 2nd one
+##       sky.show_skybox(1)              # by position: the 2nd one
 ##       sky.next_skybox()               # the next one (wraps around)
 ##       sky.random_skybox()             # a different one at random
 ##       sky.show_texture(my_image)      # any panorama image, loaded in code
 ##       sky.skybox_names()              # all the names, in order
 ##       sky.current_name                # the name showing now ("" if none)
 ##
-## Panorama images are the usual 2:1 "equirectangular" pictures, the same
-## kind you already use now.
+## Images are 2:1 "equirectangular" panoramas.
 
-## The panorama images you can switch between, by name: {"sunset": image, ...}.
-## Godot saves these in the scene sorted by name (A to Z), whatever order you
-## typed them in, so that A to Z order is also what next_skybox() goes through.
+## The panoramas to switch between, by name: {"sunset": image, ...}. The
+## scene saves them A to Z, which is the order next_skybox() goes through.
 @export var skyboxes: Dictionary[String, Texture2D] = {}
-## The name of the skybox to show at the start, e.g. "sunset". Leave it empty
-## to start with the first one in the list.
+## The skybox to show at the start, e.g. "sunset". Empty: the first one.
 @export var start_skybox := ""
 ## Seconds a change takes to fade, unless the call gives its own.
 @export var fade_time := 3.0
@@ -69,7 +60,6 @@ var sky_material: ShaderMaterial
 var current_name := ""  # the name of the skybox showing now ("" = none from the list)
 var current_texture: Texture2D
 var fade_tween: Tween
-var timer: Timer
 
 
 func _ready() -> void:
@@ -104,17 +94,11 @@ func _ready() -> void:
 	sky_material.set_shader_parameter("blend", 0.0)
 	apply_look()
 	if auto_change_seconds > 0.0 and skyboxes.size() > 1:
-		timer = Timer.new()
+		var timer := Timer.new()
 		timer.wait_time = auto_change_seconds
-		timer.timeout.connect(func(): next_skybox())
+		timer.timeout.connect(next_skybox)
 		add_child(timer)
 		timer.start()
-
-
-# Puts the scene's own sky back, so the next battle starts from it again.
-func _exit_tree() -> void:
-	if environment == null or sky_material == null:
-		return
 
 
 # Sends brightness and tint to the shader (also called by their setters, so
@@ -131,8 +115,7 @@ func skybox_names() -> Array:
 	return skyboxes.keys()
 
 
-## Fades to a skybox from the list. `skybox` is its name ("sunset"), or its
-## position in the list (0 = the first) if you'd rather use a number.
+## Fades to a skybox from the list, by name ("sunset") or position (0 = first).
 func show_skybox(skybox: Variant, fade: float = -1.0) -> void:
 	var skybox_name := ""
 	if skybox is int:
@@ -168,8 +151,8 @@ func random_skybox(fade: float = -1.0) -> void:
 	show_skybox(choices.pick_random(), fade)
 
 
-## Fades to any panorama image. `fade` is in seconds; leave it out to use
-## the Fade Time from the Inspector. Use 0 for an instant change.
+## Fades to any panorama image over `fade` seconds (default Fade Time; 0 =
+## instant).
 func show_texture(texture: Texture2D, fade: float = -1.0) -> void:
 	if sky_material == null or texture == null or texture == current_texture:
 		return
