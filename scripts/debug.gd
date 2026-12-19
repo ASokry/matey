@@ -175,23 +175,33 @@ func _on_players_changed() -> void:
 		refresh()
 
 
-# While open, keep the Kraken, French ship and Royal fleet switches in step:
-# each can switch itself off (a beaten tentacle, a sunk ship or fleet).
+# While open, keep the switches in step with what they switch: some switch
+# themselves off (a beaten tentacle, a sunk ship or fleet), and a story
+# switches things on and off as it plays.
 func _process(_delta: float) -> void:
 	if not panel.visible:
 		return
-	var kraken := find_kraken()
-	if kraken and kraken_toggle.button_pressed != kraken.enabled:
-		kraken_toggle.set_pressed_no_signal(kraken.enabled)
-	var french := find_french()
-	if french and french_toggle.button_pressed != french.enabled:
-		french_toggle.set_pressed_no_signal(french.enabled)
-	var fleet := find_royal_fleet()
-	if fleet and royal_fleet_toggle.button_pressed != fleet.enabled:
-		royal_fleet_toggle.set_pressed_no_signal(fleet.enabled)
-	var scorers := find_high_scorers()
-	if scorers and high_scorers_toggle.button_pressed != scorers.enabled:
-		high_scorers_toggle.set_pressed_no_signal(scorers.enabled)
+	var spawner := find_spawner()
+	var game_mode := find_game_mode()
+	var pairs := [
+		[kraken_toggle, find_kraken(), "enabled"],
+		[french_toggle, find_french(), "enabled"],
+		[royal_fleet_toggle, find_royal_fleet(), "enabled"],
+		[high_scorers_toggle, find_high_scorers(), "enabled"],
+		[wind_toggle, find_wind(), "enabled"],
+		[storm_toggle, find_storm(), "enabled"],
+		[whirlpool_toggle, find_whirlpool(), "enabled"],
+		[bottles_toggle, spawner, "enabled"],
+		[beacon_toggle, spawner, "beacon"],
+		[respawn_toggle, game_mode, "respawn"],
+	]
+	for pair in pairs:
+		var toggle: BaseButton = pair[0]
+		if pair[1] and toggle.button_pressed != bool(pair[1].get(pair[2])):
+			toggle.set_pressed_no_signal(pair[1].get(pair[2]))
+	var split_on := SplitScreen.is_on(get_tree())
+	if split_toggle.button_pressed != split_on:
+		split_toggle.set_pressed_no_signal(split_on)
 
 
 # The 3 key opens and closes the panel.
@@ -336,7 +346,8 @@ func refresh() -> void:
 		beacon_toggle.set_pressed_no_signal(spawner.beacon)
 
 	# --- View & sound ---
-	mute_toggle.set_pressed_no_signal(AudioServer.is_bus_mute(0))
+	# Master at 0 mutes the bus too (audio_manager.gd); that isn't the switch.
+	mute_toggle.set_pressed_no_signal(AudioServer.is_bus_mute(0) and Audio.get_volume("Master") > 0.0)
 	damage_toggle.set_pressed_no_signal(GameMode.show_damage)
 	split_toggle.set_pressed_no_signal(SplitScreen.is_on(get_tree()))
 	split_toggle.disabled = GameMode.player_count() < 2  # one ship to show at most
@@ -588,6 +599,8 @@ func _on_damage_toggled(on: bool) -> void:
 func _on_split_toggled(on: bool) -> void:
 	if Sea.is_extra(self):
 		return  # an extra sea's story can't switch the screen
+	if on and GameMode.player_count() < 2:
+		return  # one player: no empty half (it splits when a second joins)
 	SplitScreen.set_on(get_tree(), on)
 
 

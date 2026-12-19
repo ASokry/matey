@@ -703,8 +703,7 @@ func take_hit(where: Vector3, attacker: Node3D = null) -> void:
 	if has_effect("shield") and randf() < shield_strength():
 		shield_flare = 1.0  # blocked
 		return
-	if attacker:
-		last_attacker = attacker
+	last_attacker = attacker  # null for damage with nobody behind it
 	hits += 1
 	hit_flash()
 	Audio.play_sfx_3d("hit_wood", where)
@@ -799,7 +798,9 @@ func sink() -> void:
 
 	# All at once: sink, pitch and roll, while the fire and char play out.
 	var tween := create_tween().set_parallel(true)
-	tween.tween_property(self, "position:y", position.y - SINK_DEPTH, sink_time) \
+	# Sunk in mid-air (thrown by a waterspout): she falls into the sea.
+	var from_y := float_height if thrown else position.y
+	tween.tween_property(self, "position:y", from_y - SINK_DEPTH, sink_time) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)  # slow, then faster
 	tween.tween_property(self, "rotation:x", rotation.x + deg_to_rad(SINK_PITCH_DEGREES), sink_time)
 	tween.tween_property(self, "rotation:z", rotation.z + deg_to_rad(SINK_ROLL_DEGREES), sink_time)
