@@ -10,7 +10,7 @@ extends GPUParticles3D
 
 # --- Look (change these to taste) --------------------------------------------
 ## Puffs made per second.
-const PUFFS_PER_SECOND := 60
+const PUFFS_PER_SECOND := 20
 ## Seconds each puff lasts.
 const PUFF_LIFETIME := 0.5
 ## Puff size at the start and the end of its life, in metres.
@@ -18,9 +18,9 @@ const PUFF_START_SIZE := 0.12
 const PUFF_END_SIZE := 0.4
 ## Smoke colour and the most solid it ever gets (0 = invisible, 1 = solid).
 const SMOKE_COLOR := Color(1, 1, 1)
-const SMOKE_OPACITY := 0.3
-const SMOKE_DARK := Color(0.1, 0.1, 0.1)
-const SMOKE_LIGHT := Color(0.3, 0.3, 0.3)
+const SMOKE_OPACITY := 0.9
+const SMOKE_DARK := Color(0.42, 0.42, 0.46)
+const SMOKE_LIGHT := Color(0.88, 0.88, 0.92)
 
 # Every trail looks the same, so they share one particle material and puff
 # mesh, built on first use (saves rebuilding textures on every shot).
@@ -109,30 +109,24 @@ static func make_process_material() -> ParticleProcessMaterial:
 	process.scale_curve = grow_texture
 	# Full strength right behind the ball (so the trail is even all the way
 	# up to it), then thinning smoothly to nothing.
-	var fade := Gradient.new()
-	fade.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+	# In flat steps (toon style): grey, then lighter, then a paler last stage
+	# before the puff vanishes.
+	var fade := ToonStyle.flatten(Gradient.new())
+	fade.offsets = PackedFloat32Array([0.0, 0.4, 0.75])
 	fade.colors = PackedColorArray([
 		Color(SMOKE_DARK, SMOKE_OPACITY),
-		Color(SMOKE_LIGHT, SMOKE_OPACITY * 0.5),
-		Color(SMOKE_LIGHT, 0.0)])
+		Color(SMOKE_LIGHT, SMOKE_OPACITY),
+		Color(SMOKE_LIGHT, SMOKE_OPACITY * 0.6)])
 	var fade_texture := GradientTexture1D.new()
 	fade_texture.gradient = fade
 	process.color_ramp = fade_texture
 	return process
 
 
-# Each puff: a camera-facing square with a soft round blob on it.
+# Each puff: a camera-facing square with a round blob on it (a flat disc with
+# a hard edge in the toon style; see ToonStyle.make_blob_texture).
 static func make_puff_mesh() -> QuadMesh:
-	var blob := Gradient.new()
-	blob.offsets = PackedFloat32Array([0.0, 1.0])
-	blob.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
-	var blob_texture := GradientTexture2D.new()
-	blob_texture.gradient = blob
-	blob_texture.fill = GradientTexture2D.FILL_RADIAL
-	blob_texture.fill_from = Vector2(0.5, 0.5)
-	blob_texture.fill_to = Vector2(1.0, 0.5)
-	blob_texture.width = 64
-	blob_texture.height = 64
+	var blob_texture := ToonStyle.make_blob_texture()
 
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

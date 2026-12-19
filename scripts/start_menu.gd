@@ -48,6 +48,9 @@ func _ready() -> void:
 	if hide_mouse:
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	build_screen()
+	# Loads the battle in the background while the menu is up, so picking a
+	# mode doesn't freeze on a long load.
+	ResourceLoader.load_threaded_request(game_scene)
 	two_button.grab_focus()  # so Enter / Space / controller A pick 2 players
 	time_left = countdown
 
@@ -98,7 +101,14 @@ func start_game(choice: int) -> void:
 		1: GameMode.seats = {1: GameMode.PLAYER, 2: GameMode.COMPUTER}
 		_: GameMode.seats = {1: GameMode.PLAYER, 2: GameMode.PLAYER}
 	SplitScreen.remembered = choice == 2  # switched on as the battle starts
-	get_tree().change_scene_to_file(game_scene)
+	countdown_label.text = "Loading..."
+	await get_tree().process_frame  # lets "Loading..." show before any wait
+	# Waits for the background load if it isn't finished (usually it is).
+	var packed := ResourceLoader.load_threaded_get(game_scene) as PackedScene
+	if packed:
+		get_tree().change_scene_to_packed(packed)
+	else:
+		get_tree().change_scene_to_file(game_scene)
 
 
 # Builds the screen in code: sea-blue background, then title, buttons,

@@ -145,6 +145,10 @@ var cloud_material: ShaderMaterial
 var rain: GPUParticles3D
 var gusts: GPUParticles3D
 
+# The skybox to swap to while it rains (a name in skybox_changer's list), and
+# the one that was showing before, so it can go back when the rain stops.
+const STORM_SKYBOX := "night"
+var skybox_before := ""
 
 func _ready() -> void:
 	add_to_group("storm")  # how the debug panel finds it
@@ -225,8 +229,10 @@ func set_stage(new_stage: int) -> void:
 	stage = new_stage
 	if stage >= 1 and before == 0:
 		Audio.play_ambience("placeholder_rain", -4.0)
+		change_skybox(true)
 	elif stage == 0 and before >= 1 and not raining_elsewhere():
 		Audio.stop_ambience("placeholder_rain")
+		change_skybox(false)
 	if stage >= 2 and before < 2:
 		take_wind()
 	elif stage < 2 and before >= 2:
@@ -426,6 +432,20 @@ func ships_middle() -> Vector3:
 	middle /= ships.size()
 	middle.y = 0.0
 	return middle
+
+
+# Fades to the storm sky, or back to what was showing before.
+func change_skybox(storming: bool) -> void:
+	var changer := get_tree().get_first_node_in_group("skybox")
+	if changer == null:
+		return
+	if storming:
+		if STORM_SKYBOX in changer.skyboxes:
+			skybox_before = changer.current_name
+			changer.show_skybox(STORM_SKYBOX, fade_time)
+	elif skybox_before != "":
+		changer.show_skybox(skybox_before, fade_time)
+		skybox_before = ""
 
 
 # =============================================================================

@@ -937,13 +937,14 @@ func update_effects(delta: float) -> void:
 # orange to red, fading to grey smoke.
 func make_fire() -> GPUParticles3D:
 	# Colour over each particle's life.
-	var colors := Gradient.new()
-	colors.offsets = PackedFloat32Array([0.0, 0.25, 0.6, 1.0])
+	# Colours change in flat steps (toon style), not a smooth blend.
+	var colors := ToonStyle.flatten(Gradient.new())
+	colors.offsets = PackedFloat32Array([0.0, 0.25, 0.6, 0.85])
 	colors.colors = PackedColorArray([
 		Color(1.0, 0.9, 0.35, 1.0),    # yellow
 		Color(1.0, 0.45, 0.05, 1.0),   # orange
-		Color(0.45, 0.08, 0.02, 0.8),  # dark red
-		Color(0.15, 0.15, 0.15, 0.0),  # grey smoke, fading out
+		Color(0.95, 0.22, 0.06, 1.0),  # red
+		Color(0.25, 0.25, 0.25, 0.5),  # grey smoke, then it vanishes
 	])
 	var color_ramp := GradientTexture1D.new()
 	color_ramp.gradient = colors
@@ -968,14 +969,9 @@ func make_fire() -> GPUParticles3D:
 	motion.scale_curve = scale_curve
 	motion.color_ramp = color_ramp
 
-	# Each particle: a camera-facing square with a soft round blob.
-	var blob := Gradient.new()
-	blob.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
-	var blob_texture := GradientTexture2D.new()
-	blob_texture.gradient = blob
-	blob_texture.fill = GradientTexture2D.FILL_RADIAL
-	blob_texture.fill_from = Vector2(0.5, 0.5)
-	blob_texture.fill_to = Vector2(1.0, 0.5)
+	# Each particle: a camera-facing square with a round blob (a flat disc with
+	# a hard edge in the toon style).
+	var blob_texture := ToonStyle.make_blob_texture()
 	var look := StandardMaterial3D.new()
 	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # fire glows; no shadows on it
 	look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES

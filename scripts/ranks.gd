@@ -132,6 +132,9 @@ static func set_points(ship: Node3D, points: int) -> void:
 	var player: int = ship.player
 	var was := rank_of(player)
 	points_by_player[player] = points
+	var promoted := rank_of(player) > was
+	if promoted:
+		Audio.play_sfx("rank_up")
 	ship.get_tree().call_group("ranks", "show_rank", player, rank_of(player) > was)
 
 

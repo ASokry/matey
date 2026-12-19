@@ -77,6 +77,7 @@ func _ready() -> void:
 	pips.material_override = pips_material
 	pips.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pips.top_level = true  # level and upright, whatever the ship does
+	pips.visible = false  # a bare 1 x 1 quad until draw_pips() runs: shown at once, it is a white square
 	add_child(pips)
 
 
@@ -151,10 +152,11 @@ func draw_pip(image: Image, left: int, color: Color) -> void:
 # Grey smoke rising off the deck and drifting away (world space, so it
 # trails behind a moving ship).
 func make_smoke() -> GPUParticles3D:
-	var colors := Gradient.new()
-	colors.offsets = PackedFloat32Array([0.0, 0.3, 1.0])
-	colors.colors = PackedColorArray([Color(0.3, 0.3, 0.3, 0.0), Color(0.35, 0.35, 0.35, 0.6),
-		Color(0.55, 0.55, 0.55, 0.0)])
+	# Flat steps (toon style): dark, then lighter, then a faint last stage.
+	var colors := ToonStyle.flatten(Gradient.new())
+	colors.offsets = PackedFloat32Array([0.0, 0.5, 0.8])
+	colors.colors = PackedColorArray([Color(0.3, 0.3, 0.3, 0.7), Color(0.45, 0.45, 0.45, 0.5),
+		Color(0.6, 0.6, 0.6, 0.25)])
 	var color_ramp := GradientTexture1D.new()
 	color_ramp.gradient = colors
 	var grow := Curve.new()
@@ -176,13 +178,7 @@ func make_smoke() -> GPUParticles3D:
 	motion.scale_curve = scale_curve
 	motion.color_ramp = color_ramp
 
-	var blob := Gradient.new()
-	blob.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
-	var blob_texture := GradientTexture2D.new()
-	blob_texture.gradient = blob
-	blob_texture.fill = GradientTexture2D.FILL_RADIAL
-	blob_texture.fill_from = Vector2(0.5, 0.5)
-	blob_texture.fill_to = Vector2(1.0, 0.5)
+	var blob_texture := ToonStyle.make_blob_texture()  # a flat disc with a hard edge
 	var look := StandardMaterial3D.new()
 	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES

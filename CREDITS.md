@@ -32,6 +32,12 @@ License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/z
 License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
 The pack's original license file is at `art/ranks/License.txt`.
 
+**Skyboxes** (`images/kenney_skyboxes/skybox-alien.png` to `images/kenney_skyboxes/skybox-space.png`)
+From the [Skyboxes](https://kenney.nl/assets/skyboxes) by
+[Kenney](https://www.kenney.nl).
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+The kit's original license file is at `images/kenney_skyboxes/License.txt`.
+
 ## Sounds
 
 **Cannon fire sfx** (`audio/sfx/cannon_fire.wav`)
@@ -76,6 +82,11 @@ License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/z
 
 **Kraken death sfx** (`audio/sfx/kraken_death.wav`)
 Monster screams.wav by [gpag1](https://freesound.org/s/391552/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
+**Rank up sfx** (`audio/sfx/rank_up.wav`)
+Army Rank Up 1 by [PearceWilsonKing](https://freesound.org/s/274144/), from
 [freesound](https://freesound.org)
 License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
 
