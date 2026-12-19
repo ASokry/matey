@@ -64,6 +64,11 @@ func _physics_process(delta: float) -> void:
 
 	if not placed:
 		global_position = target
+		# A ship just in from another seascape: the camera carries on from
+		# where it was behind it (game_mode.gd's camera_offsets).
+		if ships.size() == 1 and GameMode.camera_offsets.has(ships[0].player):
+			global_position = ships[0].global_position + GameMode.camera_offsets[ships[0].player]
+			GameMode.camera_offsets.erase(ships[0].player)
 		placed = true
 	else:
 		# 1 - exp(-k * delta) makes the glide the same at any frame rate.

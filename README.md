@@ -183,10 +183,10 @@ A story can choose which one it plays in (see [Stories](#stories)).
 
 The seascapes are linked by **passages**: gaps in the sea wall, marked by two
 striped posts and a sign saying where they lead. Sail through one and the
-screen fades while the battle moves to the next seascape. Your ship comes in
-through the passage that leads back, and keeps its damage, bottle effects and
-red sails, and your rank carries on. A player whose ship has sunk arrives
-without one and can sail again there.
+old sea dissolves into the next seascape while your ship sails straight on:
+it comes in through the passage that leads back, at the same speed and
+heading, with the camera where it was. It keeps its damage, bottle effects
+and red sails, and your rank carries on.
 
 | From | Passages |
 |---|---|
@@ -204,9 +204,8 @@ passage goes on alone, and their half of the split screen shows their new
 sea while the other player carries on where they were. Each sea has its own
 French ship, fleet, kraken, bottles, weather and story. Sail into the
 seascape the other player is in and you meet again, in the same sea. A
-player whose ship sinks sails again in the sea they were in; if the other
-player sails off meanwhile, the sunk player goes along and sails again
-there.
+player whose ship sinks sails again in the sea they were in, even if the
+other player sails off meanwhile.
 
 ### Making a seascape
 

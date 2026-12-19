@@ -20,14 +20,17 @@ extends Node
 ##   player whose own ship sank can't sail again; restart.gd ends the game
 ##   once every player is out.
 ##   VOYAGES: a player's ship sailing into a passage (passage.gd) takes that
-##   player to its seascape (sail_through). Their view fades, and the ship
-##   arrives through the passage back, keeping its damage, bottle effects
-##   and red sails (boat.gd's carry_state). Ranks always carry on.
+##   player to its seascape (sail_through). Their view of the old sea
+##   dissolves into the new one (VoyageFade) as the ship sails straight on
+##   through the passage back: the same speed, heading and place across the
+##   gap, with its camera where it was (way_out, seascape.gd's
+##   place_arrival). It keeps its damage, bottle effects and red sails
+##   (boat.gd's carry_state). Ranks always carry on.
 ##   SEPARATE SEAS: each player sails their own way. If the other player is
 ##   already in that seascape, the ship joins them there (receive).
 ##   Otherwise, if nobody else is in the main sea (the main scene), it's
-##   built again in the new seascape, as when the game had only one sea;
-##   a sunk player in it goes along without a ship. Otherwise the player
+##   built again in the new seascape, as when the game had only one sea
+##   (a sunk player there counts as in it: they stay). Otherwise the player
 ##   gets an extra sea of their own (open_sea): a copy of the main scene in
 ##   a 3D world of its own, minus the parts there's only one of (MAIN_ONLY),
 ##   shown in their half of the split screen (split_screen.gd). An extra
@@ -118,6 +121,10 @@ var respawn := true
 static var out := {}
 # Players on their way to another sea, until they get there: {player: true}.
 static var travelling := {}
+## Where each arriving player's camera goes, from their ship: {player:
+## Vector3}. Set as the ship is placed (seascape.gd), used once by the camera
+## (camera_3d.gd, split_camera.gd), so the view carries on without a jump.
+static var camera_offsets := {}
 # A fresh, unused copy of each player's ship, to build new ones from:
 # {player: Node3D}. Taken before the ships set themselves up.
 var spare_ships := {}
@@ -167,6 +174,7 @@ func _ready() -> void:
 	var extra := Sea.is_extra(self)
 	if not extra and voyage.is_empty():
 		out = {}  # a new battle
+		camera_offsets.clear()
 	var arriving: Dictionary = voyage.get("ships", {})
 	for ship in Sea.nodes(self, "ships"):
 		if not ship.player in [1, 2]:
@@ -203,8 +211,8 @@ func end_voyage() -> void:
 
 
 ## Takes `ship`'s player through `passage` to its seascape (see VOYAGES and
-## SEPARATE SEAS in the header): their view fades to "Sailing to <sea>...",
-## the ship moves there, and the view fades back in.
+## SEPARATE SEAS in the header): the ship moves there under a picture of
+## the old sea, which then dissolves into the new one.
 func sail_through(passage: Dictionary, ship: Node3D) -> void:
 	var player: int = ship.player
 	if not voyage.is_empty() or travelling.has(player) \
@@ -218,13 +226,15 @@ func sail_through(passage: Dictionary, ship: Node3D) -> void:
 	var guess := sea_built_as(passage.to, my_holder) == null and main_sea_free(player)
 	travelling[player] = true
 	var half := player if split_screen().is_on(get_tree()) and not rebuild_main_alone(guess) else 0
-	var fade := VoyageFade.new("Sailing to %s..." % String(passage.to).capitalize(), half)
+	var fade := VoyageFade.new("Sailing to %s..." % String(passage.to).capitalize(), half,
+		view_of(half))
 	get_tree().root.add_child(fade)  # outlives this sea
-	fade.cover(func():
+	fade.dissolve(func():
 		if not is_instance_valid(ship) or ship.sinking:
 			travelling.erase(player)
 			return  # sank or quit meanwhile
 		var state: Dictionary = ship.carry_state()
+		state["way"] = way_out(passage, ship)
 		var scores := get_tree().get_first_node_in_group("high_scores")
 		if scores:
 			state["high_score"] = scores.watched.get(ship, {})
@@ -232,12 +242,10 @@ func sail_through(passage: Dictionary, ship: Node3D) -> void:
 			"side": passage.side, "ships": {player: state}}
 		var meeting := sea_built_as(passage.to, my_holder)
 		var rebuild_main := meeting == null and main_sea_free(player)
-		var followers := sunk_players_in(my_holder, player)
 		leave_sea(ship)
 		if rebuild_main:
 			voyage = trip
-			for other in followers + [player]:
-				homes.erase(other)
+			homes.erase(player)
 			close_if_empty(my_holder)
 			get_tree().reload_current_scene()
 			return
@@ -247,12 +255,35 @@ func sail_through(passage: Dictionary, ship: Node3D) -> void:
 			meeting.receive(player, trip)
 		else:
 			open_sea(trip)
-		for other in followers:
-			if home_of(player):
-				homes[other] = home_of(player)
-			else:
-				homes.erase(other)
 		close_if_empty(my_holder))
+
+
+# How `ship` is sailing out through `passage`, for seascape.gd's
+# place_arrival to carry on: the wall's way out, its place across the gap,
+# its heading, and where its camera is from it.
+func way_out(passage: Dictionary, ship: Node3D) -> Dictionary:
+	var wall_out: Vector3 = Seascape.SIDES[passage.side]
+	var gap := Seascape.passage_spot(passage, Sea.half_size(self))
+	var way := {"out": wall_out, "rotation": ship.rotation.y,
+		"lateral": (ship.global_position - gap).dot(Seascape.along_wall(wall_out))}
+	var camera := camera_of(ship.player)
+	if camera:
+		way["camera"] = camera.global_position - ship.global_position
+	return way
+
+
+# The camera following `player`'s ship: their half's, or the main one.
+func camera_of(player: int) -> Camera3D:
+	var view := view_of(player if split_screen().is_on(get_tree()) else 0)
+	return view.get_camera_3d() if view else null
+
+
+# What's on screen in `half` (1 or 2, a split screen half; 0: all of it).
+func view_of(half: int) -> Viewport:
+	if half == 0:
+		return get_tree().root
+	var split := get_tree().get_first_node_in_group("split_screen")
+	return split.views.get(half) if split else get_tree().root
 
 
 # True if the whole screen should fade as the main sea is built again: when
@@ -275,28 +306,16 @@ func sea_built_as(seascape: String, except: Node) -> GameMode:
 	return null
 
 
-# True if nobody but `player` is sailing in the main sea (so it can be
-# built again somewhere else) and nobody's entering initials, which would
-# be lost.
+# True if nobody but `player` is in the main sea (so it can be built again
+# somewhere else) and nobody's entering initials, which would be lost. A
+# player whose ship has sunk there counts: they sail again where they sank.
 func main_sea_free(player: int) -> bool:
 	for other in [1, 2]:
-		if other != player and is_person(other) and home_of(other) == null \
-				and ship_afloat(other) != null:
+		if other != player and is_person(other) and home_of(other) == null:
 			return false
 	var scores := get_tree().get_first_node_in_group("high_scores")
 	return scores == null or scores.entering.is_empty()
 
-
-# The other players in the sea held by `holder` (null: the main sea) with
-# no ship afloat: they go along with `player` (without a ship) and sail
-# again in the new sea.
-func sunk_players_in(holder: Node, player: int) -> Array:
-	var sunk := []
-	for other in [1, 2]:
-		if other != player and is_person(other) and home_of(other) == holder \
-				and ship_afloat(other) == null and not travelling.has(other):
-			sunk.append(other)
-	return sunk
 
 
 ## The extra sea `player` is in (its holder), or null for the main sea.
@@ -411,7 +430,8 @@ func receive(player: int, trip: Dictionary) -> void:
 	if seascape:
 		# Side by side with any ship already there (the other player's, say).
 		for step in [0, 1, -1, 2, -2, 3, -3]:
-			seascape.place_arrival(ship, trip["from"], trip["side"], step)
+			seascape.place_arrival(ship, trip["from"], trip["side"], step, 1,
+				trip["ships"][player].get("way", {}))
 			if Sea.is_away_from_ships(self, ship.position, Seascape.ARRIVE_SPACING):
 				break
 	get_parent().add_child(ship)
@@ -438,39 +458,58 @@ func new_ship(player: int) -> Node3D:
 ## message while a player changes seas, then clearing again. It sits on the
 ## root, so it outlives the old sea.
 class VoyageFade extends CanvasLayer:
-	const FADE_TIME := 0.7
-	const HOLD_TIME := 0.6  # dark, while the new sea builds
-	var screen := ColorRect.new()
+	# The old sea's last picture dissolves into the new sea over this long,
+	# while the ship sails straight on, and the sea's name shows a little
+	# longer.
+	const DISSOLVE_TIME := 0.8
+	const NAME_TIME := 1.6
+	# Frames to wait for the new sea to be built and drawn before dissolving.
+	const BUILD_FRAMES := 3
+	var picture := TextureRect.new()
+	var label := Label.new()
 
-	func _init(message: String, half := 0) -> void:
+	func _init(message: String, half := 0, view: Viewport = null) -> void:
 		layer = 20  # over everything but the quit message
-		screen.color = Color(0.02, 0.05, 0.12)
-		screen.set_anchors_preset(Control.PRESET_FULL_RECT)
+		# The old sea as it looks right now (none without a screen: the
+		# headless tests), in the player's half or the whole screen.
+		var drawn := view != null and DisplayServer.get_name() != "headless"
+		var shot: Image = view.get_texture().get_image() if drawn else null
+		if shot:
+			picture.texture = ImageTexture.create_from_image(shot)
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_SCALE
+		picture.set_anchors_preset(Control.PRESET_FULL_RECT)
 		if half != 0:
-			screen.anchor_left = 0.0 if half == 1 else 0.5
-			screen.anchor_right = 0.5 if half == 1 else 1.0
-		screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		screen.modulate.a = 0.0
-		add_child(screen)
-		var label := Label.new()
+			picture.anchor_left = 0.0 if half == 1 else 0.5
+			picture.anchor_right = 0.5 if half == 1 else 1.0
+		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(picture)
 		label.text = message
 		label.set_anchors_preset(Control.PRESET_FULL_RECT)
+		label.anchor_left = picture.anchor_left
+		label.anchor_right = picture.anchor_right
+		label.anchor_bottom = 0.4  # high up, clear of the ship
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.add_theme_font_size_override("font_size", 56)
 		label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 		label.add_theme_color_override("font_outline_color", Color.BLACK)
 		label.add_theme_constant_override("outline_size", 10)
-		screen.add_child(label)
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(label)
 
-	# Fades to dark, runs `then` (the change of sea), holds, and fades out.
-	func cover(then: Callable) -> void:
-		var tween := create_tween()
-		tween.tween_property(screen, "modulate:a", 1.0, FADE_TIME)
-		tween.tween_callback(then)
-		tween.tween_interval(HOLD_TIME)
-		tween.tween_property(screen, "modulate:a", 0.0, FADE_TIME)
-		tween.tween_callback(queue_free)
+	# Runs `then` (the change of sea) at once under the old sea's picture,
+	# then dissolves the picture into the new sea.
+	func dissolve(then: Callable) -> void:
+		await get_tree().process_frame  # not mid-physics (a passage calls this)
+		then.call()
+		for frame in BUILD_FRAMES:
+			await get_tree().process_frame
+		var tween := create_tween().set_parallel(true)
+		tween.tween_property(picture, "modulate:a", 0.0, DISSOLVE_TIME) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tween.tween_property(label, "modulate:a", 0.0, NAME_TIME / 2.0).set_delay(NAME_TIME / 2.0)
+		tween.chain().tween_callback(queue_free)
 
 
 # 1 and 2 bring a player in when let go (see the header). Not marked as
