@@ -10,15 +10,17 @@ extends GPUParticles3D
 
 # --- Look (change these to taste) --------------------------------------------
 ## Puffs made per second.
-const PUFFS_PER_SECOND := 70
+const PUFFS_PER_SECOND := 60
 ## Seconds each puff lasts.
-const PUFF_LIFETIME := 0.9
+const PUFF_LIFETIME := 0.5
 ## Puff size at the start and the end of its life, in metres.
-const PUFF_START_SIZE := 0.18
-const PUFF_END_SIZE := 0.7
+const PUFF_START_SIZE := 0.12
+const PUFF_END_SIZE := 0.4
 ## Smoke colour and the most solid it ever gets (0 = invisible, 1 = solid).
-const SMOKE_COLOR := Color(0.85, 0.85, 0.85)
+const SMOKE_COLOR := Color(1, 1, 1)
 const SMOKE_OPACITY := 0.3
+const SMOKE_DARK := Color(0.1, 0.1, 0.1)
+const SMOKE_LIGHT := Color(0.3, 0.3, 0.3)
 
 # Every trail looks the same, so they share one particle material and puff
 # mesh, built on first use (saves rebuilding textures on every shot).
@@ -29,7 +31,7 @@ static var shared_puff_mesh: QuadMesh
 # (A deleted ball can compare equal to null, so a separate flag is safer.)
 var target: Node3D = null
 var following := false
-
+var embers: GPUParticles3D
 
 ## Makes a trail and sets it following `ball`.
 static func attach(ball: Node3D) -> void:
@@ -45,6 +47,7 @@ func follow(ball: Node3D) -> void:
 	global_position = ball.global_position
 	setup_particles()
 	emitting = true
+	add_embers()
 
 
 func _process(_delta: float) -> void:
@@ -58,6 +61,7 @@ func _process(_delta: float) -> void:
 		following = false
 		target = null
 		emitting = false
+		embers.emitting = false
 		get_tree().create_timer(PUFF_LIFETIME + 0.2).timeout.connect(queue_free)
 
 
@@ -87,9 +91,9 @@ static func make_process_material() -> ParticleProcessMaterial:
 	process.emission_sphere_radius = 0.05
 	process.direction = Vector3.UP
 	process.spread = 180.0  # puffs wander off in every direction
-	process.initial_velocity_min = 0.1
-	process.initial_velocity_max = 0.4
-	process.gravity = Vector3(0, 0.3, 0)  # smoke slowly rises
+	process.initial_velocity_min = 0.05
+	process.initial_velocity_max = 0.2
+	process.gravity = Vector3(0, 0.2, 0)  # smoke slowly rises
 	process.damping_min = 0.2
 	process.damping_max = 0.5
 	process.angle_min = 0.0
@@ -108,7 +112,9 @@ static func make_process_material() -> ParticleProcessMaterial:
 	var fade := Gradient.new()
 	fade.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
 	fade.colors = PackedColorArray([
-		Color(1, 1, 1, SMOKE_OPACITY), Color(1, 1, 1, SMOKE_OPACITY * 0.5), Color(1, 1, 1, 0.0)])
+		Color(SMOKE_DARK, SMOKE_OPACITY),
+		Color(SMOKE_LIGHT, SMOKE_OPACITY * 0.5),
+		Color(SMOKE_LIGHT, 0.0)])
 	var fade_texture := GradientTexture1D.new()
 	fade_texture.gradient = fade
 	process.color_ramp = fade_texture
@@ -141,3 +147,30 @@ static func make_puff_mesh() -> QuadMesh:
 	quad.size = Vector2.ONE
 	quad.material = material
 	return quad
+
+# A few tiny glowing sparks that fall away from the ball at the start of the trail.
+func add_embers() -> void:
+	embers = GPUParticles3D.new()
+	embers.amount = 12
+	embers.lifetime = 0.35
+	embers.local_coords = false
+	embers.fixed_fps = 0
+	embers.visibility_aabb = visibility_aabb
+	embers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var process := ParticleProcessMaterial.new()
+	process.direction = Vector3.UP
+	process.spread = 180.0
+	process.initial_velocity_min = 0.3
+	process.initial_velocity_max = 0.8
+	process.gravity = Vector3(0, -3.0, 0)
+	embers.process_material = process
+	var spark := QuadMesh.new()
+	spark.size = Vector2(0.03, 0.03)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	material.albedo_color = Color(1.0, 0.55, 0.15)
+	spark.material = material
+	embers.draw_pass_1 = spark
+	add_child(embers)
+	embers.emitting = true

@@ -90,6 +90,11 @@ shader_parameter/foam_distance = 0.400000019
 shader_parameter/wave_height = 0.05
 shader_parameter/wave_length = 4.0
 shader_parameter/wave_speed = 1.0
+shader_parameter/storm = 0.0
+shader_parameter/chop_height = 0.18
+shader_parameter/chop_speed = 1.0
+shader_parameter/whitecap_amount = 0.5
+shader_parameter/trough_darkness = 0.45
 shader_parameter/rim_strength = 0.3
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_4c57u"]
@@ -117,6 +122,11 @@ shader_parameter/foam_distance = 0.400000019
 shader_parameter/wave_height = 0.0
 shader_parameter/wave_length = 4.0
 shader_parameter/wave_speed = 1.0
+shader_parameter/storm = 0.0
+shader_parameter/chop_height = 0.18
+shader_parameter/chop_speed = 1.0
+shader_parameter/whitecap_amount = 0.5
+shader_parameter/trough_darkness = 0.45
 shader_parameter/rim_strength = 0.3
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_h45xw"]
