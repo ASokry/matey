@@ -99,18 +99,15 @@ func sweep() -> void:
 
 
 # Makes each of a mesh's materials toon. Each material is only changed once.
-# Untyped, because a mesh can be freed before a deferred call reaches here
-# (a typed argument then fails with "Cannot convert argument 1").
-func toonify_mesh(node) -> void:
-	if not is_instance_valid(node) or not node is MeshInstance3D:
-		return
-	var mesh: MeshInstance3D = node
-	if mesh.mesh == null:
+# `mesh` has no type on purpose: a puff or splash can be freed before this
+# deferred call runs, and a typed argument would error on the freed node.
+func toonify_mesh(mesh) -> void:
+	if not is_instance_valid(mesh) or mesh.mesh == null:
 		return
 	if mesh.material_override is BaseMaterial3D:
 		toonify_material(mesh.material_override)
 	for surface in mesh.mesh.get_surface_count():
-		var material := mesh.get_active_material(surface)
+		var material: Material = mesh.get_active_material(surface)
 		if material is BaseMaterial3D:
 			toonify_material(material)
 
