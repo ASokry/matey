@@ -121,7 +121,9 @@ func open_story(story_name: String) -> void:
 		if in_notes and line == "" and raw.begins_with("#"):
 			var note := raw.trim_prefix("#")
 			note = note.substr(1) if note.begins_with(" ") else note
-			if note != MADE_WITH and note != story_name.to_upper():
+			# The title is written again on saving (with spaces or underscores).
+			var title := note.to_upper().replace("_", " ")
+			if note != MADE_WITH and title != story_name.to_upper().replace("_", " "):
 				notes.append(note)
 			continue
 		if line == "":

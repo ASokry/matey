@@ -71,6 +71,8 @@ var time_up := 0.0
 var angry := false
 # The last ship to hit it (by cannonball or ram): the one it goes after.
 var last_attacker: Node3D = null
+# The tween lifting it out of the water as it appears.
+var rise: Tween
 # Seconds until it can strike again (counts down from attack_interval).
 var rest_timer := 0.0
 
@@ -92,7 +94,7 @@ func _ready() -> void:
 	global_position = surface + Vector3.DOWN * HIDE_DEPTH
 	splash(surface, SPLASH_SMALL)
 	play(ANIM_POKE)
-	var rise := create_tween()
+	rise = create_tween()
 	rise.tween_property(self, "global_position", surface, RISE_TIME) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	rise.tween_callback(start_feeling)
@@ -116,6 +118,8 @@ func _physics_process(delta: float) -> void:
 
 # Back to swaying and creeping toward the ships.
 func start_feeling() -> void:
+	if state == "leaving":
+		return  # beaten or sent back down while rising
 	state = "feeling"
 	play(ANIM_IDLE, true)
 	# A ship that was already touching it (as it rose, say) counts too.
@@ -175,7 +179,8 @@ func _on_body_entered(body: Node3D) -> void:
 		return
 	var where := body.global_position
 	body.queue_free()  # the ball is spent
-	take_damage(1, body.get_meta("shooter"), where)
+	var shooter = body.get_meta("shooter")  # untyped: its ship may be gone
+	take_damage(1, shooter if is_instance_valid(shooter) else null, where)
 
 
 # A ship's hitbox touched the tentacle: a ram if the ship was sailing into
@@ -201,6 +206,8 @@ func is_ram(ship: Node3D) -> bool:
 # Loses `amount` hit points to `attacker` (a ship), with a splash at `where`.
 # It gets angry and goes after that ship; at 0 it's beaten.
 func take_damage(amount: int, attacker: Node3D, where: Vector3) -> void:
+	if state == "leaving":
+		return  # already beaten (two balls in one moment) or going under
 	hp = maxi(hp - amount, 0)
 	angry = true
 	last_attacker = attacker
@@ -225,7 +232,7 @@ func strike(ship: Node3D) -> void:
 	await animations.animation_finished
 	if state != "striking":
 		return  # beaten or sent under while it was striking
-	if angry and not ship.sinking:
+	if angry and is_instance_valid(ship) and not ship.sinking:
 		start_feeling()
 	else:
 		sink_back()
@@ -233,7 +240,10 @@ func strike(ship: Node3D) -> void:
 
 # Slides back under the water.
 func sink_back() -> void:
+	if state == "leaving":
+		return  # already on its way down
 	state = "leaving"
+	stop_rising()
 	splash(Vector3(global_position.x, 0.0, global_position.z), SPLASH_SMALL)
 	var sink := create_tween()
 	sink.tween_property(self, "global_position:y", global_position.y - HIDE_DEPTH, SINK_TIME) \
@@ -247,6 +257,7 @@ func destroy(slayer: Node3D) -> void:
 	Audio.play_sfx("kraken_death")
 	Audio.play_sfx("slayer")
 	state = "leaving"
+	stop_rising()
 	beaten.emit(slayer)
 	var surface := Vector3(global_position.x, 0.0, global_position.z)
 	splash(surface, SPLASH_BIG)
@@ -257,6 +268,12 @@ func destroy(slayer: Node3D) -> void:
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	drop.tween_property(model, "rotation:z", deg_to_rad(40.0), DESTROYED_SINK_TIME)  # keels over
 	drop.chain().tween_callback(finish)
+
+
+# Stops the rise out of the water, so it can't fight the way down.
+func stop_rising() -> void:
+	if rise and rise.is_valid():
+		rise.kill()
 
 
 # Done: tell the kraken, then remove the tentacle.

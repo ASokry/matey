@@ -1,9 +1,13 @@
+# KRAKEN_ATTACK
+#
 # KRAKEN ATTACK
 # The kraken rises in waves: 1 tentacle, then 3, then 8. Each wave comes
 # up right away, wherever the ships are. Beat every tentacle of a wave and
 # the ship with the last blow is promoted; any other tentacle beaten counts
 # as a sinking. Then the whole story repeats.
 # (How to write a story: see the notes at the top of normal.txt.)
+#
+# Made with the Story Maker (tools/story_maker.tscn).
 
 say Calm seas, captains... for now.
 20

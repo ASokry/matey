@@ -28,6 +28,8 @@ const MAIN_SCENE := "res://scenes/main.tscn"
 # Written under the top notes; skipped when the file is opened.
 const MADE_WITH := "Made with the Seascape Maker (tools/seascape_maker.tscn)."
 const TITLE := "SEASCAPE: "
+# Written under MADE_WITH on every save (and skipped when reading notes back).
+const BY_HAND := "How to write one by hand: see begin.txt (islands and rocks) and coast.txt (land)."
 
 ## Island and rock kinds (seascape.gd's PIECES), in the order they're written.
 const PIECE_KINDS := ["island", "rock a", "rock b", "rock c"]
@@ -158,7 +160,7 @@ func read_notes(path: String) -> String:
 			break
 		var note := line.trim_prefix("#")
 		note = note.substr(1) if note.begins_with(" ") else note
-		if note.to_upper().begins_with(TITLE) or note == MADE_WITH:
+		if note.to_upper().begins_with(TITLE) or note == MADE_WITH or note == BY_HAND:
 			continue
 		notes.append(note)
 	return "\n".join(notes).strip_edges()
@@ -185,7 +187,7 @@ func seascape_text() -> String:
 			lines.append(("# " + note).strip_edges())
 	lines.append("#")
 	lines.append("# " + MADE_WITH)
-	lines.append("# How to write one by hand: see begin.txt (islands and rocks) and coast.txt (land).")
+	lines.append("# " + BY_HAND)
 	lines.append("")
 	lines.append("sea size " + number_text(sea_size))
 	for kind: String in START_KINDS:

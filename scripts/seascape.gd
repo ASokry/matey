@@ -62,9 +62,14 @@ const SIDE_NAMES := {"up": "north", "top": "north", "down": "south", "bottom": "
 const PASSAGE_WIDTH := 12.0
 const MIN_PASSAGE_WIDTH := 6.0
 ## How far inside the wall ships arrive through a passage.
-const ARRIVE_DEPTH := 10.0
+const ARRIVE_DEPTH := 6.0
 ## Arriving ships side by side, this far apart.
 const ARRIVE_SPACING := 4.0
+# Open water a ship needs all round where it sails in (see open_spot_near).
+const ARRIVE_ROOM := 2.0
+# A carried heading is kept only if it points at least this much into the
+# sea (the cosine of its angle from straight in: 0.34 is about 70 degrees).
+const COME_IN_AT_LEAST := 0.34
 const PassageScript := preload("res://scripts/passage.gd")
 # How high each sits: an island's beach and a rock's foot both rest on the
 # seabed, but the island's model is built from the water line down.
@@ -147,12 +152,18 @@ func place_arrivals(voyage: Dictionary) -> void:
 	for ship in Sea.nodes(self, "ships"):
 		var index := arriving.find(ship.player)
 		if index >= 0:
-			place_arrival(ship, voyage["from"], voyage["side"], index, arriving.size())
+			place_arrival(ship, voyage["from"], voyage["side"], index, arriving.size(),
+				voyage["ships"][ship.player].get("way", {}))
 
 
 ## Puts `ship` where ships sail in from the seascape `from`, having left it
 ## by its `side` wall: number `index` of `count` coming in side by side.
-func place_arrival(ship: Node3D, from: String, side: String, index := 0, count := 1) -> void:
+## `way` (from game_mode.gd's sail_through: the wall's `out`, the ship's
+## `lateral` place across the gap, its `rotation` and the `camera` offset)
+## carries on the way it came: the same place across the gap and heading,
+## and its camera in the same spot behind it, so nothing jumps.
+func place_arrival(ship: Node3D, from: String, side: String, index := 0, count := 1,
+		way := {}) -> void:
 	var back := {"side": opposite_side(side), "at": 0.0}
 	for passage in passages:
 		if passage.to == from:
@@ -161,10 +172,40 @@ func place_arrival(ship: Node3D, from: String, side: String, index := 0, count :
 	var out: Vector3 = SIDES[back.side]
 	var middle := passage_spot(back, Sea.half_size(self)) - out * ARRIVE_DEPTH
 	var offset := (index - (count - 1) / 2.0) * ARRIVE_SPACING
-	var spot := middle + along_wall(out) * offset
+	var heading := Sea.facing(-out)
+	if not way.is_empty():
+		# The turn from the way it sailed out to the way in here (none when
+		# the passage back is in the opposite wall, as it usually is).
+		var turn: float = (way["out"] as Vector3).signed_angle_to(-out, Vector3.UP)
+		var half_gap: float = back.get("width", PASSAGE_WIDTH) / 2.0 - ARRIVE_ROOM
+		offset += clampf(way["lateral"], -half_gap, half_gap) \
+			* along_wall(way["out"]).rotated(Vector3.UP, turn).dot(along_wall(out))
+		var carried: float = way["rotation"] + turn
+		# Only while it's still heading in (not along the wall, say).
+		if Vector3.FORWARD.rotated(Vector3.UP, carried).dot(-out) > COME_IN_AT_LEAST:
+			heading = carried
+		if way.has("camera"):
+			GameMode.camera_offsets[ship.player] = (way["camera"] as Vector3).rotated(Vector3.UP, turn)
+	var spot := open_spot_near(middle + along_wall(out) * offset, out)
 	ship.position.x = spot.x
 	ship.position.z = spot.z
-	ship.rotation.y = Sea.facing(-out)
+	ship.rotation.y = heading
+
+
+## `spot` if a ship has room there, else the nearest spot that does a little
+## further in or along the wall (a seascape may have a rock or a bank right
+## inside its passage). `out` points out through the wall.
+func open_spot_near(spot: Vector3, out: Vector3) -> Vector3:
+	var along := along_wall(out)
+	var tries: Array[Vector3] = []
+	for deeper in [0.0, 3.0, 6.0, 9.0, 12.0]:  # never nearer the wall (it'd sail back)
+		for sideways in [0.0, 3.0, -3.0, 6.0, -6.0, 9.0, -9.0]:
+			tries.append(spot - out * deeper + along * sideways)
+	tries.sort_custom(func(a: Vector3, b: Vector3): return a.distance_to(spot) < b.distance_to(spot))
+	for place in tries:
+		if Sea.has_room(self, place, ARRIVE_ROOM):
+			return place
+	return spot  # nowhere better: as the seascape says
 
 
 static func opposite_side(side: String) -> String:
