@@ -1,10 +1,10 @@
 [gd_scene format=4 uid="uid://cfhcfa7rgmbjd"]
 
+[ext_resource type="Texture2D" uid="uid://dr6d3jb6csota" path="res://images/kenney_skyboxes/skybox-day.png" id="1_og1vs"]
 [ext_resource type="Script" uid="uid://cgr6rnpnuil44" path="res://scripts/skybox_changer.gd" id="1_yc10j"]
 [ext_resource type="Shader" uid="uid://fn8ogsp7j71i" path="res://shaders/water.gdshader" id="2_choun"]
-[ext_resource type="Texture2D" uid="uid://dedicdssrpjf8" path="res://images/Panorama_Ocean.png" id="2_jscy8"]
+[ext_resource type="Texture2D" uid="uid://c1t2fmhp0dwps" path="res://images/kenney_skyboxes/skybox-night.png" id="3_2wyq8"]
 [ext_resource type="Script" uid="uid://dq0nmesf5g6os" path="res://scripts/camera_3d.gd" id="3_choun"]
-[ext_resource type="Texture2D" uid="uid://bawhdqgvwjck4" path="res://images/Panorama_Temperate_01-2048x1024.png" id="3_og1vs"]
 [ext_resource type="Script" uid="uid://bhl36h2ik3k16" path="res://scripts/water_volume.gd" id="4_choun"]
 [ext_resource type="PackedScene" uid="uid://bysspf8k58ds7" path="res://scenes/splash.tscn" id="5_choun"]
 [ext_resource type="Script" uid="uid://c0uvybraj8wt4" path="res://scripts/boat.gd" id="6_choun"]
@@ -24,11 +24,12 @@
 [ext_resource type="Script" uid="uid://bst5afhsabgv5" path="res://scripts/ranks.gd" id="25_ranks"]
 [ext_resource type="Script" uid="uid://c227nbyc8lwth" path="res://scripts/seascape.gd" id="26_seascape"]
 [ext_resource type="Script" uid="uid://dwbnfsj5rgvbn" path="res://scripts/royal_fleet.gd" id="27_royal_fleet"]
-[ext_resource type="Script" path="res://scripts/high_scores.gd" id="28_high_scores"]
-[ext_resource type="Script" path="res://scripts/high_scorers.gd" id="29_high_scorers"]
+[ext_resource type="Script" uid="uid://8icwda20w0ub" path="res://scripts/high_scores.gd" id="28_high_scores"]
+[ext_resource type="Script" uid="uid://d4bajd1ihj5ly" path="res://scripts/high_scorers.gd" id="29_high_scorers"]
+[ext_resource type="Script" uid="uid://s0bv84rqken" path="res://scripts/toon_style.gd" id="99_toon_style"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_efxa6"]
-panorama = ExtResource("2_jscy8")
+panorama = ExtResource("1_og1vs")
 
 [sub_resource type="Sky" id="Sky_ig7tw"]
 sky_material = SubResource("PanoramaSkyMaterial_efxa6")
@@ -161,14 +162,17 @@ height = 0.05
 environment = SubResource("Environment_0xm2m")
 script = ExtResource("1_yc10j")
 skyboxes = Dictionary[String, Texture2D]({
-"daytime": ExtResource("3_og1vs"),
-"sunset": ExtResource("2_jscy8")
+"day": ExtResource("1_og1vs"),
+"night": ExtResource("3_2wyq8")
 })
-start_skybox = "sunset"
+start_skybox = "day"
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=995701571]
 transform = Transform3D(-0.8660254, -0.43301278, 0.25, 0, 0.49999997, 0.86602545, -0.50000006, 0.75, -0.43301266, 0, 0, 0)
 shadow_enabled = true
+
+[node name="ToonStyle" type="Node" parent="." unique_id=1372408108]
+script = ExtResource("99_toon_style")
 
 [node name="Ground" type="MeshInstance3D" parent="." unique_id=1376176349]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2, 0)
@@ -234,7 +238,7 @@ player = 2
 sail_color = Color(0.25, 0.5, 1, 1)
 
 [node name="Ship" parent="Blue" unique_id=514571152 instance=ExtResource("7_ship")]
-transform = Transform3D(-0.17978726, 0, 0.08761588, 0, 0.2, 0, -0.08761588, 0, -0.17978726, 0, -0.2, 0)
+transform = Transform3D(-0.2, 0, -1.7484556e-08, 0, 0.2, 0, 1.7484556e-08, 0, -0.2, 0, -0.2, 0)
 metadata/_edit_lock_ = true
 
 [node name="Trail" type="GPUParticles3D" parent="Blue" unique_id=2068645081]

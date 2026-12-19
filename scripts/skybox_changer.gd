@@ -37,6 +37,12 @@ extends WorldEnvironment
 	set(value):
 		tint = value
 		apply_look()
+## Toon style: how many flat colour steps the sky is made of (smaller = chunkier
+## bands, 0 = the smooth picture as it is).
+@export_range(0, 32) var toon_levels := 7:
+	set(value):
+		toon_levels = value
+		apply_look()
 ## Change to the next skybox on its own every this many seconds (0 = never).
 @export var auto_change_seconds := 0.0
 
@@ -49,10 +55,20 @@ uniform sampler2D picture_b : source_color, filter_linear;
 uniform float blend : hint_range(0.0, 1.0) = 0.0;
 uniform float brightness = 1.0;
 uniform vec4 tint : source_color = vec4(1.0);
+uniform float levels = 0.0;  // flat colour bands per channel (0 = smooth, as in the picture)
 void sky() {
 	vec3 a = texture(picture_a, SKY_COORDS).rgb;
 	vec3 b = texture(picture_b, SKY_COORDS).rgb;
-	COLOR = mix(a, b, blend) * tint.rgb * brightness;
+	vec3 picture = mix(a, b, blend);
+	// Toon style: round the brightness to one of a few flat steps, so the sky
+	// is made of hard-edged bands instead of a smooth blend. Only the
+	// brightness is rounded, so the colours keep their own hue.
+	if (levels > 0.0) {
+		float light = dot(picture, vec3(0.299, 0.587, 0.114));
+		float flat_light = floor(light * levels + 0.5) / levels;
+		picture = clamp(picture * (flat_light / max(light, 0.001)), 0.0, 1.0);
+	}
+	COLOR = picture * tint.rgb * brightness;
 }
 """
 
@@ -101,13 +117,14 @@ func _ready() -> void:
 		timer.start()
 
 
-# Sends brightness and tint to the shader (also called by their setters, so
+# Sends brightness, tint and toon levels to the shader (also called by their setters, so
 # Inspector tweaks show while the game runs).
 func apply_look() -> void:
 	if sky_material == null:
 		return
 	sky_material.set_shader_parameter("brightness", brightness)
 	sky_material.set_shader_parameter("tint", tint)
+	sky_material.set_shader_parameter("levels", float(toon_levels))
 
 
 ## The names of all the skyboxes, in order.

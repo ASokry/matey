@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bawhdqgvwjck4"
-path="res://.godot/imported/Panorama_Temperate_01-2048x1024.png-bd0a2bf6272766cf4d6de542f49ad9dc.ctex"
+uid="uid://clnx3r46ccmtp"
+path="res://.godot/imported/skybox-alien.png-11e35bff3a6dc3ef54388bb21c597b26.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/Panorama_Temperate_01-2048x1024.png"
-dest_files=["res://.godot/imported/Panorama_Temperate_01-2048x1024.png-bd0a2bf6272766cf4d6de542f49ad9dc.ctex"]
+source_file="res://images/kenney_skyboxes/skybox-alien.png"
+dest_files=["res://.godot/imported/skybox-alien.png-11e35bff3a6dc3ef54388bb21c597b26.ctex"]
 
 [params]
 

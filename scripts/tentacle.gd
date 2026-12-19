@@ -255,7 +255,6 @@ func sink_back() -> void:
 # kraken which ship (`slayer`) dealt the last blow.
 func destroy(slayer: Node3D) -> void:
 	Audio.play_sfx("kraken_death")
-	Audio.play_sfx("slayer")
 	state = "leaving"
 	stop_rising()
 	beaten.emit(slayer)
