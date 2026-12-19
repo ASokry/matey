@@ -42,7 +42,7 @@ extends Node
 
 # The wind's sound (audio/ambience/) and its volume in dB (0 = normal).
 const WIND_SOUND := "wind"
-const WIND_SOUND_DB := 0.0
+const WIND_SOUND_DB := -3.0
 
 # Smoothly changing random values: one swings the direction, one makes gusts.
 var direction_noise := FastNoiseLite.new()

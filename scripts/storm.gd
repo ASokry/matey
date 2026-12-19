@@ -91,7 +91,7 @@ const STORM_DEEP_WATER := Color(0.04, 0.12, 0.22, 0.95)
 const STORM_SHALLOW_WATER := Color(0.16, 0.38, 0.42, 0.55)  # round the island and rocks
 const STORM_FOAM := Color(0.5, 0.55, 0.6)  # whitecaps and ripples
 # Rough sea (stage 2 and up).
-const STORM_WAVE_HEIGHT := 0.14
+const STORM_WAVE_HEIGHT := 0.2
 const STORM_RIPPLE_SPEED := 3.0
 # Cloud sheet size and height.
 const CLOUD_SIZE := 2000.0  # reaches almost to the horizon
@@ -304,6 +304,8 @@ func apply_looks() -> void:
 		material.set_shader_parameter("foam_color", (was["foam"] as Color).lerp(STORM_FOAM, d))
 		material.set_shader_parameter("scroll_a", was["scroll_a"] * faster)
 		material.set_shader_parameter("scroll_b", was["scroll_b"] * faster)
+		# Choppy peaked waves, dark troughs and whitecaps (water.gdshader).
+		material.set_shader_parameter("storm", roughness)
 		if material == rough_material:
 			material.set_shader_parameter("wave_height", lerpf(was["waves"], STORM_WAVE_HEIGHT, roughness))
 	if cloud_material:

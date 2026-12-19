@@ -5,6 +5,8 @@
 //   Ripples : white patches from two scrolling noise textures.
 //   Foam    : a bubbly white edge where the water meets land.
 //   Rings   : circles spreading from splashes and wakes (water_volume.gd).
+//   Storm   : choppy peaked waves, darker troughs and whitecaps on the crests
+//             (storm.gd turns the "storm" value up from 0 to 1).
 //
 // Tweak the values on the material in main.tscn; it overrides several of the
 // defaults below (e.g. ring_speed, ring_width, ring_life, wave_height).
@@ -48,6 +50,16 @@ uniform float wave_height = 0.1;  // how far the surface moves up and down
 uniform float wave_length = 4.0;  // distance from one crest to the next
 uniform float wave_speed = 1.0;
 
+// --- Storm ---
+// 0 = calm, 1 = full storm. Set by storm.gd; everything below fades in with it.
+uniform float storm : hint_range(0.0, 1.0) = 0.0;
+uniform float chop_height = 1.0;    // extra height of the short, choppy waves
+uniform float chop_speed = 3.0;      // how fast the chop moves
+// Higher = more of each crest turns to whitecap (0..1).
+uniform float whitecap_amount : hint_range(0.0, 1.0) = 0.9;
+// How dark the troughs get between the waves (0..1).
+uniform float trough_darkness : hint_range(0.0, 1.0) = 1.0;
+
 // --- Edge highlight ---
 // Lightens the water where you look across it at a low angle.
 uniform float rim_strength : hint_range(0.0, 1.0) = 0.3;
@@ -59,6 +71,20 @@ uniform sampler2D depth_texture : hint_depth_texture, filter_linear_mipmap;
 varying vec3 world_pos;
 
 
+// The storm's choppy waves at a spot on the sea: three short waves crossing in
+// different directions. "1 - abs(sin)" gives each one a sharp, peaked crest
+// and a rounded trough, like real storm waves. Returns about 0 (trough) to 1
+// (where the crests pile up). Used by vertex() to lift the surface and by
+// fragment() for the shading, so it works on the flat far water too.
+float chop(vec2 p) {
+	float t = TIME * chop_speed;
+	float a = 1.0 - abs(sin(dot(p, vec2(0.80, 0.60)) / 2.3 * TAU + t * 2.2));
+	float b = 1.0 - abs(sin(dot(p, vec2(-0.50, 0.87)) / 1.8 * TAU + t * 2.8 + 1.7));
+	float c = 1.0 - abs(sin(dot(p, vec2(0.20, -0.98)) / 3.1 * TAU + t * 1.9 + 4.0));
+	return (a + b + c) / 3.0;
+}
+
+
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 
@@ -67,6 +93,8 @@ void vertex() {
 	float wave1 = sin(world_pos.x / wave_length * TAU + TIME * wave_speed);
 	float wave2 = sin(world_pos.z / (wave_length * 0.7) * TAU + TIME * wave_speed * 0.8);
 	VERTEX.y += (wave1 + wave2) * 0.5 * wave_height;
+	// Storm chop on top (centred on 0 so the sea doesn't rise overall).
+	VERTEX.y += (chop(world_pos.xz) - 0.36) * chop_height * storm;
 }
 
 
@@ -124,14 +152,24 @@ void fragment() {
 	}
 	foam = max(foam, rings);  // rings are drawn in the foam colour
 
+	// --- Storm: dark troughs and whitecaps ---
+	float swell = chop(world_pos.xz);  // 0 (trough) .. 1 (crest)
+	// Troughs go darker, crests keep the full colour, so the waves read even
+	// though this shader has no lighting.
+	water.rgb *= 1.0 - storm * trough_darkness * (1.0 - swell);
+	// Whitecaps: where a crest is high enough, with noise breaking it up.
+	float breakup = texture(noise_b, uv_b * 4.0).r - 0.5;
+	float cap_cutoff = mix(1.2, 0.81 - whitecap_amount * 0.3, storm);
+	float whitecap = step(cap_cutoff, swell + breakup * 0.35);
+
 	// --- Put it together ---
 	vec3 color = mix(water.rgb, ripple_color.rgb, ripple);
-	color = mix(color, foam_color.rgb, foam);
+	color = mix(color, foam_color.rgb, max(foam, whitecap));
 	// Edge highlight where the surface is seen side-on.
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	color = mix(color, ripple_color.rgb, rim * rim_strength);
 
 	ALBEDO = color;
 	// See-through water, but ripples and foam are solid white.
-	ALPHA = max(water.a, max(ripple, foam));
+	ALPHA = max(water.a, max(max(ripple, foam), whitecap));
 }
