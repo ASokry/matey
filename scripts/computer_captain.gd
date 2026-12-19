@@ -208,6 +208,9 @@ func think(delta: float) -> void:
 	goal_distance = INF
 
 	var course: Vector3
+	if grudge_left > 0.0 and personality != "aggressive" and personality != "fleet" \
+			and not (is_still_a_target(target) and may_fight(target)):
+		grudge_left = 0.0  # whoever it had the grudge against is gone
 	if wants_a_fight():
 		if not is_still_a_target(target) or not may_fight(target):
 			target = enemy_to_fight()
@@ -308,14 +311,15 @@ func notice_hits(delta: float) -> void:
 		# its own (or damage with nobody behind it) is let go.
 		var attacker = ship.last_attacker  # untyped: it may have been freed
 		if is_still_a_target(attacker) and not attacker.is_in_group("royal_fleet"):
-			get_tree().call_group(FLEET_GROUP, "rally", attacker)
+			for member in Sea.nodes(ship, FLEET_GROUP):  # this sea's fleet only
+				member.rally(attacker)
 	elif not peaceful:
-		if is_still_a_target(ship.last_attacker):
+		# Damage with nobody behind it (lightning, a waterspout) changes
+		# nothing, and nor does a bump or stray shot from an ally.
+		if is_still_a_target(ship.last_attacker) and not is_ally(ship.last_attacker):
 			target = ship.last_attacker
-		elif not is_still_a_target(target):
-			target = nearest_enemy()
-		if personality != "aggressive":
-			grudge_left = grudge_time
+			if personality != "aggressive":
+				grudge_left = grudge_time
 
 
 # sail_in(), cruise(), escort(), explore() and hunt() each set throttle_wish
@@ -648,6 +652,13 @@ func nearest_bottle() -> Node3D:
 # True if `other` can still be fought: a ship that isn't sinking, or a
 # kraken tentacle that isn't leaving. Never its own ship.
 # Untyped: `other` may already be freed, which a typed argument rejects.
+# True if `other` is on its side: another computer ship that isn't a pirate
+# (high scorers and their escorts, say), while it isn't a pirate itself.
+func is_ally(other: Node3D) -> bool:
+	return other.is_in_group("ships") and other.player == 0 \
+		and other.get("hostile") != true and ship.get("hostile") != true
+
+
 func is_still_a_target(other) -> bool:
 	if not is_instance_valid(other) or other == ship:
 		return false

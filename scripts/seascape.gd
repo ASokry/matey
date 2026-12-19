@@ -65,6 +65,8 @@ const MIN_PASSAGE_WIDTH := 6.0
 const ARRIVE_DEPTH := 10.0
 ## Arriving ships side by side, this far apart.
 const ARRIVE_SPACING := 4.0
+# Open water a ship needs all round where it sails in (see open_spot_near).
+const ARRIVE_ROOM := 2.0
 const PassageScript := preload("res://scripts/passage.gd")
 # How high each sits: an island's beach and a rock's foot both rest on the
 # seabed, but the island's model is built from the water line down.
@@ -161,10 +163,26 @@ func place_arrival(ship: Node3D, from: String, side: String, index := 0, count :
 	var out: Vector3 = SIDES[back.side]
 	var middle := passage_spot(back, Sea.half_size(self)) - out * ARRIVE_DEPTH
 	var offset := (index - (count - 1) / 2.0) * ARRIVE_SPACING
-	var spot := middle + along_wall(out) * offset
+	var spot := open_spot_near(middle + along_wall(out) * offset, out)
 	ship.position.x = spot.x
 	ship.position.z = spot.z
 	ship.rotation.y = Sea.facing(-out)
+
+
+## `spot` if a ship has room there, else the nearest spot that does a little
+## further in or along the wall (a seascape may have a rock or a bank right
+## inside its passage). `out` points out through the wall.
+func open_spot_near(spot: Vector3, out: Vector3) -> Vector3:
+	var along := along_wall(out)
+	var tries: Array[Vector3] = []
+	for deeper in [0.0, 4.0, 8.0, 12.0, -4.0]:
+		for sideways in [0.0, 3.0, -3.0, 6.0, -6.0, 9.0, -9.0]:
+			tries.append(spot - out * deeper + along * sideways)
+	tries.sort_custom(func(a: Vector3, b: Vector3): return a.distance_to(spot) < b.distance_to(spot))
+	for place in tries:
+		if Sea.has_room(self, place, ARRIVE_ROOM):
+			return place
+	return spot  # nowhere better: as the seascape says
 
 
 static func opposite_side(side: String) -> String:

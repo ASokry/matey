@@ -100,7 +100,7 @@ func _on_ship_sank(ship: Node3D) -> void:
 
 func _process(delta: float) -> void:
 	handle_quit(delta)
-	var game_mode := get_tree().get_first_node_in_group("game_mode")
+	var game_mode := Sea.first(self, "game_mode")
 	if game_mode and game_mode.someone_left and GameMode.player_count() == 0 \
 			and HighScores.entering.is_empty():
 		set_process(false)  # everyone has quit
@@ -123,7 +123,7 @@ func _process(delta: float) -> void:
 
 # What the bar says now, or "" for nothing.
 func prompt_text() -> String:
-	var game_mode := get_tree().get_first_node_in_group("game_mode")
+	var game_mode := Sea.first(self, "game_mode")
 	var respawn: bool = game_mode == null or game_mode.respawn
 	var empty: Array[int] = []
 	var lines: Array[String] = []
@@ -188,7 +188,7 @@ func handle_quit(delta: float) -> void:
 			sunk.erase(player)
 			quit_shown.erase(player)
 			quit_held.erase(player)
-			get_tree().get_first_node_in_group("game_mode").leave(player)
+			Sea.first(self, "game_mode").leave(player)
 
 
 # The keyboard key for `player`'s `control` (boat.gd), e.g. "F".
@@ -199,7 +199,7 @@ func key_name(player: int, control: String) -> String:
 # True with Player respawn off once everyone playing has sunk and can't
 # sail again (a battle nobody joined never ends).
 func is_game_over() -> bool:
-	var game_mode := get_tree().get_first_node_in_group("game_mode")
+	var game_mode := Sea.first(self, "game_mode")
 	if game_mode == null or game_mode.respawn or GameMode.player_count() == 0:
 		return false
 	if not HighScores.entering.is_empty():

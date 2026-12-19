@@ -50,6 +50,8 @@ var target := Vector3.ZERO
 var target_timer := 0.0
 # Ships it threw, and when: {ship: age at the throw}.
 var last_thrown := {}
+# Ships thrown and not yet landed (the spout waits for them before freeing).
+var throws_in_air := 0
 var funnel_material: ShaderMaterial
 var spray: GPUParticles3D
 
@@ -84,7 +86,20 @@ func die_away() -> void:
 	var tween := create_tween().set_parallel(true)
 	tween.tween_property(self, "scale", Vector3(0.05, 1.0, 0.05), FADE_TIME)
 	tween.tween_method(set_opacity, OPACITY, 0.0, FADE_TIME)
-	tween.chain().tween_callback(queue_free)
+	tween.chain().tween_callback(free_when_landed)
+
+
+# Frees the spout once no ship it threw is still in the air: the throw runs
+# through the spout's own functions, so freeing it sooner would leave the
+# ship hanging in mid-air for good. Gives up after one throw's time (a ship
+# freed mid-air never lands).
+func free_when_landed() -> void:
+	visible = false
+	var waited := 0.0
+	while throws_in_air > 0 and waited < LIFT_TIME + FLY_TIME + 1.0:
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+	queue_free()
 
 
 # Tweened to fade the funnel in and out.
@@ -143,6 +158,7 @@ func catch_ships() -> void:
 # Up and round the funnel, then through the air to a landing spot.
 func throw(ship: Node3D) -> void:
 	last_thrown[ship] = age
+	throws_in_air += 1
 	ship.thrown = true  # boat.gd: no sailing or firing in the air
 	ship.speed = 0.0
 	ship.recoil = Vector3.ZERO
@@ -160,8 +176,8 @@ func throw(ship: Node3D) -> void:
 		+ Vector3.UP * (start.y + lift_height)
 	var lift_spin := TAU * SPIN_TURNS * LIFT_TIME / (LIFT_TIME + FLY_TIME)
 
-	# The tween belongs to the ship, so the throw finishes even if the
-	# waterspout is freed meanwhile (and stops if the ship is).
+	# The tween belongs to the ship, so it stops if the ship is freed. Its
+	# steps are the spout's, so the spout waits for it (free_when_landed).
 	var tween := ship.create_tween()
 	tween.tween_method(func(t: float):
 		if ship.sinking:
@@ -185,6 +201,7 @@ func throw(ship: Node3D) -> void:
 
 # Splash down: back in the water, steerable again, and `damage` hits.
 func land(ship: Node3D, landing: Vector3) -> void:
+	throws_in_air -= 1
 	ship.thrown = false
 	if ship.sinking:
 		return

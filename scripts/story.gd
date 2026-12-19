@@ -123,7 +123,7 @@ var run := 0
 var message: Label
 var message_tween: Tween = null
 # Compiled once: the first number in a line, and anything that isn't part of a word.
-var number_regex := RegEx.create_from_string("\\d+(\\.\\d+)?")
+var number_regex := RegEx.create_from_string("\\d*\\.?\\d+")  # 5, 2.5 and .5
 var non_word_regex := RegEx.create_from_string("[^a-z0-9.]")
 
 
@@ -359,9 +359,15 @@ func starts_with_any(words: PackedStringArray, starts: Array) -> bool:
 
 # Everything after the first word, as written ("say Beware!" -> "Beware!"),
 # without surrounding quotes.
+# The message in a say line: what comes after its say word ("say", "show
+# message", ...), or after its first word.
 func text_after_first_word(line: String) -> String:
-	var space := line.find(" ")
-	var text := line.substr(space + 1).strip_edges() if space >= 0 else ""
+	var start := line.find(" ")
+	var lower := line.to_lower()
+	for word: String in SAY_WORDS:
+		if lower.begins_with(word + " ") and word.length() > start:
+			start = word.length()
+	var text := line.substr(start + 1).strip_edges() if start >= 0 else ""
 	return text.trim_prefix("\"").trim_suffix("\"")
 
 

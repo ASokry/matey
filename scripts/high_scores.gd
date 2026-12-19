@@ -67,6 +67,8 @@ const PANEL_COLOR := Color(0.04, 0.08, 0.18, 0.92)
 ## Players entering initials right now: {player: true}. Static, so
 ## game_mode.gd and restart.gd can check it.
 static var entering := {}
+# Their entries, waiting to go in the table: {player: entry}.
+static var pending := {}
 # The initials each player last entered, offered again next time.
 static var last_initials := {1: "AAA", 2: "AAA"}
 
@@ -107,8 +109,12 @@ static func beats(entry: Dictionary, other: Dictionary) -> bool:
 
 
 ## True if `entry` would make the table.
-static func qualifies(entry: Dictionary) -> bool:
+## `ahead`: entries still having their initials typed in, which will be in
+## the table first (both players sinking at once can't both take the last row).
+static func qualifies(entry: Dictionary, ahead: Array = []) -> bool:
 	var table := load_table()
+	for other: Dictionary in ahead:
+		table = with_entry(table, other)
 	return entry["score"] > 0 and (table.size() < TABLE_SIZE or beats(entry, table[-1]))
 
 
@@ -120,18 +126,24 @@ static func clear() -> void:
 ## Adds `entry` below any it doesn't beat, and saves. Returns its row (0 = best),
 ## or -1 if it didn't make the table after all.
 static func add(entry: Dictionary) -> int:
-	var table := load_table()
-	var row := table.size()
-	for i in table.size():
-		if beats(entry, table[i]):
-			row = i
-			break
-	table.insert(row, entry)
-	table.resize(mini(table.size(), TABLE_SIZE))
+	var table := with_entry(load_table(), entry)
 	var file := ConfigFile.new()
 	file.set_value("scores", "table", table)
 	file.save(SAVE_FILE)
-	return row if row < TABLE_SIZE else -1
+	return table.find(entry)
+
+
+# `table` with `entry` put in below any it doesn't beat, cut to TABLE_SIZE.
+static func with_entry(table: Array, entry: Dictionary) -> Array:
+	var placed := table.duplicate()
+	var row := placed.size()
+	for i in placed.size():
+		if beats(entry, placed[i]):
+			row = i
+			break
+	placed.insert(row, entry)
+	placed.resize(mini(placed.size(), TABLE_SIZE))
+	return placed
 
 
 # =============================================================================
@@ -167,6 +179,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	entering.clear()  # the battle is going away mid-entry
+	pending.clear()
 
 
 # Starts watching each player's new ship; a player sailing again also
@@ -219,8 +232,9 @@ func record(ship: Node3D) -> void:
 		"player": player,
 		"color": ship.sail_color.to_html(false),
 	}
-	if not qualifies(entry):
+	if not qualifies(entry, pending.values()):
 		return
+	pending[player] = entry
 	entering[player] = true  # from now, so "sail again" never flashes up
 	# A tween, not a timer: it dies with this node if the battle is replaced.
 	create_tween().tween_callback(open_entry.bind(entry)).set_delay(SHOW_DELAY)
@@ -239,6 +253,7 @@ func _on_initials_entered(entry: Dictionary, panel: Control) -> void:
 	var row := add(entry)
 	panel.queue_free()
 	entering.erase(player)
+	pending.erase(player)
 	var table := Table.new(load_table(), row, 24)
 	var frame := framed(table)
 	halves[player].add_child(frame)

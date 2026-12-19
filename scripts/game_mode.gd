@@ -211,24 +211,28 @@ func sail_through(passage: Dictionary, ship: Node3D) -> void:
 			or not passage.to in Seascape.seascape_names():
 		return  # already on the way, or it leads nowhere
 	var here := Seascape.of(self)
-	var state: Dictionary = ship.carry_state()
-	var scores := get_tree().get_first_node_in_group("high_scores")
-	if scores:
-		state["high_score"] = scores.watched.get(ship, {})
-	var trip := {"to": passage.to, "from": here.built_name if here else "",
-		"side": passage.side, "ships": {player: state}}
 	var my_holder := Sea.holder_of(self)
-	var meeting := sea_built_as(passage.to, my_holder)
-	var rebuild_main := meeting == null and main_sea_free(player)
-	var followers := sunk_players_in(my_holder, player)
+	# A first guess at where it leads, for how much of the screen fades. It's
+	# worked out again once the screen is covered: the other player may have
+	# sailed somewhere, sunk or joined meanwhile.
+	var guess := sea_built_as(passage.to, my_holder) == null and main_sea_free(player)
 	travelling[player] = true
-	var half := player if split_screen().is_on(get_tree()) and not rebuild_main_alone(rebuild_main) else 0
+	var half := player if split_screen().is_on(get_tree()) and not rebuild_main_alone(guess) else 0
 	var fade := VoyageFade.new("Sailing to %s..." % String(passage.to).capitalize(), half)
 	get_tree().root.add_child(fade)  # outlives this sea
 	fade.cover(func():
-		if not is_instance_valid(ship):
+		if not is_instance_valid(ship) or ship.sinking:
 			travelling.erase(player)
 			return  # sank or quit meanwhile
+		var state: Dictionary = ship.carry_state()
+		var scores := get_tree().get_first_node_in_group("high_scores")
+		if scores:
+			state["high_score"] = scores.watched.get(ship, {})
+		var trip := {"to": passage.to, "from": here.built_name if is_instance_valid(here) else "",
+			"side": passage.side, "ships": {player: state}}
+		var meeting := sea_built_as(passage.to, my_holder)
+		var rebuild_main := meeting == null and main_sea_free(player)
+		var followers := sunk_players_in(my_holder, player)
 		leave_sea(ship)
 		if rebuild_main:
 			voyage = trip
@@ -331,18 +335,28 @@ func leave_sea(ship: Node3D) -> void:
 
 # Closes the extra sea held by `holder` if no player is in it any more
 # (`leaving` is on the way out).
-func close_if_empty(holder: Node, leaving := 0) -> void:
-	if not is_instance_valid(holder):
+# Static, so it still works from a timer after this sea has gone.
+static func close_if_empty(holder: Node, leaving := 0) -> void:
+	if not is_instance_valid(holder) or not holder.is_inside_tree():
 		return
 	for other in [1, 2]:
 		if other != leaving and is_person(other) and homes.get(other) == holder:
 			return
 	if homes.get(leaving) == holder:
 		homes.erase(leaving)
-	split_screen().give_back_words(get_tree(), holder)
+	var tree := holder.get_tree()
+	split_screen().give_back_words(tree, holder)
 	holder.queue_free()
-	if extra_seas().is_empty() and GameMode.player_count() < 2:
-		split_screen().set_on(get_tree(), false)  # back to one view
+	var others_open := tree.get_nodes_in_group(Sea.EXTRA_SEAS).any(
+		func(other): return not other.is_queued_for_deletion())
+	if not others_open and GameMode.player_count() < 2:
+		split_screen().set_on(tree, false)  # back to one view
+
+
+# A player left from the sea held by `holder` a moment ago: it closes
+# unless they've joined again meanwhile (and sailed back into it).
+static func close_after_leaving(holder: Node, player: int) -> void:
+	close_if_empty(holder, 0 if is_person(player) else player)
 
 
 ## Builds an extra sea for the ship sailing in on `trip` ({to, from, side,
@@ -566,7 +580,7 @@ func leave(player: int) -> void:
 	var holder := home_of(player)
 	if holder:
 		# Their extra sea closes once its ship has slipped under.
-		get_tree().create_timer(LEAVE_SINK_TIME).timeout.connect(close_if_empty.bind(holder, player))
+		get_tree().create_timer(LEAVE_SINK_TIME).timeout.connect(close_after_leaving.bind(holder, player))
 	someone_left = true
 	get_tree().call_group(PLAYERS_CHANGED, "_on_players_changed")
 

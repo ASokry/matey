@@ -341,7 +341,7 @@ nearest the players.
 	sinks a ship or is beaten.
   - The ship that beats it gets red sails.
   - A story can summon several tentacles at once (`summon tentacles 3`);
-    the timer then adds up their HP.
+	the timer then adds up their HP.
 - **Whirlpool:** drags ships and bottles round and in. Its middle does
   1 hit every 2 seconds; at full sail you can break free.
 - **Storm:** it builds a stage every 12 seconds, up to its severity (1–4):

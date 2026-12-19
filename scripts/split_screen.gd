@@ -175,7 +175,7 @@ func show_sea_words() -> void:
 		var target: Viewport = view if view else holder  # holder: drawn where nobody sees
 		for layer in sea_layers(holder.get_child(0)):
 			if layer.custom_viewport != target:
-				layer.custom_viewport = target
+				point_layer(layer, target)
 
 
 # Gives each extra sea's words back to its own holder, before the halves
@@ -188,6 +188,28 @@ static func give_back_words(tree: SceneTree, only_holder: Node = null) -> void:
 		for layer in sea_layers(holder.get_child(0)):
 			if layer.custom_viewport != holder:
 				layer.custom_viewport = holder
+
+
+# Draws `layer` (an extra sea's words) in `target`, a half of the screen.
+# The engine trips over a layer drawn in another viewport when either of them
+# leaves the tree first (an error about "child_order_changed" when a sea
+# closes, the main sea is built again, or the game quits), so whichever goes
+# first sends the layer back to its own sea's viewport just before.
+static func point_layer(layer: CanvasLayer, target: Viewport) -> void:
+	var go_home := send_layer_home.bind(layer)
+	if not layer.tree_exiting.is_connected(go_home):
+		layer.tree_exiting.connect(go_home)
+	if not target.tree_exiting.is_connected(go_home):
+		target.tree_exiting.connect(go_home)
+	layer.custom_viewport = target
+
+
+static func send_layer_home(layer) -> void:  # untyped: it may be freed by now
+	if not is_instance_valid(layer) or not (layer as Node).is_inside_tree():
+		return
+	var own := (layer as Node).get_viewport()
+	if own and (layer as CanvasLayer).custom_viewport != own:
+		(layer as CanvasLayer).custom_viewport = own
 
 
 func _exit_tree() -> void:

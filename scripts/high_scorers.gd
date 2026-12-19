@@ -144,6 +144,8 @@ func summon_admirals(count: int) -> void:
 			push_warning("High scorers: no open water for an admiral to sail in.")
 			continue
 		bring_captain(admirals[i], way_in, this_run)
+	if run == this_run and enabled and ships.is_empty():
+		enabled = false  # nobody came: off again, so it can be switched on
 
 
 # Brings in the captain of table `entry` at `way_in`, named and announced,

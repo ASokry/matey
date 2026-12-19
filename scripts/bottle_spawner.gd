@@ -63,7 +63,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not enabled:
 		return
-	if get_tree().get_node_count_in_group("pickups") >= max_bottles:
+	if Sea.nodes(self, "pickups").size() >= max_bottles:
 		return  # full: wait until one is picked up
 	waited += delta
 	if waited >= next_gap:
