@@ -85,6 +85,11 @@ Monster screams.wav by [gpag1](https://freesound.org/s/391552/), from
 [freesound](https://freesound.org)
 License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
 
+**Rank up sfx** (`audio/sfx/rank_up.wav`)
+Army Rank Up 1 by [PearceWilsonKing](https://freesound.org/s/274144/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
 **Waves ambience** (`audio/ambience/waves.ogg`)
 Wilkies Pools Waterfalls by [laughatlantic](https://freesound.org/s/565737/), from
 [freesound](https://freesound.org)
