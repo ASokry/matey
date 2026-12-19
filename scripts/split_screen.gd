@@ -32,6 +32,8 @@ const WHOLE_SCREEN := ["Restart", "Ranks", "HighScores", "Fullscreen", "Debug"]
 
 # What was switched off, to put back afterwards.
 var main_camera: Camera3D
+# The row holding both halves (hidden until the cameras are placed).
+var halves: HBoxContainer
 var wind: Node
 var wind_sock_layer: CanvasLayer
 # Each half's SubViewport and the wind sock in it: {player: ...}.
@@ -108,7 +110,9 @@ func build_halves() -> void:
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	row.add_theme_constant_override("separation", DIVIDER_WIDTH)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.visible = false  # until the chase cameras are in place (see _process)
 	add_child(row)
+	halves = row
 
 	for player in [1, 2]:
 		row.add_child(make_half(player))
@@ -154,6 +158,10 @@ func add_sock(player: int, sea_wind) -> void:
 
 
 func _process(_delta: float) -> void:
+	# Shows the halves only once both cameras have jumped to their ships, so
+	# the first frame isn't the world seen from the wrong place.
+	if is_instance_valid(halves) and not halves.visible:
+		halves.visible = views.values().all(func(view): return view.get_camera_3d().placed)
 	show_seas()
 	show_sea_words()
 

@@ -24,6 +24,12 @@ var ship: Node3D
 var placed := false
 
 
+# Moves into place straight away, so the first frame doesn't show the world
+# from the origin (inside a ship or an island) before the first physics tick.
+func _ready() -> void:
+	_physics_process(0.0)
+
+
 # On the physics tick, like the ships, so they don't jitter on screen.
 func _physics_process(delta: float) -> void:
 	var target := ship_to_follow()

@@ -26,6 +26,7 @@
 [ext_resource type="Script" uid="uid://dwbnfsj5rgvbn" path="res://scripts/royal_fleet.gd" id="27_royal_fleet"]
 [ext_resource type="Script" uid="uid://8icwda20w0ub" path="res://scripts/high_scores.gd" id="28_high_scores"]
 [ext_resource type="Script" uid="uid://d4bajd1ihj5ly" path="res://scripts/high_scorers.gd" id="29_high_scorers"]
+[ext_resource type="Script" path="res://scripts/toon_style.gd" id="99_toon_style"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_efxa6"]
 panorama = ExtResource("1_og1vs")
@@ -169,6 +170,9 @@ start_skybox = "day"
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=995701571]
 transform = Transform3D(-0.8660254, -0.43301278, 0.25, 0, 0.49999997, 0.86602545, -0.50000006, 0.75, -0.43301266, 0, 0, 0)
 shadow_enabled = true
+
+[node name="ToonStyle" type="Node" parent="."]
+script = ExtResource("99_toon_style")
 
 [node name="Ground" type="MeshInstance3D" parent="." unique_id=1376176349]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2, 0)
