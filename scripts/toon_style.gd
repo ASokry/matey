@@ -99,8 +99,13 @@ func sweep() -> void:
 
 
 # Makes each of a mesh's materials toon. Each material is only changed once.
-func toonify_mesh(mesh: MeshInstance3D) -> void:
-	if not is_instance_valid(mesh) or mesh.mesh == null:
+# Untyped, because a mesh can be freed before a deferred call reaches here
+# (a typed argument then fails with "Cannot convert argument 1").
+func toonify_mesh(node) -> void:
+	if not is_instance_valid(node) or not node is MeshInstance3D:
+		return
+	var mesh: MeshInstance3D = node
+	if mesh.mesh == null:
 		return
 	if mesh.material_override is BaseMaterial3D:
 		toonify_material(mesh.material_override)
