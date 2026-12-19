@@ -29,6 +29,7 @@ height = 0.05
 [node name="FrenchShip" type="Node3D"]
 script = ExtResource("1_french")
 player = 0
+ship_file = "res://ships/french.txt"
 max_hits = 10
 rear_sail_hits = 5
 front_sail_hits = 8

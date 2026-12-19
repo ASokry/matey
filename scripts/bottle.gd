@@ -1,18 +1,19 @@
 extends RigidBody3D
 ## A message in a bottle bobbing on the water. The first ship to touch it
 ## (its hitbox calls pick_up) gets the bottle's effect:
-##   RED    heal   : repairs one hit, even past full health.
-##   BLUE   speed  : sails 50% faster for 30 seconds.
-##   YELLOW shield : takes no damage for 30 seconds.
-## Speed and shield make the ship glow in that colour (add_effect in boat.gd);
-## another of the same kind restarts the clock.
+##   RED    heal   : repairs one hit, with no maximum (spare health).
+##   BLUE   speed  : doubles top speed for 30 seconds. Another one doubles
+##                  it again and restarts the clock.
+##   YELLOW shield : blocks every hit at first, then fewer and fewer as its
+##                  30 seconds run out. Another one restarts it.
+## Speed and shield make the ship glow in that colour (add_effect in boat.gd).
+## bottle_spawner.gd drops them about 4 red to 2 blue to 1 yellow.
 ##
-## It floats with no code (the WaterVolume pushes it up). A pulsing beam and
-## glow in its colour make it easy to spot; they stay upright as it rolls.
+## It floats with no code (the WaterVolume pushes it up). An optional pulsing
+## beam and glow in its colour stay upright as it rolls.
 ##
 ## HOW TO USE
-##   bottle.tscn is the finished bottle; bottle_spawner.gd drops them in and
-##   picks the kind at random.
+##   bottle.tscn is the finished bottle; bottle_spawner.gd drops them in.
 
 ## The three kinds of bottle (see above).
 enum Kind { HEAL, SPEED, SHIELD }
@@ -28,7 +29,7 @@ enum Kind { HEAL, SPEED, SHIELD }
 # none) and popup text.
 const KIND_COLORS := [Color(1.0, 0.22, 0.18), Color(0.25, 0.55, 1.0), Color(1.0, 0.85, 0.2)]
 const KIND_EFFECTS := ["", "speed", "shield"]
-const KIND_POPUPS := ["+%d", "SPEED!", "SHIELD!"]
+const KIND_POPUPS := ["+%d", "SPEED x%d!", "SHIELD!"]
 # A red bottle gives the ship a quick red glow, this long, as it heals.
 const HEAL_GLOW_TIME := 1.0
 # How strongly the bottle model is tinted its colour (0 = not at all).
@@ -57,9 +58,14 @@ func _ready() -> void:
 	make_beacon()
 
 
-# Keeps the beam and glow upright over the bottle (they're top_level, so
-# they don't roll with it).
 func _process(_delta: float) -> void:
+	if beam.visible:
+		place_beacon()
+
+
+# Keeps the beam and glow over the bottle (they're top_level, so they don't
+# roll with it).
+func place_beacon() -> void:
 	beam.global_position = global_position + Vector3.UP * (BEAM_HEIGHT / 2.0)
 	glow.global_position = global_position + Vector3.UP * 0.5
 
@@ -67,10 +73,9 @@ func _process(_delta: float) -> void:
 # Builds the beam of light and the glow, and sets them pulsing.
 func make_beacon() -> void:
 	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # lit or not, same colour
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	# Plain see-through colour, not added light: added light washes out to
-	# pink or white over the bright sea, and the colour is the point.
+	# See-through colour, not additive: additive washes out over the bright sea.
 	material.albedo_color = Color(color(), 0.5)
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = BEAM_WIDTH * 0.3  # fades to a point at the top
@@ -81,7 +86,7 @@ func make_beacon() -> void:
 	beam = MeshInstance3D.new()
 	beam.mesh = mesh
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	beam.top_level = true  # positioned by hand in _process, never tilted
+	beam.top_level = true  # placed by place_beacon(), never tilted
 	add_child(beam)
 
 	glow = OmniLight3D.new()
@@ -103,6 +108,8 @@ func make_beacon() -> void:
 func set_beacon(on: bool) -> void:
 	beam.visible = on
 	glow.visible = on
+	if on:
+		place_beacon()
 
 
 # This kind's colour.
@@ -111,22 +118,23 @@ func color() -> Color:
 
 
 # Tints the model its kind's colour, on its own copy of each material so
-# other bottles keep theirs. Tells them apart with the beacons off too.
+# other bottles keep theirs.
 func tint_bottle() -> void:
+	var tint := Color.WHITE.lerp(color(), BOTTLE_TINT)
 	for part: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		for surface in part.mesh.get_surface_count():
 			var material := part.mesh.surface_get_material(surface) as StandardMaterial3D
 			if material == null:
 				continue
 			var tinted := material.duplicate() as StandardMaterial3D
-			tinted.albedo_color = Color.WHITE.lerp(color(), BOTTLE_TINT)
+			tinted.albedo_color = tint
 			part.set_surface_override_material(surface, tinted)
 
 
 # A ship touched the bottle: give it the effect and remove the bottle.
 func pick_up(ship: Node3D) -> void:
 	if taken:
-		return  # both ships touched it in the same moment: first one wins
+		return  # two ships touched it at once: first one wins
 	taken = true
 	match kind:
 		Kind.HEAL:
@@ -140,12 +148,18 @@ func pick_up(ship: Node3D) -> void:
 	queue_free()
 
 
-# "+1", "SPEED!" or "SHIELD!" in the bottle's colour, rising and fading
-# above the ship.
+# "+1", "SPEED x2!" (x4 for two...) or "SHIELD!" in the bottle's colour,
+# rising and fading above the ship.
 func show_popup(ship: Node3D) -> void:
 	var label := Label3D.new()
 	var text: String = KIND_POPUPS[kind]
-	label.text = text % repair if kind == Kind.HEAL else text
+	match kind:
+		Kind.HEAL:
+			text = text % repair
+		Kind.SPEED:
+			var stacks: int = ship.effects.get("speed", {}).get("stacks", 1)  # none if sinking
+			text = text % roundi(pow(ship.speed_boost, stacks))
+	label.text = text
 	label.font_size = 96
 	label.outline_size = 16
 	label.modulate = color()

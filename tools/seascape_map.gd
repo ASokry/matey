@@ -1,12 +1,11 @@
 extends Control
-## The Seascape Maker's map: the sea seen from above, x to the right and z
-## down the screen (as the game's camera sees it at the start). It draws the
-## seascape the maker (seascape_maker.gd) holds and turns mouse clicks into
-## edits on it.
+## The Seascape Maker's map: the sea from above, x right and z down (as the
+## game's camera starts). Draws the maker's seascape and turns mouse input
+## into edits on it.
 ##
 ## Mouse: left to pick, drag and place; wheel to zoom; right or middle drag,
-## or a left drag on empty sea, to pan. Shift while dragging for 0.1 steps
-## (otherwise positions land on whole units).
+## or left drag on empty sea, to pan. Positions snap to whole units, or 0.1
+## with Shift.
 
 const OUTSIDE := Color(0.05, 0.09, 0.14)
 const SEA := Color(0.13, 0.36, 0.52)
@@ -21,9 +20,13 @@ const ROCK_EDGE := Color(0.32, 0.32, 0.36)
 const PICKED := Color(1.0, 0.85, 0.2)
 const BAD := Color(1.0, 0.3, 0.25)
 const START := Color(1, 1, 1, 0.55)
+const PASSAGE := Color(1.0, 0.8, 0.25)
+# Each ship's start, in its sail colour (main.tscn).
+const SHIP_COLORS := {"start 1": Color(0.95, 0.95, 0.9), "start 2": Color(0.25, 0.5, 1.0)}
+const SHIP_EDGE := Color(0.1, 0.1, 0.12)
 const GRID_STEP := 10.0  # units between grid lines
 const HANDLE := 6.0  # half the size of a land point's square, in pixels
-const GRAB := 10.0  # how near the mouse must be to grab a point, in pixels
+const GRAB := 10.0  # grab distance for points and edges, in pixels
 const ZOOM_STEP := 1.15
 const MIN_SCALE := 0.2  # pixels per unit
 const MAX_SCALE := 60.0
@@ -36,7 +39,7 @@ var fitted := false  # zoomed to the whole sea at least once
 # What a held mouse button is doing: "", "piece", "point" or "pan".
 var dragging := ""
 var drag_offset := Vector2.ZERO  # from the mouse to the dragged piece
-var drag_moved := false  # the mouse moved since the button went down
+var drag_moved := false  # moved more than 4 pixels since the press
 var press_position := Vector2.ZERO
 var mouse_world := Vector2.ZERO  # the sea point under the mouse
 var mouse_inside := false
@@ -92,16 +95,23 @@ func _draw() -> void:
 	draw_rect(sea_rect, SEA)
 	draw_grid(half)
 	var pieces: Array = maker.pieces
-	for i in pieces.size():  # land first, so islands and rocks sit on top
+	for i in pieces.size():  # land first, so islands and rocks draw on top
 		if pieces[i]["kind"] == "land":
 			draw_land(pieces[i], i == maker.selected)
 	for i in pieces.size():
-		if pieces[i]["kind"] != "land":
+		if not pieces[i]["kind"] in ["land", maker.PASSAGE]:
 			draw_piece(pieces[i], i == maker.selected, 1.0)
-	draw_start()
+	draw_starts()
 	draw_rect(sea_rect, WALL, false, 3.0)
-	if mouse_inside and maker.tool in maker.PIECE_KINDS:
+	for i in pieces.size():  # passages over the wall they cut
+		if pieces[i]["kind"] == maker.PASSAGE:
+			draw_piece(pieces[i], i == maker.selected, 1.0)
+	if mouse_inside and (maker.tool in maker.PIECE_KINDS or maker.tool in maker.START_KINDS):  # faint preview
 		draw_piece({"kind": maker.tool, "x": mouse_world.x, "z": mouse_world.y, "turn": 0.0, "size": 1.0}, false, 0.5)
+	if mouse_inside and maker.tool == maker.PASSAGE:
+		var preview := {"kind": maker.PASSAGE, "to": "", "width": Seascape.PASSAGE_WIDTH}
+		maker.snap_passage(preview, mouse_world)
+		draw_piece(preview, false, 0.5)
 	draw_new_shore()
 	if mouse_inside:
 		var where := "x %s   z %s" % [maker.number_text(mouse_world.x), maker.number_text(mouse_world.y)]
@@ -109,7 +119,7 @@ func _draw() -> void:
 			HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color.WHITE)
 
 
-# Lines every GRID_STEP units, brighter through the middle.
+# Lines every GRID_STEP units, brighter through the centre.
 func draw_grid(half: float) -> void:
 	var value := -floorf(half / GRID_STEP) * GRID_STEP
 	while value <= half:
@@ -119,13 +129,12 @@ func draw_grid(half: float) -> void:
 		value += GRID_STEP
 
 
-# Sand, with grass a little way in, as land.gd builds it. A shore that
-# crosses itself can't be filled, so it's drawn as a red line instead.
+# Sand with grass inside, as land.gd builds it. A shore that crosses itself
+# can't be filled, so it's drawn as a red line.
 func draw_land(piece: Dictionary, picked: bool) -> void:
 	var shore: PackedVector2Array = piece["shore"]
 	var on_screen := screen_points(shore)
-	var closed := on_screen.duplicate()
-	closed.append(on_screen[0])
+	var closed := closed_loop(on_screen)
 	if Geometry2D.triangulate_polygon(shore).is_empty():
 		draw_polyline(closed, BAD, 3.0)
 	else:
@@ -135,17 +144,25 @@ func draw_land(piece: Dictionary, picked: bool) -> void:
 		draw_polyline(closed, SAND_EDGE, 1.5)
 	if picked:
 		draw_polyline(closed, PICKED, 2.5)
+		var half := Vector2.ONE * HANDLE
 		for i in on_screen.size():
-			var box := Rect2(on_screen[i] - Vector2.ONE * HANDLE, Vector2.ONE * HANDLE * 2.0)
+			var box := Rect2(on_screen[i] - half, half * 2.0)
 			draw_rect(box, PICKED if i == maker.selected_point else Color.WHITE)
 			draw_rect(box, Color.BLACK, false, 1.0)
 
 
-# Fills a shape, skipping one that can't be cut into triangles (Godot
-# reports an error for those).
+# Fills a shape, skipping one that can't be triangulated (Godot would
+# report an error).
 func fill(points: PackedVector2Array, color: Color) -> void:
 	if not Geometry2D.triangulate_polygon(points).is_empty():
 		draw_colored_polygon(points, color)
+
+
+# The points with the first repeated at the end, for an outline.
+func closed_loop(points: PackedVector2Array) -> PackedVector2Array:
+	var closed := points.duplicate()
+	closed.append(points[0])
+	return closed
 
 
 # An island or rock, outlined from its real model (see maker.outline_of).
@@ -153,28 +170,49 @@ func draw_piece(piece: Dictionary, picked: bool, alpha: float) -> void:
 	var outline: PackedVector2Array = screen_points(maker.outline_of(piece))
 	if outline.size() < 3:
 		return
+	if piece["kind"] == maker.PASSAGE:
+		# A gold gap in the wall, labelled with where it leads.
+		fill(outline, Color(PASSAGE, 0.35 * alpha))
+		draw_polyline(closed_loop(outline), PICKED if picked else Color(PASSAGE, alpha), 2.5 if picked else 1.5)
+		if piece["to"] != "":
+			var middle := Vector2.ZERO
+			for point in outline:
+				middle += point / outline.size()
+			var text: String = "to " + piece["to"]
+			var font := get_theme_default_font()
+			var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+			draw_string(font, middle + Vector2(-width / 2.0, FONT_SIZE / 3.0), text,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(PASSAGE, alpha))
+		return
+	if piece["kind"] in maker.START_KINDS:
+		fill(outline, Color(SHIP_COLORS[piece["kind"]], alpha))
+		draw_polyline(closed_loop(outline), PICKED if picked else Color(SHIP_EDGE, alpha), 2.5 if picked else 1.0)
+		return
 	var island: bool = piece["kind"] == "island"
-	var fill_color := SAND if island else ROCK
-	fill(outline, Color(fill_color, alpha))
+	fill(outline, Color(SAND if island else ROCK, alpha))
 	if island:
-		# The grassy hill in the middle.
+		# The grassy hill: the outline shrunk towards the middle.
 		var middle := to_screen(Vector2(piece["x"], piece["z"]))
 		var hill := PackedVector2Array()
 		for point in outline:
 			hill.append(middle + (point - middle) * 0.55)
 		fill(hill, Color(GRASS, alpha))
-	var closed := outline.duplicate()
-	closed.append(outline[0])
-	draw_polyline(closed, PICKED if picked else Color(SAND_EDGE if island else ROCK_EDGE, alpha), 2.5 if picked else 1.0)
+	var edge_color := PICKED if picked else Color(SAND_EDGE if island else ROCK_EDGE, alpha)
+	draw_polyline(closed_loop(outline), edge_color, 2.5 if picked else 1.0)
 
 
-# Where the ships start, which should stay clear.
-func draw_start() -> void:
-	for start: Vector2 in maker.SHIP_STARTS:
-		draw_circle(to_screen(start), maxf(1.0 * view_scale, 2.0), START)
-		draw_arc(to_screen(start), maker.START_CLEARANCE * view_scale, 0, TAU, 32, START, 1.5)
-	draw_string(get_theme_default_font(), to_screen(Vector2(-2, -maker.START_CLEARANCE)) + Vector2(-40, -6),
-		"ships start", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, START)
+# Each ship's start: the clearance round it, its player number, and a faint
+# ship at its usual spot if it has no start of its own.
+func draw_starts() -> void:
+	var starts: Array[Vector2] = maker.ship_starts()
+	for i in starts.size():
+		var kind: String = maker.START_KINDS[i]
+		if maker.start_index(kind) < 0:
+			draw_piece({"kind": kind, "x": starts[i].x, "z": starts[i].y, "turn": 0.0, "size": 1.0}, false, 0.35)
+		var at := to_screen(starts[i])
+		draw_arc(at, maker.START_CLEARANCE * view_scale, 0, TAU, 32, START, 1.5)
+		draw_string(get_theme_default_font(), at + Vector2(-5, -maker.START_CLEARANCE * view_scale - 6),
+			str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, START)
 
 
 # The land being drawn: its points so far and a line to the mouse.
@@ -187,8 +225,8 @@ func draw_new_shore() -> void:
 		on_screen.append(to_screen(mouse_world))
 	if on_screen.size() > 1:
 		draw_polyline(on_screen, PICKED, 2.0)
-	for i in shore.size():
-		draw_circle(to_screen(shore[i]), HANDLE * (1.6 if i == 0 else 1.0), PICKED)
+	for i in shore.size():  # the first point is bigger: click it to finish
+		draw_circle(on_screen[i], HANDLE * (1.6 if i == 0 else 1.0), PICKED)
 
 
 # =============================================================================

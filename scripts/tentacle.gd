@@ -1,13 +1,12 @@
 extends Node3D
-## One kraken tentacle: rises out of the sea, feels around, and goes back
-## under. kraken.gd spawns it (don't place it by hand) and sets `water`;
-## tweak it in scenes/tentacle.tscn.
+## One kraken tentacle: rises, feels around, and goes back under.
+## kraken.gd spawns it and sets `water`; tweak it in scenes/tentacle.tscn.
 ##
 ## WHAT IT DOES
 ##   Rises (Poke animation), then sways (Idle) and creeps toward the nearest
-##   ship for "Stay Time" seconds. A ship touching it gets struck (Attack):
-##   "Grab Damage" hits, then it sinks back. Nothing touched: it gives up
-##   and sinks back. Cannonballs take 1 hit point, rams ("Ram Min Speed" or
+##   ship for "Stay Time" seconds. A ship touching it is struck (Attack) for
+##   "Grab Damage" hits, then it sinks back; touching nothing, it gives up and
+##   sinks back. Cannonballs take 1 hit point, rams ("Ram Min Speed" or
 ##   faster) take "Ram Damage"; at 0 it's destroyed. Either way it sends
 ##   `gone`.
 ##
@@ -18,10 +17,13 @@ extends Node3D
 ##
 ## The model ("Tentacle" by Quaternius, CC0) brings its own animations.
 
+## Sent when it's beaten, with the ship that landed the last blow (kraken.gd
+## gives the red sails and the promotion or points).
+signal beaten(slayer: Node3D)
 ## Sent once, when the tentacle is finished: destroyed, or back under water.
 signal gone
 
-## Hit points. A cannonball takes 1; a ram takes "Ram Damage".
+## Hit points.
 @export var max_hp := 10
 ## Hit points a ship takes off it by ramming it.
 @export var ram_damage := 2
@@ -72,10 +74,11 @@ var last_attacker: Node3D = null
 # Seconds until it can strike again (counts down from attack_interval).
 var rest_timer := 0.0
 
-@onready var model: Node3D = $Model
-# The model's normal size, and the squash in progress (see flinch).
-@onready var rest_scale: Vector3 = model.scale
+# The squash in progress (see flinch).
 var flinch_tween: Tween
+
+@onready var model: Node3D = $Model
+@onready var rest_scale: Vector3 = model.scale  # the model's normal size
 @onready var animations: AnimationPlayer = $Model/AnimationPlayer
 @onready var hitbox: Area3D = $Hitbox
 
@@ -96,8 +99,8 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	# The time between strikes counts down during the strike itself too, so
-	# strikes are attack_interval apart from start to start.
+	# Counts down during the strike too, so strikes are attack_interval apart
+	# from start to start.
 	if rest_timer > 0.0:
 		rest_timer -= delta
 		if rest_timer <= 0.0 and state == "feeling":
@@ -156,7 +159,7 @@ func creep_toward(target: Node3D, delta: float) -> void:
 func nearest_ship() -> Node3D:
 	var best: Node3D = null
 	var best_distance := INF
-	for ship in get_tree().get_nodes_in_group("ships"):
+	for ship in Sea.nodes(self, "ships"):
 		if ship.sinking:
 			continue
 		var distance := global_position.distance_to(ship.global_position)
@@ -208,8 +211,8 @@ func take_damage(amount: int, attacker: Node3D, where: Vector3) -> void:
 		destroy(attacker)
 
 
-# Strikes `ship` for grab_damage hits, if it's feeling around and rested.
-# Afterwards it sinks back, unless it's angry and the ship is still afloat.
+# Strikes `ship` for grab_damage hits, if feeling around and rested. Then
+# sinks back, unless it's angry and the ship is still afloat.
 func strike(ship: Node3D) -> void:
 	if state != "feeling" or rest_timer > 0.0 or ship.sinking:
 		return
@@ -238,15 +241,13 @@ func sink_back() -> void:
 	sink.tween_callback(finish)
 
 
-# Out of hit points: a big splash and it drops away. The ship that dealt the
-# last blow (`slayer`) gets red sails and, if a player's, a promotion.
+# Out of hit points: a big splash and it drops away. `beaten` tells the
+# kraken which ship (`slayer`) dealt the last blow.
 func destroy(slayer: Node3D) -> void:
 	Audio.play_sfx("kraken_death")
 	Audio.play_sfx("slayer")
 	state = "leaving"
-	if is_instance_valid(slayer) and slayer.has_method("turn_red"):
-		slayer.turn_red()
-	Ranks.promote(slayer)
+	beaten.emit(slayer)
 	var surface := Vector3(global_position.x, 0.0, global_position.z)
 	splash(surface, SPLASH_BIG)
 	splash(surface + Vector3(0.8, 0.0, 0.4), SPLASH_SMALL)
@@ -264,9 +265,8 @@ func finish() -> void:
 	queue_free()
 
 
-# A quick squash when hit, so you can see the shot landed.
-# Always squashes from and back to its resting size, so quick hits in a row
-# (a broadside) can't leave it stuck mid-squash.
+# A quick squash when hit. Always from and back to the resting size, so a
+# broadside can't leave it stuck mid-squash.
 func flinch() -> void:
 	if flinch_tween:
 		flinch_tween.kill()
@@ -289,8 +289,9 @@ func play(short_name: String, looping := false) -> void:
 func splash(where: Vector3, size: float) -> void:
 	if water == null:
 		return
+	var spot := Vector3(where.x, water.water_height, where.z)
 	var effect = water.splash_scene.instantiate()
-	get_tree().current_scene.add_child(effect)
-	effect.global_position = Vector3(where.x, water.water_height, where.z)
+	Sea.scene_of(self).add_child(effect)
+	effect.global_position = spot
 	effect.setup(size)
-	water.add_impact(Vector3(where.x, water.water_height, where.z), size)
+	water.add_impact(spot, size)

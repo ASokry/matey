@@ -9,6 +9,10 @@
 
 sea size 180
 
+# Passages to other seascapes
+passage south begin    -30
+passage north coast    0
+
 # The big island: about 70 across, its shoreline going round clockwise from
 # the bottom left. Its far side leaves a channel along the top and right walls.
 land

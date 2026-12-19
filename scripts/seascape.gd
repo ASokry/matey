@@ -1,15 +1,25 @@
 class_name Seascape
 extends Node3D
-## The sea's size and its islands and rocks, read from a seascape file in
-## seascapes/ and built when the battle starts.
+## The sea's size, its islands and rocks, and where the players' ships
+## start, read from a seascape file in seascapes/ and built when the battle
+## starts.
 ##
 ## HOW TO USE
 ##   On a Node3D in the main scene, above SeaWalls (which builds the walls
 ##   from the size set here). It reads seascapes/<seascape>.txt (see
 ##   seascapes/begin.txt for how a file is written), resizes the seabed and
-##   water to the file's "sea size", and adds each island and rock as a
-##   child. To make a new sea, copy begin.txt and change it; the debug
+##   water to the file's "sea size", adds each island and rock as a child,
+##   and moves Player 1's and 2's ships to the file's "start" lines (else
+##   they stay where main.tscn has them). It must come after the ships in
+##   the scene, so they're set up first. To make a new sea, copy begin.txt and change it; the debug
 ##   panel's "Seascape" list then offers it.
+##
+## PASSAGES
+##   "passage north cove" leaves a gap in the north wall that leads to
+##   seascapes/cove.txt (passage.gd). A player's ship sailing into it takes
+##   that player there (GameMode.sail_through), in a sea of their own if the
+##   other player stays behind. Ships arrive through the new sea's passage
+##   back, else through the middle of the opposite wall.
 
 ## Which seascape to build: a file name in seascapes/, without ".txt".
 ## Empty: the playing story's seascape if it has one (story.gd), otherwise
@@ -22,8 +32,13 @@ extends Node3D
 @export var water: MeshInstance3D
 @export var water_volume: Area3D
 
-## The seascape this battle was built in.
-static var built_name := ""
+## The seascape this sea was built in.
+var built_name := ""
+## This sea's passages: [{kind: "passage", side, to, at, width}]. Read by
+## sea_walls.gd to leave the gaps.
+var passages: Array = []
+## True if this sea was built by sailing through a passage.
+var voyaged := false
 
 const FOLDER := "res://seascapes/"
 const StoryScript := preload("res://scripts/story.gd")  # for a story's seascape
@@ -35,6 +50,22 @@ const PIECES := {
 	"rock b": preload("res://scenes/rock_b.tscn"),
 	"rock c": preload("res://scenes/rock_c.tscn"),
 }
+## Where the players' ships start: "start 1 x z turn" and "start 2 ...".
+const START_KINDS := ["start 1", "start 2"]
+## Which way each wall faces out from the middle, by the name a passage uses
+## (north is up the screen, -z), plus other names for the same sides.
+const SIDES := {"north": Vector3(0, 0, -1), "south": Vector3(0, 0, 1),
+	"east": Vector3(1, 0, 0), "west": Vector3(-1, 0, 0)}
+const SIDE_NAMES := {"up": "north", "top": "north", "down": "south", "bottom": "south",
+	"right": "east", "left": "west"}
+## A passage's width when its line doesn't say.
+const PASSAGE_WIDTH := 12.0
+const MIN_PASSAGE_WIDTH := 6.0
+## How far inside the wall ships arrive through a passage.
+const ARRIVE_DEPTH := 10.0
+## Arriving ships side by side, this far apart.
+const ARRIVE_SPACING := 4.0
+const PassageScript := preload("res://scripts/passage.gd")
 # How high each sits: an island's beach and a rock's foot both rest on the
 # seabed, but the island's model is built from the water line down.
 const ISLAND_HEIGHT := 0.0
@@ -48,7 +79,11 @@ const WAVE_POINTS_PER_UNIT := 2.5
 
 # Picks the seascape, sizes the sea to it, and builds its land, islands and rocks.
 func _ready() -> void:
+	add_to_group("seascape")
 	var picked := seascape
+	voyaged = GameMode.voyage.has("to") and GameMode.voyage["to"] in seascape_names()
+	if voyaged:
+		picked = GameMode.voyage["to"]  # sailed here through a passage
 	if picked == "" and GameMode.story:
 		picked = StoryScript.story_seascape(GameMode.story_name)
 	if picked == "":
@@ -58,15 +93,82 @@ func _ready() -> void:
 	built_name = picked
 	var path := FOLDER + picked + ".txt"
 	var plan := read_seascape(path)
-	Sea.half_size = plan.size / 2.0
+	Sea.half_sizes[Sea.world_of(self)] = plan.size / 2.0
 	resize_sea(plan.size)
+	passages = []
 	for piece in plan.pieces:
+		if piece.kind == "passage":
+			passages.append(piece)
+			var marker := PassageScript.new()
+			marker.passage = piece
+			add_child(marker)
+			continue
 		if piece.kind == "land":
 			add_land(piece.shore)
 			continue
-		if absf(piece.x) > Sea.half_size or absf(piece.z) > Sea.half_size:
+		if piece.kind in START_KINDS:
+			place_ship(piece)
+			continue
+		if absf(piece.x) > plan.size / 2.0 or absf(piece.z) > plan.size / 2.0:
 			push_warning("%s: a %s at %s, %s is outside a sea %s across." % [path, piece.kind, piece.x, piece.z, plan.size])
 		add_piece(piece)
+	if voyaged:
+		place_arrivals(GameMode.voyage)
+
+
+func _exit_tree() -> void:
+	Sea.half_sizes.erase(Sea.world_of(self))
+
+
+## The seascape `node`'s sea was built from (its Seascape node), or null.
+static func of(node: Node) -> Seascape:
+	return Sea.first(node, "seascape") as Seascape
+
+
+## Where a passage's gap is in a sea `half` from the middle to each wall:
+## the middle of the gap, on the wall line.
+static func passage_spot(passage: Dictionary, half: float) -> Vector3:
+	var out: Vector3 = SIDES[passage.side]
+	return out * half + along_wall(out) * passage.at
+
+
+## The direction along a wall facing `out`: x for north and south, z for
+## east and west (the way a passage's "at" is measured).
+static func along_wall(out: Vector3) -> Vector3:
+	return Vector3(absf(out.z), 0.0, absf(out.x))
+
+
+# Ships sailing in from another seascape: through the passage that leads
+# back there, else the middle of the wall opposite the one they left by.
+# They come in side by side, facing into the sea.
+func place_arrivals(voyage: Dictionary) -> void:
+	var arriving: Array = voyage["ships"].keys()
+	arriving.sort()
+	for ship in Sea.nodes(self, "ships"):
+		var index := arriving.find(ship.player)
+		if index >= 0:
+			place_arrival(ship, voyage["from"], voyage["side"], index, arriving.size())
+
+
+## Puts `ship` where ships sail in from the seascape `from`, having left it
+## by its `side` wall: number `index` of `count` coming in side by side.
+func place_arrival(ship: Node3D, from: String, side: String, index := 0, count := 1) -> void:
+	var back := {"side": opposite_side(side), "at": 0.0}
+	for passage in passages:
+		if passage.to == from:
+			back = passage
+			break
+	var out: Vector3 = SIDES[back.side]
+	var middle := passage_spot(back, Sea.half_size(self)) - out * ARRIVE_DEPTH
+	var offset := (index - (count - 1) / 2.0) * ARRIVE_SPACING
+	var spot := middle + along_wall(out) * offset
+	ship.position.x = spot.x
+	ship.position.z = spot.z
+	ship.rotation.y = Sea.facing(-out)
+
+
+static func opposite_side(side: String) -> String:
+	return {"north": "south", "south": "north", "east": "west", "west": "east"}[side]
 
 
 ## Every seascape there is: the .txt files in seascapes/, sorted.
@@ -87,10 +189,7 @@ func resize_sea(size: float) -> void:
 		var box := seabed.mesh.duplicate() as BoxMesh
 		box.size = Vector3(size, box.size.y, size)
 		seabed.mesh = box
-		for collision in seabed.find_children("*", "CollisionShape3D"):
-			var shape := collision.shape.duplicate() as BoxShape3D
-			shape.size = Vector3(size, shape.size.y, size)
-			collision.shape = shape
+		resize_collision(seabed, size)
 	if water:
 		var plane := water.mesh.duplicate() as PlaneMesh
 		plane.size = Vector2(size, size)
@@ -98,10 +197,26 @@ func resize_sea(size: float) -> void:
 		plane.subdivide_depth = plane.subdivide_width
 		water.mesh = plane
 	if water_volume:
-		for collision in water_volume.find_children("*", "CollisionShape3D"):
-			var shape := collision.shape.duplicate() as BoxShape3D
-			shape.size = Vector3(size, shape.size.y, size)
-			collision.shape = shape
+		resize_collision(water_volume, size)
+
+
+# Gives each box collision shape under `node` its own copy, `size` across.
+func resize_collision(node: Node, size: float) -> void:
+	for collision in node.find_children("*", "CollisionShape3D"):
+		var shape := collision.shape.duplicate() as BoxShape3D
+		shape.size = Vector3(size, shape.size.y, size)
+		collision.shape = shape
+
+
+# Moves the player's ship named by a "start" piece there, turned its way
+# (clockwise from above, like the pieces). Its height is left alone.
+func place_ship(piece: Dictionary) -> void:
+	var player := int(String(piece.kind).right(1))
+	for ship in Sea.nodes(self, "ships"):
+		if ship.player == player:
+			ship.position.x = piece.x
+			ship.position.z = piece.z
+			ship.rotation.y = deg_to_rad(-piece.turn)
 
 
 # Adds a stretch of land shaped by its shoreline (land.gd).
@@ -124,9 +239,10 @@ func add_piece(piece: Dictionary) -> void:
 
 
 # Reads a seascape file: "sea size <width>" once, then one
-# "kind x z [turn] [size]" per island or rock, or "land x z x z ..." per
-# stretch of land; # starts a note. Returns {size, pieces: [{kind, x, z,
-# turn, size} or {kind: "land", shore}]}. Lines it can't read are
+# "kind x z [turn] [size]" per island or rock, "start 1 x z [turn]" (and
+# "start 2") for the ships, or "land x z x z ..." per stretch of land;
+# # starts a note. Returns {size, pieces: [{kind, x, z, turn, size} or
+# {kind: "land", shore}]}; a start is a piece of kind "start 1" or "start 2". Lines it can't read are
 # skipped with a warning that names the line.
 static func read_seascape(path: String) -> Dictionary:
 	var plan := {"size": Sea.DEFAULT_SIZE, "pieces": [] as Array[Dictionary]}
@@ -164,13 +280,17 @@ static func read_seascape(path: String) -> Dictionary:
 		if words[0] == "land":
 			add_shore(plan, words.slice(1), path, number)
 			continue
-		# "rock a" is two words; join them so every kind is one.
-		if words[0] == "rock" and words.size() > 1:
-			words[1] = "rock " + words[1]
+		if words[0] == "passage":
+			add_passage(plan, words, path, number)
+			continue
+		# "rock a" and "start 1" are two words; join them so every kind is one.
+		if words[0] in ["rock", "start"] and words.size() > 1:
+			words[1] = words[0] + " " + words[1]
 			words.remove_at(0)
 		var kind := words[0]
-		if not PIECES.has(kind) or words.size() < 3 or not words[1].is_valid_float() or not words[2].is_valid_float():
-			push_warning("%s line %d: expected 'island x z turn size' or 'rock a x z turn size'." % [path, number])
+		var known := PIECES.has(kind) or kind in START_KINDS
+		if not known or words.size() < 3 or not words[1].is_valid_float() or not words[2].is_valid_float():
+			push_warning("%s line %d: expected 'island x z turn size', 'rock a x z turn size' or 'start 1 x z turn'." % [path, number])
 			continue
 		plan.pieces.append({
 			"kind": kind,
@@ -183,6 +303,23 @@ static func read_seascape(path: String) -> Dictionary:
 		push_warning("%s line %d: a land with no 'end'; ended it at the end of the file." % [path, land_line])
 		add_shore(plan, land_numbers, path, land_line)
 	return plan
+
+
+# Adds a passage to `plan` from "passage <side> <seascape> [at] [width]",
+# or warns.
+static func add_passage(plan: Dictionary, words: PackedStringArray, path: String, number: int) -> void:
+	var side: String = SIDE_NAMES.get(words[1], words[1]) if words.size() > 1 else ""
+	var numbers_ok: bool = Array(words.slice(3)).all(func(word): return word.is_valid_float())
+	if words.size() < 3 or not SIDES.has(side) or not numbers_ok:
+		push_warning("%s line %d: expected 'passage <north, south, east or west> <seascape> [at] [width]', like 'passage north cove'." % [path, number])
+		return
+	plan.pieces.append({
+		"kind": "passage",
+		"side": side,
+		"to": words[2],
+		"at": words[3].to_float() if words.size() > 3 else 0.0,
+		"width": maxf(words[4].to_float(), MIN_PASSAGE_WIDTH) if words.size() > 4 else PASSAGE_WIDTH,
+	})
 
 
 # Adds a land to `plan` from its shore's numbers, or warns.

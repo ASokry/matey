@@ -1,5 +1,6 @@
 extends Control
-## The start menu: the title and two buttons, built for an arcade cabinet.
+## The start menu: the title, two buttons and the high-score table
+## (high_scores.gd), built for an arcade cabinet.
 ##   1 key : single player, against the computer (see game_mode.gd)
 ##   2 key : 2 players in split screen
 ##   Or pick a button with the arrows or joystick and press Enter, Space or A.
@@ -24,6 +25,8 @@ extends Control
 @export var button_size := 48
 ## Hide the mouse pointer (the cabinet has no mouse).
 @export var hide_mouse := false
+## Size of the high-score table's text.
+@export var table_size := 24
 ## Seconds to wait for a choice before starting with nobody playing.
 @export var countdown := 5.0
 
@@ -98,8 +101,8 @@ func start_game(choice: int) -> void:
 	get_tree().change_scene_to_file(game_scene)
 
 
-# Builds the screen in code: sea-blue background, then title, buttons and
-# countdown in the middle.
+# Builds the screen in code: sea-blue background, then title, buttons,
+# countdown and high scores in the middle.
 func build_screen() -> void:
 	var background := ColorRect.new()
 	background.color = Color(0.05, 0.12, 0.25)
@@ -111,7 +114,7 @@ func build_screen() -> void:
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	box.grow_vertical = Control.GROW_DIRECTION_BOTH
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 48)
+	box.add_theme_constant_override("separation", 32)
 	add_child(box)
 
 	var heading := Label.new()
@@ -135,6 +138,8 @@ func build_screen() -> void:
 	countdown_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	countdown_label.add_theme_font_size_override("font_size", roundi(button_size / 2.0))
 	box.add_child(countdown_label)
+
+	box.add_child(HighScores.Table.new(HighScores.load_table(), -1, table_size))
 
 
 # A big button that starts game mode `choice` (see start_game).

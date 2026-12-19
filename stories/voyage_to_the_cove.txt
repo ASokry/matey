@@ -1,0 +1,52 @@
+# VOYAGE TO THE COVE
+#
+# Sail from the open sea down the river to the cove, where two admirals
+# and their escorts are waiting as friends.
+#
+# A story in three parts, one per seascape. It starts in begin. Sailing
+# south through the passage to the river plays the "in river" part, and on
+# south to the cove the "in cove" part. "repeat" goes back to the start of
+# the part you're in.
+
+seascape begin
+
+say Set sail for the cove!
+4
+say Head south, through the passage to the river.
+wind on
+bottles on
+bottle time 20
+40
+
+say A French ship approaches...
+french ship on
+60
+
+say The passage south leads to the river.
+40
+repeat
+
+in river
+say Down the river, south to the cove!
+storm severity 2
+storm on
+30
+
+say Something stirs beneath the river...
+summon tentacles 1
+45
+
+storm off
+say Keep heading south!
+40
+repeat
+
+in cove
+say The cove at last...
+storm off
+kraken off
+french ship off
+5
+
+friendly captains on
+summon admirals 2   # each is announced as they sail in

@@ -1,29 +1,25 @@
 extends Control
-## Story Maker: writes stories (stories/*.txt) from lists, so nobody has to
-## remember the story words. Everything it offers comes from the game
-## itself: the switches and sliders from story.gd's SETTINGS, the seas from
-## seascapes/. The file it writes is a normal story the game plays as is.
+## Story Maker: writes stories (stories/*.txt) by picking from lists. The
+## switches and sliders come from story.gd's SETTINGS, the seas from
+## seascapes/. It writes a normal story file the game plays as is.
 ##
 ## HOW TO USE
-##   Open tools/story_maker.tscn in the Godot editor and run it with Run
-##   Current Scene (Cmd+R on a Mac, F6 on Windows). Or from a terminal in the
-##   project folder:
+##   Run tools/story_maker.tscn in the editor (Run Current Scene), or:
 ##     /Applications/Godot.app/Contents/MacOS/Godot --path . res://tools/story_maker.tscn
-##   The debug menu's "Open the Story Maker" button opens it from a battle.
-##   Open a story or start a new one, add steps, then Save. "Save and play"
-##   also starts a battle with the story playing; "Back to the game" starts
-##   one without.
-##   It writes into the project's stories/ folder, so it only works run from
-##   the project (exports leave tools/ out). Re-export the game to put new
-##   stories in the exported builds.
+##   The debug menu's "Open the Story Maker" button also opens it.
+##   Open or start a story, add steps, then Save. "Save and play" starts a
+##   battle with the story; "Back to the game" starts one without.
+##   It writes to stories/, so run it from the project, not an export.
+##   Re-export the game to include new stories.
 
 const StoryScript := preload("res://scripts/story.gd")
 const STORIES_FOLDER := "res://stories"
 const MAIN_SCENE := "res://scenes/main.tscn"
-# Written under the notes at the top of a file, and skipped when it's opened.
+# Written under the top notes; skipped when the file is opened.
 const MADE_WITH := "Made with the Story Maker (tools/story_maker.tscn)."
+const REPEAT_WORDS := ["repeat", "again"]
 
-# The kinds of step a story has, in the order the Step list shows them.
+# Step kinds, in the order the Kind list shows them.
 enum Kind { WAIT, SAY, ON, OFF, ON_FOR, OFF_FOR, SLIDER, LINE }
 const KIND_NAMES := {
 	Kind.WAIT: "Wait",
@@ -47,7 +43,7 @@ const KIND_HINTS := {
 }
 # Sliders that move in steps other than 1.
 const SLIDER_STEPS := {"wind speed": 5.0, "cannon knockback": 0.1}
-# What a slider starts at when picked (the debug menu's defaults).
+# A slider's starting value when picked (the debug menu's defaults).
 const SLIDER_DEFAULTS := {"wind speed": 100.0, "cannon knockback": 3.5,
 	"bottle time": 30.0, "max bottles": 3.0, "storm severity": 2.0}
 const DEFAULT_WAIT := 20.0
@@ -59,8 +55,8 @@ const MAX_SECONDS := 3600.0
 var steps: Array[Dictionary] = []
 var opened_name := ""  # the story opened from stories/, or "" for a new one
 var changed := false  # anything not saved yet
-var picked_story := 0  # the Open list's pick, to go back to if a switch is cancelled
-var on_confirm := Callable()  # what the confirm dialog does on OK
+var picked_story := 0  # the Open list's pick, restored if a switch is cancelled
+var on_confirm := Callable()  # run when the confirm dialog's OK is pressed
 
 var story_picker: OptionButton
 var name_edit: LineEdit
@@ -105,8 +101,8 @@ func new_story() -> void:
 	set_status("A new story. Add steps, give it a name, then Save.")
 
 
-# Reads stories/<story_name>.txt into the editor. The notes at the top come
-# in as the description; notes among the steps aren't kept.
+# Loads stories/<story_name>.txt. Top notes go into Notes; notes among the
+# steps are dropped.
 func open_story(story_name: String) -> void:
 	var file := FileAccess.open(path_of(story_name), FileAccess.READ)
 	if file == null:
@@ -116,14 +112,14 @@ func open_story(story_name: String) -> void:
 	opened_name = story_name
 	name_edit.text = story_name
 	var notes := PackedStringArray()
-	var in_notes := true  # the notes at the top, before the first step
+	var in_notes := true  # still before the first step
 	var strange := PackedStringArray()
-	var parser := StoryScript.new()  # for the game's own way of reading lines
+	var parser := StoryScript.new()  # reads lines the way the game does
 	while not file.eof_reached():
-		var raw := file.get_line()
+		var raw := file.get_line().strip_edges()
 		var line := raw.split("#")[0].strip_edges()
-		if in_notes and line == "" and raw.strip_edges().begins_with("#"):
-			var note := raw.strip_edges().trim_prefix("#")
+		if in_notes and line == "" and raw.begins_with("#"):
+			var note := raw.trim_prefix("#")
 			note = note.substr(1) if note.begins_with(" ") else note
 			if note != MADE_WITH and note != story_name.to_upper():
 				notes.append(note)
@@ -138,14 +134,15 @@ func open_story(story_name: String) -> void:
 			if index > 0:
 				seascape_picker.select(index)
 				continue
-			step = {"kind": Kind.LINE, "text": line}  # a seascape there isn't
-		if step["kind"] == Kind.LINE and not words_match(line, ["repeat", "again"]):
+			step = {"kind": Kind.LINE, "text": line}  # unknown seascape
+		if step["kind"] == Kind.LINE and not words_match(line, REPEAT_WORDS) \
+				and parser.part_sea(parser.words_of(line)) == "":  # "in river" is kept as written
 			strange.append(line)
 		steps.append(step)
 	parser.free()
-	# A repeat at the very end is the Repeat box; anywhere else it stays a line.
+	# A final repeat becomes the Repeat box; anywhere else it stays a line.
 	if not steps.is_empty() and steps[-1]["kind"] == Kind.LINE \
-			and words_match(steps[-1]["text"], ["repeat", "again"]):
+			and words_match(steps[-1]["text"], REPEAT_WORDS):
 		steps.pop_back()
 		repeat_check.button_pressed = true
 	while not notes.is_empty() and notes[-1].strip_edges() == "":
@@ -155,15 +152,15 @@ func open_story(story_name: String) -> void:
 	notes_edit.text = "\n".join(notes)
 	refresh()
 	changed = false
-	refresh_story_picker()  # shows this one picked
+	refresh_story_picker()  # picks this story in the Open list
 	var message := "Opened %s. Notes in between the steps aren't kept when it's saved." % path_of(story_name)
 	if not strange.is_empty():
 		message += "\nNot understood, kept as written: " + ", ".join(strange)
 	set_status(message, not strange.is_empty())
 
 
-# One line of a story as a step, read the way story.gd's play() reads it.
-# A seascape line comes back as {"seascape": name} instead.
+# A story line as a step, read as story.gd's play() reads it. A seascape
+# line returns {"seascape": name} instead.
 func step_from_line(parser: Node, line: String) -> Dictionary:
 	var words: PackedStringArray = parser.words_of(line)
 	var amount = parser.number_in(line)
@@ -176,7 +173,7 @@ func step_from_line(parser: Node, line: String) -> Dictionary:
 	if parser.is_wait_line(words, amount):
 		return {"kind": Kind.WAIT, "amount": amount}
 	var setting: Dictionary = parser.find_setting(words)
-	if setting.is_empty() or parser.starts_with_any(words, ["repeat", "again"]):
+	if setting.is_empty() or parser.starts_with_any(words, REPEAT_WORDS):
 		return {"kind": Kind.LINE, "text": line}
 	var thing: String = setting["names"][0]
 	if setting.has("slider"):
@@ -187,13 +184,14 @@ func step_from_line(parser: Node, line: String) -> Dictionary:
 	for word in words:
 		if word in StoryScript.OFF_WORDS:
 			on = false
+			break
 	if amount == null:
 		return {"kind": Kind.ON if on else Kind.OFF, "thing": thing}
 	return {"kind": Kind.ON_FOR if on else Kind.OFF_FOR, "thing": thing, "amount": amount}
 
 
-# The whole file: notes, seascape, the steps (a blank line after each wait,
-# so the file reads in scenes), and repeat.
+# The whole file: notes, seascape, steps (a blank line after each wait),
+# then repeat.
 func story_text() -> String:
 	var lines := PackedStringArray()
 	var story_name := clean_name(name_edit.text)
@@ -294,7 +292,7 @@ func write_story(story_name: String, then_play: bool) -> void:
 	refresh_story_picker()
 	set_status("Saved %s." % path_of(story_name))
 	if then_play:
-		# Story mode on with this story, for this run only (not saved).
+		# Story mode with this story, for this run only (not saved).
 		GameMode.story = true
 		GameMode.story_name = story_name
 		get_tree().change_scene_to_file(MAIN_SCENE)
@@ -313,7 +311,7 @@ func back_to_game() -> void:
 # THE STEPS
 # =============================================================================
 
-# The step the Step panel describes.
+# The step the Step panel shows.
 func step_from_editor() -> Dictionary:
 	var kind: int = kind_picker.get_selected_id()
 	var step := {"kind": kind}
@@ -330,7 +328,8 @@ func _on_add_pressed() -> void:
 	var step := step_from_editor()
 	if not step_is_complete(step):
 		return
-	var at := selected_step() + 1 if selected_step() >= 0 else steps.size()
+	var index := selected_step()
+	var at := index + 1 if index >= 0 else steps.size()
 	steps.insert(at, step)
 	refresh(at)
 
@@ -346,7 +345,7 @@ func _on_change_pressed() -> void:
 		refresh(index)
 
 
-# False (with a warning) if a message or line step has no text.
+# False, with a warning, if a message or line step has no text.
 func step_is_complete(step: Dictionary) -> bool:
 	if step["kind"] in [Kind.SAY, Kind.LINE] and str(step.get("text", "")) == "":
 		set_status("Type the %s first." % ("message" if step["kind"] == Kind.SAY else "line"), true)
@@ -379,7 +378,7 @@ func _on_delete_pressed() -> void:
 		refresh(mini(index, steps.size() - 1))
 
 
-# Picking a step in the list puts it in the Step panel to change.
+# Shows the picked step in the Step panel.
 func _on_step_selected(index: int) -> void:
 	var step: Dictionary = steps[index]
 	show_kind(step["kind"], false)
@@ -387,6 +386,7 @@ func _on_step_selected(index: int) -> void:
 		for i in thing_picker.item_count:
 			if thing_picker.get_item_text(i) == step["thing"]:
 				thing_picker.select(i)
+				break
 		if step["kind"] == Kind.SLIDER:
 			set_slider_range(step["thing"], false)
 	if step.has("amount"):
@@ -400,7 +400,8 @@ func selected_step() -> int:
 	return picked[0] if not picked.is_empty() else -1
 
 
-# Redraws the Steps list and the file preview, selecting step `select`.
+# Rebuilds the Steps list (selecting step `select`) and the preview, and
+# marks the story changed.
 func refresh(select := -1) -> void:
 	step_list.clear()
 	for i in steps.size():
@@ -408,6 +409,11 @@ func refresh(select := -1) -> void:
 	if select >= 0 and select < steps.size():
 		step_list.select(select)
 		step_list.ensure_current_is_visible()
+	refresh_preview()
+
+
+# Rewrites the file preview, keeping its scroll, and marks the story changed.
+func refresh_preview() -> void:
 	var scroll := preview.scroll_vertical
 	preview.text = story_text()
 	preview.scroll_vertical = scroll
@@ -418,8 +424,8 @@ func refresh(select := -1) -> void:
 # THE STEP PANEL
 # =============================================================================
 
-# Shows the parts of the Step panel that `kind` uses. `fresh`: also fill
-# them with a sensible starting value (not when showing an existing step).
+# Shows the Step panel fields `kind` uses. `fresh` also fills in starting
+# values (false when showing an existing step).
 func show_kind(kind: int, fresh: bool) -> void:
 	kind_picker.select(kind_picker.get_item_index(kind))
 	var uses_thing := kind in [Kind.ON, Kind.OFF, Kind.ON_FOR, Kind.OFF_FOR, Kind.SLIDER]
@@ -438,8 +444,9 @@ func show_kind(kind: int, fresh: bool) -> void:
 		thing_picker.clear()
 		for setting: Dictionary in StoryScript.SETTINGS:
 			if setting.has("slider") == sliders:
-				thing_picker.add_item(setting["names"][0])
-				if setting["names"][0] == keep:
+				var thing: String = setting["names"][0]
+				thing_picker.add_item(thing)
+				if thing == keep:
 					thing_picker.select(thing_picker.item_count - 1)
 		thing_label.text = "Slider" if sliders else "What"
 	if kind == Kind.SLIDER:
@@ -456,7 +463,7 @@ func show_kind(kind: int, fresh: bool) -> void:
 		text_edit.text = ""
 
 
-# Fits the number box to the slider's range, from story.gd's SETTINGS.
+# Fits the number box to the slider's range in story.gd's SETTINGS.
 func set_slider_range(slider_name: String, fresh: bool) -> void:
 	for setting: Dictionary in StoryScript.SETTINGS:
 		if setting["names"][0] == slider_name and setting.has("slider"):
@@ -469,6 +476,7 @@ func set_slider_range(slider_name: String, fresh: bool) -> void:
 				", 100 is normal" if slider_name == "wind speed" else ""]
 			if fresh:
 				amount_box.value = SLIDER_DEFAULTS.get(slider_name, low)
+			return
 
 
 func _on_thing_picked(_index: int) -> void:
@@ -487,8 +495,8 @@ func refresh_story_picker() -> void:
 		if file_name.get_extension() == "txt":
 			story_picker.add_item(file_name.get_basename())
 	picked_story = 0
-	for i in story_picker.item_count:
-		if i > 0 and story_picker.get_item_text(i) == opened_name:
+	for i in range(1, story_picker.item_count):
+		if story_picker.get_item_text(i) == opened_name:
 			picked_story = i
 	story_picker.select(picked_story)
 
@@ -501,7 +509,7 @@ func _on_story_picked(index: int) -> void:
 			new_story()
 		else:
 			open_story(story_picker.get_item_text(index))
-	story_picker.select(picked_story)  # until it's done (or cancelled)
+	story_picker.select(picked_story)  # until confirmed
 	if changed:
 		ask("This story has changes that aren't saved. Throw them away?", go)
 	else:
@@ -515,7 +523,7 @@ func refresh_seascape_picker() -> void:
 		seascape_picker.add_item(sea)
 
 
-# The seascape's place in the Seascape list, or -1.
+# The seascape's index in the Seascape list, or -1.
 func seascape_index(sea: String) -> int:
 	for i in range(1, seascape_picker.item_count):
 		if seascape_picker.get_item_text(i) == sea:
@@ -547,7 +555,7 @@ func number_text(value: float) -> String:
 	return String.num(value, 2)
 
 
-# True if `line` is just one of `words`.
+# True if `line` is exactly one of `words`.
 func words_match(line: String, words: Array) -> bool:
 	return line.strip_edges().to_lower() in words
 
@@ -564,10 +572,10 @@ func ask(question: String, action: Callable) -> void:
 	confirm.popup_centered()
 
 
-# For the story-wide fields: an edit there redraws the preview and marks
-# the story changed (refresh does both).
+# For the story-wide fields (name, notes, seascape, repeat), which only
+# change the preview.
 func mark_changed(_value = null) -> void:
-	refresh(selected_step())
+	refresh_preview()
 
 
 # =============================================================================
