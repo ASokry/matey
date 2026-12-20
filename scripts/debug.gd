@@ -52,6 +52,8 @@ extends CanvasLayer
 ##                    (audio_manager.gd).
 ##   Damage display   smoke, settling and hit-point pips on every ship
 ##                    (damage_look.gd). Reset all leaves it.
+##   Comic style      shadow dots and ink outlines over the picture
+##                    (comic_style.gd). Reset all leaves it.
 ##   Split screen     both players side by side (split_screen.gd). The start
 ##                    menu turns it on for 2 players, and so does a second
 ##                    player joining; greyed out with fewer than 2 playing.
@@ -134,6 +136,7 @@ var max_bottles_slider: HSlider
 var beacon_toggle: CheckButton
 var mute_toggle: CheckButton
 var damage_toggle: CheckButton
+var comic_toggle: CheckButton
 var split_toggle: CheckButton
 # A volume slider per audio bus: {bus name in audio_manager.gd: HSlider}.
 var volume_sliders := {}
@@ -194,6 +197,7 @@ func _process(_delta: float) -> void:
 		[bottles_toggle, spawner, "enabled"],
 		[beacon_toggle, spawner, "beacon"],
 		[respawn_toggle, game_mode, "respawn"],
+		[comic_toggle, find_comic(), "enabled"],
 	]
 	for pair in pairs:
 		var toggle: BaseButton = pair[0]
@@ -240,6 +244,9 @@ func find_story() -> Node:
 
 func find_storm() -> Node:
 	return Sea.first(self, "storm")           # storm.gd
+
+func find_comic() -> Node:
+	return get_tree().get_first_node_in_group("comic_style")  # comic_style.gd (main scene only)
 
 func find_french() -> Node:
 	return Sea.first(self, "french_ship_spawner")  # french_ship_spawner.gd
@@ -349,6 +356,10 @@ func refresh() -> void:
 	# Master at 0 mutes the bus too (audio_manager.gd); that isn't the switch.
 	mute_toggle.set_pressed_no_signal(AudioServer.is_bus_mute(0) and Audio.get_volume("Master") > 0.0)
 	damage_toggle.set_pressed_no_signal(GameMode.show_damage)
+	var comic := find_comic()
+	comic_toggle.disabled = comic == null
+	if comic:
+		comic_toggle.set_pressed_no_signal(comic.enabled)
 	split_toggle.set_pressed_no_signal(SplitScreen.is_on(get_tree()))
 	split_toggle.disabled = GameMode.player_count() < 2  # one ship to show at most
 
@@ -596,6 +607,12 @@ func _on_damage_toggled(on: bool) -> void:
 	GameMode.show_damage = on  # each ship's damage_look.gd checks it
 
 
+func _on_comic_toggled(on: bool) -> void:
+	var comic := find_comic()
+	if comic:
+		comic.enabled = on
+
+
 func _on_split_toggled(on: bool) -> void:
 	if Sea.is_extra(self):
 		return  # an extra sea's story can't switch the screen
@@ -725,6 +742,7 @@ func build_panel() -> void:
 		volume_sliders[bus_name] = add_slider(rows, VOLUME_NAMES[bus_name], 0.0, 1.0, 0.05,
 			set_volume.bind(bus_name))
 	damage_toggle = add_switch(rows, "Damage display", _on_damage_toggled)
+	comic_toggle = add_switch(rows, "Comic style", _on_comic_toggled)
 	split_toggle = add_switch(rows, "Split screen", _on_split_toggled)
 
 	slider_defaults = {
@@ -757,6 +775,7 @@ func build_panel() -> void:
 		remember(volume_sliders[bus_name], key, set_volume.bind(bus_name))
 	remember(mute_toggle, "mute", _on_mute_toggled)  # after Master volume, so Mute wins
 	remember(damage_toggle, "damage display", _on_damage_toggled)
+	remember(comic_toggle, "comic style", _on_comic_toggled)
 
 
 # Makes the panel as tall as its rows, but no taller than the window.
