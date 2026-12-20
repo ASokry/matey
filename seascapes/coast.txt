@@ -2,7 +2,8 @@
 # A long coastline across the top of the sea, with a headland on the left,
 # a sandy bay in the middle and a spit of land on the right. Reefs guard the
 # headland and the spit, a few islets lie offshore, and the open water below
-# has a scattering of rocks to hide behind.
+# has a scattering of rocks to hide behind. Past the spit, a gap in the right
+# wall leads east into the cove.
 #
 # How to write a seascape: see begin.txt. This one also uses land:
 #
@@ -19,6 +20,7 @@ sea size 180
 # Passages to other seascapes
 passage west  begin    0
 passage south islands  0
+passage east  cove   -45    # just below the spit, into the cove's channel
 
 # The coast, left wall to right wall along the shore, then back round
 # behind the top wall.

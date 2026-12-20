@@ -25,7 +25,9 @@ extends Node
 ##   through the passage back: the same speed, heading and place across the
 ##   gap, with its camera where it was (way_out, seascape.gd's
 ##   place_arrival). It keeps its damage, bottle effects and red sails
-##   (boat.gd's carry_state). Ranks always carry on.
+##   (boat.gd's carry_state). Ranks always carry on. The computer's ship
+##   (a COMPUTER seat) follows a person's ship when the main sea is built
+##   again: it sails in beside them, keeping its damage too (follower_states).
 ##   SEPARATE SEAS: each player sails their own way. If the other player is
 ##   already in that seascape, the ship joins them there (receive).
 ##   Otherwise, if nobody else is in the main sea (the main scene), it's
@@ -96,6 +98,8 @@ static var seascape_name: String = saved_setting("sea", "seascape", "begin")
 ## Show how hurt each ship is (damage_look.gd): the debug panel's "Damage
 ## display" switch, saved like its other settings.
 static var show_damage: bool = saved_setting("debug", "damage display", true)
+## The debug panel's "Health pips" switch: the pips above each ship (damage_look.gd).
+static var show_pips: bool = saved_setting("debug", "health pips", true)
 ## The computer ship's personality, picked in the debug panel; "" = the one
 ## in the ship file.
 static var computer_personality: String = saved_setting("computer", "personality", "")
@@ -191,6 +195,8 @@ func _ready() -> void:
 		match seats[ship.player]:
 			COMPUTER:
 				make_computer_ship(ship)
+				if arriving.has(ship.player):
+					ship.restore_state(arriving[ship.player])  # followed a player here
 				watch(ship)
 			EMPTY:
 				ship.remove_from_group("ships")  # so nothing sees it this frame
@@ -244,6 +250,7 @@ func sail_through(passage: Dictionary, ship: Node3D) -> void:
 		var rebuild_main := meeting == null and main_sea_free(player)
 		leave_sea(ship)
 		if rebuild_main:
+			trip["ships"].merge(follower_states(ship))
 			voyage = trip
 			homes.erase(player)
 			close_if_empty(my_holder)
@@ -256,6 +263,20 @@ func sail_through(passage: Dictionary, ship: Node3D) -> void:
 		else:
 			open_sea(trip)
 		close_if_empty(my_holder))
+
+
+# The computer's ship (a COMPUTER seat) still afloat in this sea follows
+# `leader` to the new seascape: {its player: its carry_state, marked as a
+# follower}, for seascape.gd's place_arrivals to put beside `leader`.
+func follower_states(leader: Node3D) -> Dictionary:
+	var states := {}
+	for other in Sea.nodes(self, "ships"):
+		if other != leader and other.player in [1, 2] and seats.get(other.player) == COMPUTER \
+				and not other.sinking:
+			var state: Dictionary = other.carry_state()
+			state["follows"] = leader.player
+			states[other.player] = state
+	return states
 
 
 # How `ship` is sailing out through `passage`, for seascape.gd's
@@ -675,6 +696,13 @@ static func wants_fullscreen() -> bool:
 	if OS.has_feature("web"):
 		return false
 	return saved_setting("view", "fullscreen", not OS.has_feature("editor"))
+
+
+# Whether the start menu starts a battle with nobody playing after its
+# countdown (start_menu.gd). Off unless the debug panel's Attract mode is on.
+const ATTRACT_KEY := "attract mode"
+static func attract_mode() -> bool:
+	return bool(saved_setting("debug", ATTRACT_KEY, false))
 
 
 # A setting saved between launches, or `default` if it was never saved.

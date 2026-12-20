@@ -17,7 +17,8 @@ extends CanvasLayer
 ##   Beating the kraken (the last tentacle of a wave, kraken.gd; other
 ##   tentacles of a wave count as a sinking) or sinking the French (pirate)
 ##   ship moves the
-##   player straight up one rank, whatever their points.
+##   player straight up one rank, whatever their points. So does a story's
+##   "rank up player 1" line (story.gd), for finishing the story.
 ## Nobody goes past the top rank. Only players count: the computer's ship
 ## and the French ship never earn a rank.
 ##
@@ -114,6 +115,16 @@ static func promote(ship) -> void:
 			set_points(ship, maxi(points_of(ship.player), points_for(rank + 1)))
 
 
+## Moves `player` (1 or 2) straight up one rank, with or without a ship
+## afloat (story.gd's "rank up"). Only a seat a person is playing.
+static func promote_player(tree: SceneTree, player: int) -> void:
+	if GameMode.seats.get(player) != GameMode.PLAYER:
+		return
+	var rank := rank_of(player)
+	if rank < TOP_RANK:
+		set_player_points(tree, player, maxi(points_of(player), points_for(rank + 1)))
+
+
 ## After `victim` takes a hit from `attacker`: points for the hit, and for a
 ## sinking, either points or (the French ship) a promotion.
 static func credit_hit(attacker, victim: Node3D) -> void:
@@ -129,13 +140,16 @@ static func credit_hit(attacker, victim: Node3D) -> void:
 
 # Sets the new points and updates the icon, popping it on a promotion.
 static func set_points(ship: Node3D, points: int) -> void:
-	var player: int = ship.player
+	set_player_points(ship.get_tree(), ship.player, points)
+
+
+static func set_player_points(tree: SceneTree, player: int, points: int) -> void:
 	var was := rank_of(player)
 	points_by_player[player] = points
 	var promoted := rank_of(player) > was
 	if promoted:
 		Audio.play_sfx("rank_up")
-	ship.get_tree().call_group("ranks", "show_rank", player, rank_of(player) > was)
+	tree.call_group("ranks", "show_rank", player, promoted)
 
 
 # =============================================================================
