@@ -1,0 +1,14 @@
+# THE PIRATE FLEET
+# Sets up every ship of the pirate fleet (pirate_fleet.gd).
+# One setting per line, the name and then its value. Capitals don't
+# matter, and anything after a # is a note that's skipped. A setting left
+# out keeps the normal value.
+#
+#   hit points : hits it takes to sink. Normal: 10. Its sails come down
+#                at the same share of these as normal.
+#   top speed  : how fast it can sail, in units a second. Normal: 4.
+
+# A player's ship takes 6 hits; there are several pirates, so each is no
+# tougher than that.
+hit points 6
+top speed 4

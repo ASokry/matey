@@ -13,7 +13,8 @@ extends Node3D
 ##   and stays the same size on screen at any distance.
 ##
 ## The debug panel's "Damage display" switch (GameMode.show_damage) hides it
-## all. While the ship sinks, its own fire takes over.
+## all; its "Health pips" switch (GameMode.show_pips) hides just the pips.
+## While the ship sinks, its own fire takes over.
 
 # Smoke and flames get thicker up to these at the last hit.
 const SMOKE_AMOUNT := 48
@@ -95,8 +96,8 @@ func _process(delta: float) -> void:
 		if model:
 			model.rotation.z = model_roll + deg_to_rad(MAX_LIST_DEGREES) * settled
 	# The pips.
-	pips.visible = shown
-	if shown:
+	pips.visible = shown and GameMode.show_pips
+	if pips.visible:
 		pips.global_position = ship.global_position + Vector3.UP * PIP_HEIGHT
 		draw_pips()
 

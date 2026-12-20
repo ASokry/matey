@@ -4,9 +4,10 @@ extends Control
 ##   1 key : single player, against the computer (see game_mode.gd)
 ##   2 key : 2 players in split screen
 ##   Or pick a button with the arrows or joystick and press Enter, Space or A.
-## After "Countdown" seconds with no pick, the battle starts with nobody
-## playing; players join from there with 1 or 2. Any other key or button
-## restarts the countdown.
+## It waits for a pick. Only in attract mode (the debug panel's Attract mode
+## switch, saved between launches) does it count down: after "Countdown"
+## seconds with no pick, the battle starts with nobody playing, and players
+## join from there with 1 or 2. Any other key or button restarts the countdown.
 ##
 ## Holding 1 and 2 together quits (exit.gd), so a choice is made when the key
 ## is let go, and only if the other wasn't pressed meanwhile.
@@ -27,12 +28,15 @@ extends Control
 @export var hide_mouse := false
 ## Size of the high-score table's text.
 @export var table_size := 24
-## Seconds to wait for a choice before starting with nobody playing.
+## In attract mode: seconds to wait for a choice before starting with nobody
+## playing.
 @export var countdown := 5.0
 
 var two_button: Button
 var countdown_label: Label
 var started := false
+# Counting down to a battle with nobody playing (attract mode).
+var attract := false
 # Seconds left before the battle starts by itself, with nobody playing.
 var time_left := 0.0
 # The 1 or 2 key being held down (0 = neither), and whether the other one
@@ -52,12 +56,16 @@ func _ready() -> void:
 	# mode doesn't freeze on a long load.
 	ResourceLoader.load_threaded_request(game_scene)
 	two_button.grab_focus()  # so Enter / Space / controller A pick 2 players
+	attract = GameMode.attract_mode()
 	time_left = countdown
+	if not attract:
+		countdown_label.text = "Press 1 or 2 to play"
 
 
-# Counts down, and starts the battle with nobody playing when time's up.
+# In attract mode, counts down and starts the battle with nobody playing when
+# time's up.
 func _process(delta: float) -> void:
-	if started:
+	if started or not attract:
 		return
 	time_left -= delta
 	if time_left <= 0.0:

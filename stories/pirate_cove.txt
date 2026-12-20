@@ -1,0 +1,74 @@
+# PIRATE COVE
+#
+# From the islands north to the coast, east along the coastline to the
+# cove, where a pirate fleet lies in wait. Sink them all to be promoted,
+# then head home the way you came: west out of the cove and along the
+# coast, where the kraken has followed you, and south to the islands.
+#
+# A story in parts. It starts in the islands. "in coast" plays for ships
+# sailing into the coast from the islands, and "in coast from cove" for
+# ships sailing back out of the cove, so the kraken only waits on the way
+# home. "repeat" goes back to the start of the part you're in. "wait until
+# pirate fleet sunk" holds the story until the last pirate goes down.
+
+seascape islands
+
+say Rumour has it pirates hide in a cove up the coast...
+kraken off
+french ship off
+wind on
+bottles on
+5
+
+say Sail north to the coastline!
+40
+repeat
+
+in coast
+say Follow the coastline east to the cove!
+wind on
+bottles on
+kraken off
+40
+
+say The cove lies east, past the spit.
+40
+repeat
+
+in cove
+say A pirate fleet!
+kraken off
+french ship off
+pirate fleet on
+4
+
+say Sink every one of them!
+wait until pirate fleet sunk
+
+say The pirates are beaten!
+rank up both players
+5
+
+say Head home the way you came: west out of the cove.
+40
+
+say West along the coast, then south to the islands.
+
+in coast from cove
+say The kraken has followed you to the coast!
+wind on
+kraken on
+summon tentacles 3
+5
+
+say Sail south to the islands!
+40
+
+say Beat the kraken, or slip past it to the south!
+
+in islands from coast
+say Home at last, with pirate gold in the hold!
+kraken off
+5
+
+say Well sailed, captains.

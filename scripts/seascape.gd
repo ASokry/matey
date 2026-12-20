@@ -39,6 +39,8 @@ var built_name := ""
 var passages: Array = []
 ## True if this sea was built by sailing through a passage.
 var voyaged := false
+## The seascape the ships sailed here from, or "" if not voyaged.
+var came_from := ""
 
 const FOLDER := "res://seascapes/"
 const StoryScript := preload("res://scripts/story.gd")  # for a story's seascape
@@ -89,6 +91,7 @@ func _ready() -> void:
 	voyaged = GameMode.voyage.has("to") and GameMode.voyage["to"] in seascape_names()
 	if voyaged:
 		picked = GameMode.voyage["to"]  # sailed here through a passage
+		came_from = GameMode.voyage.get("from", "")
 	if picked == "" and GameMode.story:
 		picked = StoryScript.story_seascape(GameMode.story_name)
 	if picked == "":
@@ -145,15 +148,42 @@ static func along_wall(out: Vector3) -> Vector3:
 
 # Ships sailing in from another seascape: through the passage that leads
 # back there, else the middle of the wall opposite the one they left by.
-# They come in side by side, facing into the sea.
+# They come in side by side, facing into the sea. The computer's ship
+# following a player (game_mode.gd's follower_states) comes in beside them.
 func place_arrivals(voyage: Dictionary) -> void:
-	var arriving: Array = voyage["ships"].keys()
+	var states: Dictionary = voyage["ships"]
+	var arriving: Array = states.keys().filter(func(player): return not states[player].has("follows"))
 	arriving.sort()
+	var placed := {}  # player: their ship, once placed
 	for ship in Sea.nodes(self, "ships"):
 		var index := arriving.find(ship.player)
 		if index >= 0:
 			place_arrival(ship, voyage["from"], voyage["side"], index, arriving.size(),
-				voyage["ships"][ship.player].get("way", {}))
+				states[ship.player].get("way", {}))
+			placed[ship.player] = ship
+	for ship in Sea.nodes(self, "ships"):
+		if states.has(ship.player) and states[ship.player].has("follows"):
+			place_follower(ship, placed.get(states[ship.player]["follows"]), voyage)
+
+
+## Puts the computer's ship `ship` beside `leader` (just placed by
+## place_arrival), on the side of the gap with more room, facing the same
+## way. With no leader, it comes in as a ship of its own would.
+func place_follower(ship: Node3D, leader: Node3D, voyage: Dictionary) -> void:
+	if leader == null:
+		place_arrival(ship, voyage["from"], voyage["side"])
+		return
+	var back := passage_back(voyage["from"], voyage["side"])
+	var out: Vector3 = SIDES[back.side]
+	var along := along_wall(out)
+	var middle := passage_spot(back, Sea.half_size(self))
+	var lateral := (leader.position - middle).dot(along)
+	var side := -1.0 if lateral > 0.0 else 1.0  # toward the middle of the gap
+	var spot := open_spot_near(leader.position + along * side * ARRIVE_SPACING, out,
+		[leader.position])
+	ship.position.x = spot.x
+	ship.position.z = spot.z
+	ship.rotation.y = leader.rotation.y
 
 
 ## Puts `ship` where ships sail in from the seascape `from`, having left it
@@ -164,11 +194,7 @@ func place_arrivals(voyage: Dictionary) -> void:
 ## and its camera in the same spot behind it, so nothing jumps.
 func place_arrival(ship: Node3D, from: String, side: String, index := 0, count := 1,
 		way := {}) -> void:
-	var back := {"side": opposite_side(side), "at": 0.0}
-	for passage in passages:
-		if passage.to == from:
-			back = passage
-			break
+	var back := passage_back(from, side)
 	var out: Vector3 = SIDES[back.side]
 	var middle := passage_spot(back, Sea.half_size(self)) - out * ARRIVE_DEPTH
 	var offset := (index - (count - 1) / 2.0) * ARRIVE_SPACING
@@ -192,10 +218,21 @@ func place_arrival(ship: Node3D, from: String, side: String, index := 0, count :
 	ship.rotation.y = heading
 
 
+## The passage ships sail in by from the seascape `from`, having left it by
+## its `side` wall: the one leading back there, else the middle of the
+## opposite wall.
+func passage_back(from: String, side: String) -> Dictionary:
+	for passage in passages:
+		if passage.to == from:
+			return passage
+	return {"side": opposite_side(side), "at": 0.0}
+
+
 ## `spot` if a ship has room there, else the nearest spot that does a little
 ## further in or along the wall (a seascape may have a rock or a bank right
-## inside its passage). `out` points out through the wall.
-func open_spot_near(spot: Vector3, out: Vector3) -> Vector3:
+## inside its passage). `out` points out through the wall. Places nearer
+## than ARRIVE_SPACING to any of `avoid` (ships already there) are skipped.
+func open_spot_near(spot: Vector3, out: Vector3, avoid: Array = []) -> Vector3:
 	var along := along_wall(out)
 	var tries: Array[Vector3] = []
 	for deeper in [0.0, 3.0, 6.0, 9.0, 12.0]:  # never nearer the wall (it'd sail back)
@@ -203,6 +240,8 @@ func open_spot_near(spot: Vector3, out: Vector3) -> Vector3:
 			tries.append(spot - out * deeper + along * sideways)
 	tries.sort_custom(func(a: Vector3, b: Vector3): return a.distance_to(spot) < b.distance_to(spot))
 	for place in tries:
+		if avoid.any(func(other: Vector3): return Sea.flat_distance(other, place) < ARRIVE_SPACING):
+			continue
 		if Sea.has_room(self, place, ARRIVE_ROOM):
 			return place
 	return spot  # nowhere better: as the seascape says
