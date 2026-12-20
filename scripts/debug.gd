@@ -8,7 +8,7 @@ extends CanvasLayer
 ##                    (Story mode and Mute too),
 ##                    the game sliders back to their defaults (volumes stay),
 ##                    Computer back to "from file". Leaves split screen,
-##                    Damage display and the seascape.
+##                    Damage display, Health pips and the seascape.
 ##   GAME
 ##   Computer         the computer ship's personality (computer_captain.gd);
 ##                    "from file" uses ships/computer.txt. Greyed out with no computer ship.
@@ -58,6 +58,8 @@ extends CanvasLayer
 ##                    (audio_manager.gd).
 ##   Damage display   smoke, settling and hit-point pips on every ship
 ##                    (damage_look.gd). Reset all leaves it.
+##   Health pips      just the hit-point pips above every ship (damage_look.gd);
+##                    Damage display off hides them too. Reset all leaves it.
 ##   Split screen     both players side by side (split_screen.gd). The start
 ##                    menu turns it on for 2 players, and so does a second
 ##                    player joining; greyed out with fewer than 2 playing.
@@ -142,6 +144,7 @@ var max_bottles_slider: HSlider
 var beacon_toggle: CheckButton
 var mute_toggle: CheckButton
 var damage_toggle: CheckButton
+var pips_toggle: CheckButton
 var split_toggle: CheckButton
 # A volume slider per audio bus: {bus name in audio_manager.gd: HSlider}.
 var volume_sliders := {}
@@ -366,6 +369,7 @@ func refresh() -> void:
 	# Master at 0 mutes the bus too (audio_manager.gd); that isn't the switch.
 	mute_toggle.set_pressed_no_signal(AudioServer.is_bus_mute(0) and Audio.get_volume("Master") > 0.0)
 	damage_toggle.set_pressed_no_signal(GameMode.show_damage)
+	pips_toggle.set_pressed_no_signal(GameMode.show_pips)
 	split_toggle.set_pressed_no_signal(SplitScreen.is_on(get_tree()))
 	split_toggle.disabled = GameMode.player_count() < 2  # one ship to show at most
 
@@ -647,6 +651,10 @@ func _on_damage_toggled(on: bool) -> void:
 	GameMode.show_damage = on  # each ship's damage_look.gd checks it
 
 
+func _on_pips_toggled(on: bool) -> void:
+	GameMode.show_pips = on  # each ship's damage_look.gd checks it
+
+
 func _on_split_toggled(on: bool) -> void:
 	if Sea.is_extra(self):
 		return  # an extra sea's story can't switch the screen
@@ -778,6 +786,7 @@ func build_panel() -> void:
 		volume_sliders[bus_name] = add_slider(rows, VOLUME_NAMES[bus_name], 0.0, 1.0, 0.05,
 			set_volume.bind(bus_name))
 	damage_toggle = add_switch(rows, "Damage display", _on_damage_toggled)
+	pips_toggle = add_switch(rows, "Health pips", _on_pips_toggled)
 	split_toggle = add_switch(rows, "Split screen", _on_split_toggled)
 
 	slider_defaults = {
@@ -811,6 +820,7 @@ func build_panel() -> void:
 		remember(volume_sliders[bus_name], key, set_volume.bind(bus_name))
 	remember(mute_toggle, "mute", _on_mute_toggled)  # after Master volume, so Mute wins
 	remember(damage_toggle, "damage display", _on_damage_toggled)
+	remember(pips_toggle, "health pips", _on_pips_toggled)
 
 
 # Makes the panel as tall as its rows, but no taller than the window.

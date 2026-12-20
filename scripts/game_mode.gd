@@ -98,6 +98,8 @@ static var seascape_name: String = saved_setting("sea", "seascape", "begin")
 ## Show how hurt each ship is (damage_look.gd): the debug panel's "Damage
 ## display" switch, saved like its other settings.
 static var show_damage: bool = saved_setting("debug", "damage display", true)
+## The debug panel's "Health pips" switch: the pips above each ship (damage_look.gd).
+static var show_pips: bool = saved_setting("debug", "health pips", true)
 ## The computer ship's personality, picked in the debug panel; "" = the one
 ## in the ship file.
 static var computer_personality: String = saved_setting("computer", "personality", "")
