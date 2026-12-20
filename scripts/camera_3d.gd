@@ -76,8 +76,12 @@ func _physics_process(delta: float) -> void:
 	look_at(focus + Vector3.UP * look_height)
 
 
-# A player's ship, or the French ship once it has turned pirate.
+# A player's ship, or the French ship once it has turned pirate. Not the
+# pirate fleet (pirate_fleet.gd): several ships spread over the sea would
+# pull the camera too far out.
 func is_in_the_fight(ship: Node3D) -> bool:
+	if ship.is_in_group("pirate_fleet"):
+		return false
 	return ship.player > 0 or ship.get("hostile") == true
 
 

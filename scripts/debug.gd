@@ -15,6 +15,10 @@ extends CanvasLayer
 ##   Player respawn   sunk players can press their button to sail again
 ##                    (game_mode.gd). Off: they're out, and when everyone is,
 ##                    "Game over" and back to the start menu (restart.gd).
+##   Attract mode     On: the start menu counts down and, with no pick, starts
+##                    a battle nobody is playing (a demo for passers-by). Off:
+##                    it waits for 1 or 2. Saved for the next launch; Reset
+##                    all leaves it.
 ##   Story mode       plays the picked story (story.gd). On: from the top. Off:
 ##                    stops where it is. Kept for the next battle, which starts it over.
 ##   Story            which story: every .txt file in stories/ ("normal" at first).
@@ -27,6 +31,8 @@ extends CanvasLayer
 ##   French ship      a third ship the computer sails, in from the edge (french_ship_spawner.gd).
 ##   Royal fleet      the Royal Battle Fleet of King Louis XIV (royal_fleet.gd):
 ##                    one royal ship sails in and stops, then 4 to 8 more.
+##   Pirate fleet     a few ships under the Jolly Roger, hunting the players
+##                    from the start (pirate_fleet.gd).
 ##   High scorers     a captain from the high ranks table sails in, with an
 ##                    escort of 3 if an admiral (high_scorers.gd).
 ##   WEATHER
@@ -55,7 +61,7 @@ extends CanvasLayer
 ##   Split screen     both players side by side (split_screen.gd). The start
 ##                    menu turns it on for 2 players, and so does a second
 ##                    player joining; greyed out with fewer than 2 playing.
-##   The Kraken, French ship and Royal fleet switch themselves off when
+##   The Kraken, French ship, Royal fleet and Pirate fleet switch themselves off when
 ##   beaten or sunk; the panel follows.
 ##
 ## SAVED BETWEEN LAUNCHES
@@ -115,12 +121,14 @@ var scroller: ScrollContainer
 # The controls, in the order they appear on the panel.
 var computer_list: OptionButton
 var respawn_toggle: CheckButton
+var attract_toggle: CheckButton
 var story_toggle: CheckButton
 var story_list: OptionButton
 var seascape_list: OptionButton
 var knockback_slider: HSlider
 var french_toggle: CheckButton
 var royal_fleet_toggle: CheckButton
+var pirate_fleet_toggle: CheckButton
 var high_scorers_toggle: CheckButton
 var wind_toggle: CheckButton
 var speed_slider: HSlider
@@ -187,6 +195,7 @@ func _process(_delta: float) -> void:
 		[kraken_toggle, find_kraken(), "enabled"],
 		[french_toggle, find_french(), "enabled"],
 		[royal_fleet_toggle, find_royal_fleet(), "enabled"],
+		[pirate_fleet_toggle, find_pirate_fleet(), "enabled"],
 		[high_scorers_toggle, find_high_scorers(), "enabled"],
 		[wind_toggle, find_wind(), "enabled"],
 		[storm_toggle, find_storm(), "enabled"],
@@ -247,6 +256,9 @@ func find_french() -> Node:
 func find_royal_fleet() -> Node:
 	return Sea.first(self, "royal_fleet_spawner")  # royal_fleet.gd
 
+func find_pirate_fleet() -> Node:
+	return Sea.first(self, "pirate_fleet_spawner")  # pirate_fleet.gd
+
 
 func find_high_scorers() -> Node:
 	return Sea.first(self, "high_scorers_spawner")  # high_scorers.gd
@@ -270,6 +282,7 @@ func refresh() -> void:
 	respawn_toggle.disabled = game_mode == null
 	if game_mode:
 		respawn_toggle.set_pressed_no_signal(game_mode.respawn)
+	attract_toggle.set_pressed_no_signal(GameMode.attract_mode())
 
 	var story := find_story()
 	story_toggle.disabled = story == null
@@ -297,6 +310,10 @@ func refresh() -> void:
 	royal_fleet_toggle.disabled = fleet == null
 	if fleet:
 		royal_fleet_toggle.set_pressed_no_signal(fleet.enabled)
+	var pirates := find_pirate_fleet()
+	pirate_fleet_toggle.disabled = pirates == null
+	if pirates:
+		pirate_fleet_toggle.set_pressed_no_signal(pirates.enabled)
 	var scorers := find_high_scorers()
 	high_scorers_toggle.disabled = scorers == null
 	if scorers:
@@ -369,7 +386,7 @@ func refresh() -> void:
 func _on_reset_pressed() -> void:
 	refresh()  # start from what the game is doing now
 	var switches: Array[CheckButton] = [story_toggle, french_toggle, royal_fleet_toggle,
-		high_scorers_toggle,
+		pirate_fleet_toggle, high_scorers_toggle,
 		storm_toggle, whirlpool_toggle, kraken_toggle, bottles_toggle, beacon_toggle,
 		mute_toggle]
 	for switch in switches:
@@ -400,6 +417,11 @@ func _on_respawn_toggled(on: bool) -> void:
 	var game_mode := find_game_mode()
 	if game_mode:
 		game_mode.respawn = on
+
+
+# Read by the start menu at launch (start_menu.gd), not by the battle.
+func _on_attract_toggled(on: bool) -> void:
+	GameMode.save_setting("debug", GameMode.ATTRACT_KEY, on)
 
 
 func _on_story_toggled(on: bool) -> void:
@@ -468,6 +490,35 @@ func _on_royal_fleet_toggled(on: bool) -> void:
 	var fleet := find_royal_fleet()
 	if fleet:
 		fleet.enabled = on
+
+
+func _on_pirate_fleet_toggled(on: bool) -> void:
+	var pirates := find_pirate_fleet()
+	if pirates:
+		pirates.enabled = on
+
+
+## Whether the switch a story setting's `handler` works is on now (story.gd's
+## "wait until" lines), or null if it isn't a switch with something to ask.
+func switch_state(handler: String):
+	var places := {
+		"_on_kraken_toggled": [find_kraken(), "enabled"],
+		"_on_french_toggled": [find_french(), "enabled"],
+		"_on_royal_fleet_toggled": [find_royal_fleet(), "enabled"],
+		"_on_pirate_fleet_toggled": [find_pirate_fleet(), "enabled"],
+		"_on_high_scorers_toggled": [find_high_scorers(), "enabled"],
+		"_on_wind_toggled": [find_wind(), "enabled"],
+		"_on_storm_toggled": [find_storm(), "enabled"],
+		"_on_whirlpool_toggled": [find_whirlpool(), "enabled"],
+		"_on_bottles_toggled": [find_spawner(), "enabled"],
+		"_on_beacon_toggled": [find_spawner(), "beacon"],
+		"_on_respawn_toggled": [find_game_mode(), "respawn"],
+	}
+	if handler == "_on_split_toggled":
+		return SplitScreen.is_on(get_tree())
+	if not places.has(handler) or places[handler][0] == null:
+		return null
+	return bool(places[handler][0].get(places[handler][1]))
 
 
 # --- Weather ---
@@ -690,6 +741,7 @@ func build_panel() -> void:
 	for personality in ComputerCaptain.PERSONALITIES:
 		computer_list.add_item(personality)
 	respawn_toggle = add_switch(rows, "Player respawn", _on_respawn_toggled)
+	attract_toggle = add_switch(rows, "Attract mode", _on_attract_toggled)
 	story_toggle = add_switch(rows, "Story mode", _on_story_toggled)
 	story_list = add_choice(rows, "Story", _on_story_picked)
 	add_tool_button(rows, "Open the Story Maker", STORY_MAKER)
@@ -699,6 +751,7 @@ func build_panel() -> void:
 	knockback_slider = add_slider(rows, "Cannon knockback", MIN_KNOCKBACK, MAX_KNOCKBACK, 0.5, _on_knockback_changed)
 	french_toggle = add_switch(rows, "French ship", _on_french_toggled)
 	royal_fleet_toggle = add_switch(rows, "Royal fleet", _on_royal_fleet_toggled)
+	pirate_fleet_toggle = add_switch(rows, "Pirate fleet", _on_pirate_fleet_toggled)
 	high_scorers_toggle = add_switch(rows, "High scorers", _on_high_scorers_toggled)
 
 	add_heading(rows, "Weather")
@@ -741,6 +794,7 @@ func build_panel() -> void:
 	remember(knockback_slider, "cannon knockback", _on_knockback_changed)
 	remember(french_toggle, "french ship", _on_french_toggled)
 	remember(royal_fleet_toggle, "royal fleet", _on_royal_fleet_toggled)
+	remember(pirate_fleet_toggle, "pirate fleet", _on_pirate_fleet_toggled)
 	remember(high_scorers_toggle, "high scorers", _on_high_scorers_toggled)
 	remember(wind_toggle, "wind", _on_wind_toggled)
 	remember(speed_slider, "wind speed", _on_speed_changed)

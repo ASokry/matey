@@ -49,6 +49,8 @@ extends Node
 const PERSONALITIES := ["aggressive", "friendly", "explorer"]
 ## Group of every fleet captain, so one ship's attacker becomes all of theirs.
 const FLEET_GROUP := "fleet_captains"
+# Ships of the pirate fleet (pirate_ship.gd), who never fight each other.
+const PIRATE_FLEET_GROUP := "pirate_fleet"
 ## Where the computer's ship is set up for a one player game.
 const SHIP_FILE := "res://ships/computer.txt"
 
@@ -609,9 +611,11 @@ func pick_waypoint() -> void:
 
 
 # The nearest ship still afloat that it would fight: a player's ship, or a
-# computer ship that has turned hostile (the pirates). Never its own. Or null.
+# computer ship that has turned hostile (the pirates), but never a fellow
+# ship of the pirate fleet. Never its own. Or null.
 func nearest_enemy() -> Node3D:
-	return nearest_ship(func(other): return other.player > 0 or other.get("hostile") == true)
+	return nearest_ship(func(other): return (other.player > 0 or other.get("hostile") == true) \
+		and not is_pirate_crewmate(other))
 
 
 # The nearest player's ship (not its own) still afloat, or null.
@@ -649,16 +653,24 @@ func nearest_bottle() -> Node3D:
 	return nearest
 
 
-# True if `other` can still be fought: a ship that isn't sinking, or a
-# kraken tentacle that isn't leaving. Never its own ship.
-# Untyped: `other` may already be freed, which a typed argument rejects.
 # True if `other` is on its side: another computer ship that isn't a pirate
-# (high scorers and their escorts, say), while it isn't a pirate itself.
+# (high scorers and their escorts, say), while it isn't a pirate itself; or,
+# for a ship of the pirate fleet, another of the fleet.
 func is_ally(other: Node3D) -> bool:
+	if is_pirate_crewmate(other):
+		return true
 	return other.is_in_group("ships") and other.player == 0 \
 		and other.get("hostile") != true and ship.get("hostile") != true
 
 
+# True if both it and `other` sail in the pirate fleet (pirate_ship.gd).
+func is_pirate_crewmate(other: Node3D) -> bool:
+	return ship.is_in_group(PIRATE_FLEET_GROUP) and other.is_in_group(PIRATE_FLEET_GROUP)
+
+
+# True if `other` can still be fought: a ship that isn't sinking, or a
+# kraken tentacle that isn't leaving. Never its own ship.
+# Untyped: `other` may already be freed, which a typed argument rejects.
 func is_still_a_target(other) -> bool:
 	if not is_instance_valid(other) or other == ship:
 		return false

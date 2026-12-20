@@ -18,6 +18,11 @@ extends CanvasLayer
 ##   through a passage, or set there) plays from the line after it, up to
 ##   the next part. Elsewhere it plays from the top up to the first part.
 ##   "repeat" goes back to the start of the part.
+##   "in coast from cove" is a part played only by ships that sailed into the
+##   coast from the cove, so a story can tell a way out from a way back. It
+##   beats a plain "in coast" part, which plays for ships from anywhere else
+##   (and a battle set in the coast). With no part for the sea at all, it
+##   plays from the top.
 ##
 ## WRITING A STORY
 ##   Plain English, one thing per line; case and full stops don't matter.
@@ -28,17 +33,25 @@ extends CanvasLayer
 ##     storm on               switch something on ("storm" alone does too)
 ##     turn off the storm     ...or off
 ##     kraken on for 30       on, then off again 30 seconds later (the story
-##                            carries straight on meanwhile)
+##                            carries straight on meanwhile). Only a number
+##                            after "for" is a time: "bottles every 10" just
+##                            switches bottles on
 ##     storm severity 3       set a slider
 ##     say Beware the kraken! show a message for a few seconds
+##     wait until pirate fleet sunk
+##                            wait until a switch is that way (here, until the
+##                            pirate fleet has switched itself off, every
+##                            pirate sunk); "until kraken beaten" too
 ##     repeat                 start again from the top
 ##     seascape coast         set the story in a seascape (seascapes/coast.txt)
 ##     in river               the part played in the river (see PARTS)
+##     in coast from cove     ...in the coast, sailing in from the cove
 ##
 ##   A number is seconds, except for a slider, where it's the slider's value
 ##   (wind speed is a percentage: "wind speed 150").
 ##   Switches: split screen, wind, bottles, bottle beacon, kraken,
 ##   whirlpool, storm, french ship, royal fleet (also "french fleet"),
+##   pirate fleet (pirate_fleet.gd; "pirates" alone is the French ship),
 ##   high scorers (also "famous captains"; high_scorers.gd), player respawn
 ##   (also "respawn").
 ##   Sliders: wind speed, cannon knockback, bottle time, max bottles,
@@ -48,7 +61,16 @@ extends CanvasLayer
 ##   "summon admirals 2" brings in 2 admirals from the high ranks table,
 ##   each with an escort (high_scorers.gd); "friendly captains on" makes the
 ##   high scorers sail beside the players instead of hunting them.
-##   Off words: off, stop, end, disable, remove, hide, calm, clear, leave.
+##   "rank up player 1" moves Player 1 up one rank (ranks.gd), "rank up
+##   player 2" Player 2, "rank up both players" (or "players 1 and 2", or no
+##   number) both; any other number is skipped with a warning. Put it at the
+##   end of a story to reward finishing it. Each player is rewarded once per
+##   story per game (until the game is quit), however often the story plays
+##   again (repeat, sailing to another sea, a new battle), and only by the
+##   story in their own sea. Only a seat a person is playing; "promote"
+##   works too.
+##   Off words: off, no, stop, end, disable, remove, hide, calm, clear, leave,
+##   sunk, gone, beaten, defeated, over.
 ##   Anything else switches on.
 ##   A line it doesn't understand is skipped with a warning in Godot's Output.
 ##
@@ -77,12 +99,18 @@ extends CanvasLayer
 # Played when none has been picked, or the picked one has gone.
 const DEFAULT_STORY := "normal"
 # Words that mean "switch it off" (anything else means on).
-const OFF_WORDS := ["off", "stop", "stops", "end", "ends", "disable", "remove",
-	"hide", "calm", "calms", "clear", "clears", "leave", "leaves"]
+const OFF_WORDS := ["off", "no", "stop", "stops", "end", "ends", "disable", "remove",
+	"hide", "calm", "calms", "clear", "clears", "leave", "leaves",
+	"sunk", "sank", "gone", "beaten", "defeated", "over"]
 # Words that start a message, and words that mean wait.
 const SAY_WORDS := ["say", "show message", "message", "tell"]
 const WAIT_WORDS := ["wait", "pause"]
 const SEASCAPE_WORDS := ["seascape", "set in"]
+const RANK_UP_WORDS := ["rank up", "promote"]
+# Words that start a line waiting for a switch: "wait until pirate fleet sunk".
+const UNTIL_WORDS := ["wait until", "wait till", "until", "till"]
+# How often a "wait until" line looks again, in seconds.
+const UNTIL_CHECK := 0.5
 # Words that start a seascape's part: "in river".
 const PART_WORDS := ["in", "at"]
 # The stories folder for the static story_seascape(), which can't read the export.
@@ -101,6 +129,7 @@ const SETTINGS := [
 	{"names": ["whirlpool"], "handler": "_on_whirlpool_toggled"},
 	{"names": ["storm"], "handler": "_on_storm_toggled"},
 	{"names": ["french ship", "french", "pirate ship", "pirates", "pirate"], "handler": "_on_french_toggled"},
+	{"names": ["pirate fleet", "pirate ships", "pirate fleets"], "handler": "_on_pirate_fleet_toggled"},
 	{"names": ["royal fleet", "royal battle fleet", "french fleet", "battle fleet", "fleet", "king louis", "louis"], "handler": "_on_royal_fleet_toggled"},
 	{"names": ["high scorers", "high scorer", "high ranks", "high rank", "famous captains", "famous captain", "captains"], "handler": "_on_high_scorers_toggled"},
 	{"names": ["friendly captains", "friendly high scorers", "friendly admirals", "friendly"], "handler": "_on_friendly_captains_toggled"},
@@ -117,6 +146,9 @@ const SETTINGS := [
 ]
 
 var debug: Node = null
+# Who a story's "rank up" has rewarded this game: {"story:player": true}.
+# Static, like the ranks (ranks.gd), so it lasts until the game is quit.
+static var rewarded := {}
 # Counts up each time the story starts or stops. A story that's playing
 # gives up as soon as this changes (it was stopped, or started over).
 var run := 0
@@ -248,6 +280,13 @@ func play(lines: Array, this_run: int) -> void:
 			pass  # read before the battle is built (story_seascape)
 		elif starts_with_any(words, SAY_WORDS):
 			say(text_after_first_word(line))
+		elif starts_with_any(words, RANK_UP_WORDS):
+			rank_up(words, number)
+		elif starts_with_any(words, UNTIL_WORDS):
+			waited = true
+			await wait_until(words, number, this_run)
+			if run != this_run:
+				return  # stopped (or started over) while waiting
 		elif is_wait_line(words, amount):
 			waited = true
 			await get_tree().create_timer(amount).timeout
@@ -257,23 +296,91 @@ func play(lines: Array, this_run: int) -> void:
 			push_warning("Story line %d: don't understand '%s'; skipped." % [number, line])
 
 
-# Where this sea's part of the story starts: just after its "in <seascape>"
+# Promotes the players a "rank up" line names (see WRITING A STORY): once
+# per player per story this game, and only those in this sea.
+func rank_up(words: PackedStringArray, line_number: int) -> void:
+	var players := rank_up_players(words)
+	if players.is_empty():
+		push_warning("Story line %d: 'rank up' is for player 1 or 2; skipped." % line_number)
+		return
+	var story := story_file if story_file != "" else GameMode.story_name
+	for player in players:
+		var key := "%s:%d" % [story, player]
+		if rewarded.has(key) or GameMode.seats.get(player) != GameMode.PLAYER:
+			continue  # already rewarded, or nobody playing that seat
+		if GameMode.home_of(player) != Sea.holder_of(self):
+			continue  # in another sea: that sea's story rewards them
+		rewarded[key] = true
+		Ranks.promote_player(get_tree(), player)
+
+
+## The players a "rank up" line names: the 1 and 2 in it, or both if it has
+## no number. Empty if it names any other number.
+static func rank_up_players(words: PackedStringArray) -> Array[int]:
+	var players: Array[int] = []
+	for word in words:
+		if not word.is_valid_int():
+			continue
+		var player := word.to_int()
+		if player not in [1, 2]:
+			return []
+		if player not in players:
+			players.append(player)
+	if players.is_empty():
+		return [1, 2]
+	players.sort()
+	return players
+
+
+# Waits until the switch a "wait until" line names is the way it says
+# (on, or off with an off word), looking every UNTIL_CHECK seconds. Gives up
+# at once if the story stops, or if the line names nothing it can ask about.
+func wait_until(words: PackedStringArray, line_number: int, this_run: int) -> void:
+	var setting := find_setting(words)
+	if setting.is_empty() or setting.has("slider") or debug.switch_state(setting["handler"]) == null:
+		push_warning("Story line %d: 'until' needs a switch it can watch (pirate fleet, kraken, ...); skipped." % line_number)
+		return
+	var on := not Array(words).any(func(word): return word in OFF_WORDS)
+	while run == this_run and is_instance_valid(debug) and debug.switch_state(setting["handler"]) != on:
+		await get_tree().create_timer(UNTIL_CHECK).timeout
+
+
+# Where this sea's part of the story starts: just after its "in <seascape>
+# from <where the ships came from>" line, else its plain "in <seascape>"
 # line, else the top.
 func start_of_part(lines: Array) -> int:
 	var here := Seascape.of(self)
 	if here == null:
 		return 0
+	var plain := -1
 	for i in lines.size():
-		if part_sea(words_of(lines[i][1])) == here.built_name:
+		var words := words_of(lines[i][1])
+		if part_sea(words) != here.built_name:
+			continue
+		var from := part_from(words)
+		if from != "" and from == here.came_from:
 			return i + 1
-	return 0
+		if from == "" and plain < 0:
+			plain = i + 1
+	return maxi(plain, 0)
 
 
-## The seascape a part line starts the part for ("in river" or "at river"),
-## or "" if `words` aren't one.
+## The seascape a part line starts the part for ("in river", "at river" or
+## "in coast from cove"), or "" if `words` aren't one.
 func part_sea(words: PackedStringArray) -> String:
-	if words.size() == 2 and words[0] in PART_WORDS and words[1] in Seascape.seascape_names():
+	var names := Seascape.seascape_names()
+	if words.size() < 2 or words[0] not in PART_WORDS or words[1] not in names:
+		return ""
+	if words.size() == 2 or (words.size() == 4 and words[2] == "from" and words[3] in names):
 		return words[1]
+	return ""
+
+
+## The seascape a part is for ships coming from ("in coast from cove" ->
+## "cove"), or "" for a plain part (or a line that isn't one).
+func part_from(words: PackedStringArray) -> String:
+	if part_sea(words) != "" and words.size() == 4:
+		return words[3]
 	return ""
 
 
@@ -306,10 +413,11 @@ func do_setting(words: PackedStringArray, amount, this_run: int) -> bool:
 			on = false
 			break
 	debug.call(handler, on)
-	if amount != null:
+	var duration = duration_in(words)
+	if duration != null:
 		# "storm on for 30": switch it back the other way after that long,
 		# without holding up the story (unless the story is stopped first).
-		get_tree().create_timer(amount).timeout.connect(
+		get_tree().create_timer(duration).timeout.connect(
 			func(): if run == this_run and is_instance_valid(debug): debug.call(handler, not on))
 	return true
 
@@ -343,6 +451,15 @@ func words_of(line: String) -> PackedStringArray:
 	return words
 
 
+## The number just after "for" ("storm on for 30" -> 30), or null: how long
+## a switch stays that way. Other numbers on a switch line are ignored.
+func duration_in(words: PackedStringArray):
+	var at := words.find("for")
+	if at >= 0 and at + 1 < words.size() and words[at + 1].is_valid_float():
+		return words[at + 1].to_float()
+	return null
+
+
 # The first number in the line ("wait 2.5 seconds" -> 2.5), or null.
 func number_in(line: String):
 	var found := number_regex.search(line)
@@ -357,10 +474,8 @@ func starts_with_any(words: PackedStringArray, starts: Array) -> bool:
 	return starts.any(func(prefix: String): return line.begins_with(prefix + " "))
 
 
-# Everything after the first word, as written ("say Beware!" -> "Beware!"),
-# without surrounding quotes.
 # The message in a say line: what comes after its say word ("say", "show
-# message", ...), or after its first word.
+# message", ...), or after its first word, without surrounding quotes.
 func text_after_first_word(line: String) -> String:
 	var start := line.find(" ")
 	var lower := line.to_lower()

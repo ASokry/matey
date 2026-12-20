@@ -18,9 +18,9 @@ join, or come back after sinking, at any time.
 |---|---|
 | **1** | Single player: you against a ship the computer sails. The camera follows your ship. |
 | **2** | Two players, split screen. |
-| Nothing for **5 seconds** | The battle starts with nobody playing, and players join from there. |
 
-You can also choose with the arrow keys and Enter, Space or A.
+The game opens on the start menu, which shows the high scores and waits for
+a choice. You can also choose with the arrow keys and Enter, Space or A.
 
 The battle never ends, and players come and go during it. Press your player
 button (**1** or **2**) to sail a ship in from the edge of the sea whenever
@@ -89,10 +89,12 @@ seascapes.
 - **Promotion:** the points needed double at first (10, 20, 40, 80), then
   go up 100 a rank from Lieutenant (100) to Admiral of the Fleet (800).
 - **Instant promotion:** beating the kraken or sinking the French ship
-  moves you straight up one rank. When several tentacles are up at once,
+  moves you straight up one rank, and so can finishing a story that ends
+  with a `rank up` line (see [Stories](#stories)). When several tentacles are up at once,
   only the ship that beats the last of them is promoted, and only if none
   got away; beating any of the others counts as a sinking. Sinking a ship of the Royal fleet
-  counts as an ordinary sink, even the one dressed as the French ship.
+  counts as an ordinary sink, even the one dressed as the French ship, and so
+  does sinking a ship of the pirate fleet.
 - The computer's ship never earns a rank, and nobody goes past the top.
 
 | Tier | Icons | Ranks |
@@ -136,6 +138,7 @@ to sink and its top speed. Leave a setting out to keep the normal value.
 | `computer.txt` | the computer's ship | 6 | 4 |
 | `french.txt` | the French ship | 10 | 4 |
 | `royal.txt` | every Royal fleet ship | 10 | 4 |
+| `pirate.txt` | every pirate fleet ship | 6 | 4 |
 
 ```
 hit points 6   # hits to sink; the sails come down at the same share
@@ -175,7 +178,7 @@ Each is a text file in **`seascapes/`**, and there are five:
 | **coast** | A solid coastline along the top, with a headland, a sandy bay and a spit, and rocks over the open water below. |
 | **islands** | One big island in the top right and fifteen smaller ones, with channels to slip through and corners to hide behind. |
 | **river** | A wide river winding up the screen between two banks of land, with small islands and rocks in the stream. |
-| **cove** | A round cove ringed by land, with a river leading up into it from the bottom. The ships start in the cove, and the river is the only way in. |
+| **cove** | A round cove ringed by land, with a river leading up into it from the bottom. The ships start in the cove. The river and a narrow channel out to the coast are the only ways in. |
 
 A story can choose which one it plays in (see [Stories](#stories)).
 
@@ -192,12 +195,13 @@ and red sails, and your rank carries on.
 |---|---|
 | **begin** | north to islands, east to coast, south to river |
 | **islands** | south to begin, north to coast |
-| **coast** | west to begin, south to islands |
+| **coast** | west to begin, south to islands, east to cove |
 | **river** | north to begin, south to cove |
-| **cove** | south to river |
+| **cove** | south to river, west to coast |
 
 The French ship, the fleet, the kraken and the bottles start fresh in the
-new seascape, and a story starts again from its first line.
+new seascape, and a story starts again: from that sea's part if it has one
+(see [Stories](#stories)), else from its first line.
 
 With two players, each sails their own way. A player who sails through a
 passage goes on alone, and their half of the split screen shows their new
@@ -382,6 +386,14 @@ nearest the players.
 	sunk. The normal story brings one in after the storm.
   - If no edge has room (as in the cove), they appear out at sea, away from
 	every ship.
+- **Pirate fleet:** ships under the Jolly Roger, black flags and dark sails,
+  that appear at once out at sea, away from the players, and hunt them from
+  the start: 2 for each player in that sea, and at least 3.
+  - **Who it fights:** the players, and never each other. The Royal fleet
+	attacks them.
+  - Each takes 6 hits to sink, like a player's ship. They don't count towards
+	winning, and the event ends once every one of them has sunk. The
+	**pirate_cove** story brings them in.
 
 ## Stories
 
@@ -396,6 +408,11 @@ a boss fight, or write a tutorial. Stories are text files in **`stories/`**:
 - **voyage_to_the_cove:** sail south from begin, down the river past a storm
   and a tentacle, to the cove, where two friendly admirals sail in with
   their escorts.
+- **pirate_cove:** from the islands north to the coast, then east along the
+  coastline to the cove, where a pirate fleet lies in wait. Sink them all and
+  both players are promoted. Then head home the way you came, west out of the
+  cove and along the coast, where the kraken has followed you, and south to
+  the islands.
 
 To make your own, use the [Story Maker](#story-maker), or add a `.txt` file
 to `stories/` with one instruction per line, in plain English:
@@ -408,20 +425,36 @@ kraken on
 french fleet on            # the Royal Battle Fleet sails in
 wind speed 150             # set an amount
 whirlpool on for 30        # on, and off again 30 seconds later
+pirate fleet on            # pirates appear and hunt the players
+wait until pirate fleet sunk   # hold the story until they're all sunk
+rank up player 1           # Player 1 goes up a rank for finishing
 repeat                     # start again from the top
 ```
 
 - **Switches:** split screen, wind, bottles, bottle beacon, kraken,
-  whirlpool, storm, french ship, royal fleet (or `french fleet`),
-  high scorers (or `famous captains`), friendly captains, player respawn
+  whirlpool, storm, french ship, royal fleet (or `french fleet`), pirate
+  fleet (`pirates` alone is the French ship), high scorers (or `famous captains`), friendly captains, player respawn
   (or `respawn`).
 - **Friendly captains:** `friendly captains on` makes high scorers sail
   alongside the players instead of hunting them.
 - **Summoning:** `summon tentacles 3`, or `summon admirals 2` to bring in
   admirals from the high ranks table, each with an escort of 3.
+- **Ranking up:** `rank up player 1`, `rank up player 2` or
+  `rank up both players` moves that player up one rank, as beating the
+  kraken does. Put it at the end of a story to reward finishing it. Each
+  player gets it once per story until the game is quit, even if the story
+  plays again, and only from the story in their own sea. It only counts for
+  a player who is playing, not the computer's ship.
 - **Amounts:** wind speed (%), cannon knockback, bottle time, max bottles,
   storm severity.
-- **Turning off:** write `off`, `stop` or similar, e.g. `storm off`.
+- **Turning off:** write `off`, `no`, `stop` or similar, e.g. `storm off`
+  or `no storm`. `sunk`, `beaten`, `defeated`, `gone` and `over` mean off too.
+- **Waiting for something:** `wait until pirate fleet sunk` holds the story
+  until that switch is that way: here, until the last pirate has sunk and
+  the pirate fleet has switched itself off. It works for any switch, e.g.
+  `wait until kraken beaten` or `until storm over`.
+- **For a while:** only a number after `for` is a time: `whirlpool on for 30`
+  switches it off again 30 seconds later.
 - **Seascape:** a story set in a seascape always plays there. Switching it on
   starts a new battle in that sea. Without a `seascape` line a story plays in
   whatever sea the battle has.
@@ -429,6 +462,10 @@ repeat                     # start again from the top
   part, starting with `in river` (or `at cove`). Arriving in that sea plays
   its part; a part ends at the next `in` line, and `repeat` goes back to the
   start of the part it's in.
+- **Coming back:** `in coast from cove` is a part played only by ships sailing
+  into the coast from the cove, so the way back can differ from the way out.
+  It beats a plain `in coast` part, which plays for ships coming from
+  anywhere else.
 
 Capitals don't matter and `#` starts a note. Godot's Output panel names
 any line the story doesn't understand.
@@ -449,7 +486,8 @@ the words. There are two ways to open it:
 - **Story:** open a story or start a new one, then give it a name (the file
   name) and notes. You can pick a seascape and choose whether it repeats.
 - **Step:** pick a kind of step (wait, message, switch on or off, on or off
-  for a while, set a slider, or any other line) and what it changes. Then
+  for a while, set a slider, rank up a player, or any other line, such as
+  `wait until` or `in coast from cove`) and what it changes. Then
   press **Add step**. Pick a step in the list to change it, or use Up, Down,
   Copy and Delete.
 - **The file:** shows exactly what will be saved. **Save** writes it to

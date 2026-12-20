@@ -20,7 +20,7 @@ const MADE_WITH := "Made with the Story Maker (tools/story_maker.tscn)."
 const REPEAT_WORDS := ["repeat", "again"]
 
 # Step kinds, in the order the Kind list shows them.
-enum Kind { WAIT, SAY, ON, OFF, ON_FOR, OFF_FOR, SLIDER, LINE }
+enum Kind { WAIT, SAY, ON, OFF, ON_FOR, OFF_FOR, SLIDER, RANK_UP, LINE }
 const KIND_NAMES := {
 	Kind.WAIT: "Wait",
 	Kind.SAY: "Show a message",
@@ -29,6 +29,7 @@ const KIND_NAMES := {
 	Kind.ON_FOR: "Switch on for a while",
 	Kind.OFF_FOR: "Switch off for a while",
 	Kind.SLIDER: "Set a slider",
+	Kind.RANK_UP: "Rank up a player",
 	Kind.LINE: "Any other line",
 }
 const KIND_HINTS := {
@@ -39,8 +40,12 @@ const KIND_HINTS := {
 	Kind.ON_FOR: "Switches it on, and off again after this long. The story doesn't wait for it.",
 	Kind.OFF_FOR: "Switches it off, and on again after this long. The story doesn't wait for it.",
 	Kind.SLIDER: "Sets the slider, like its slider in the debug menu. The number is kept within the slider's range.",
+	Kind.RANK_UP: "Moves the player up one rank, as beating the kraken does. Put it last, to reward finishing the story. Each player once per story per game, and only a player who is playing.",
 	Kind.LINE: "Written into the file exactly as typed, for anything the lists don't cover.",
 }
+# Who a Rank up step promotes: the Who list, and the line each one writes.
+const RANK_UP_WHO := {"player 1": "rank up player 1", "player 2": "rank up player 2",
+	"both players": "rank up both players"}
 # Sliders that move in steps other than 1.
 const SLIDER_STEPS := {"wind speed": 5.0, "cannon knockback": 0.1}
 # A slider's starting value when picked (the debug menu's defaults).
@@ -138,7 +143,9 @@ func open_story(story_name: String) -> void:
 				continue
 			step = {"kind": Kind.LINE, "text": line}  # unknown seascape
 		if step["kind"] == Kind.LINE and not words_match(line, REPEAT_WORDS) \
-				and parser.part_sea(parser.words_of(line)) == "":  # "in river" is kept as written
+				and parser.part_sea(parser.words_of(line)) == "" \
+				and not parser.starts_with_any(parser.words_of(line), StoryScript.UNTIL_WORDS):
+			# "in river" and "wait until ..." are kept as written, and aren't strange
 			strange.append(line)
 		steps.append(step)
 	parser.free()
@@ -172,6 +179,14 @@ func step_from_line(parser: Node, line: String) -> Dictionary:
 			return {"seascape": lower.substr(opening.length()).strip_edges()}
 	if parser.starts_with_any(words, StoryScript.SAY_WORDS):
 		return {"kind": Kind.SAY, "text": parser.text_after_first_word(line)}
+	if parser.starts_with_any(words, StoryScript.RANK_UP_WORDS):
+		var players: Array[int] = StoryScript.rank_up_players(words)
+		if players.is_empty():
+			return {"kind": Kind.LINE, "text": line}  # names another player
+		var who := "both players" if players.size() == 2 else "player %d" % players[0]
+		return {"kind": Kind.RANK_UP, "thing": who}
+	if parser.starts_with_any(words, StoryScript.UNTIL_WORDS):
+		return {"kind": Kind.LINE, "text": line}  # "wait until pirate fleet sunk": kept as written
 	if parser.is_wait_line(words, amount):
 		return {"kind": Kind.WAIT, "amount": amount}
 	var setting: Dictionary = parser.find_setting(words)
@@ -187,9 +202,12 @@ func step_from_line(parser: Node, line: String) -> Dictionary:
 		if word in StoryScript.OFF_WORDS:
 			on = false
 			break
-	if amount == null:
-		return {"kind": Kind.ON if on else Kind.OFF, "thing": thing}
-	return {"kind": Kind.ON_FOR if on else Kind.OFF_FOR, "thing": thing, "amount": amount}
+	var duration = parser.duration_in(words)
+	if duration != null:
+		return {"kind": Kind.ON_FOR if on else Kind.OFF_FOR, "thing": thing, "amount": duration}
+	if amount != null:
+		return {"kind": Kind.LINE, "text": line}  # a number that isn't a time: kept as written
+	return {"kind": Kind.ON if on else Kind.OFF, "thing": thing}
 
 
 # The whole file: notes, seascape, steps (a blank line after each wait),
@@ -239,6 +257,8 @@ func line_of(step: Dictionary) -> String:
 			return "%s off for %s" % [thing, amount]
 		Kind.SLIDER:
 			return "%s %s" % [thing, amount]
+		Kind.RANK_UP:
+			return RANK_UP_WHO.get(thing, "rank up both players")
 	return step.get("text", "")
 
 
@@ -261,6 +281,8 @@ func describe(step: Dictionary) -> String:
 			return "%s off for %s s" % [thing.capitalize(), amount]
 		Kind.SLIDER:
 			return "%s = %s" % [thing.capitalize(), amount]
+		Kind.RANK_UP:
+			return "Rank up %s" % thing
 	return "Line: " + str(step.get("text", ""))
 
 
@@ -430,7 +452,7 @@ func refresh_preview() -> void:
 # values (false when showing an existing step).
 func show_kind(kind: int, fresh: bool) -> void:
 	kind_picker.select(kind_picker.get_item_index(kind))
-	var uses_thing := kind in [Kind.ON, Kind.OFF, Kind.ON_FOR, Kind.OFF_FOR, Kind.SLIDER]
+	var uses_thing := kind in [Kind.ON, Kind.OFF, Kind.ON_FOR, Kind.OFF_FOR, Kind.SLIDER, Kind.RANK_UP]
 	var uses_amount := kind in [Kind.WAIT, Kind.ON_FOR, Kind.OFF_FOR, Kind.SLIDER]
 	var uses_text := kind in [Kind.SAY, Kind.LINE]
 	thing_label.visible = uses_thing
@@ -444,13 +466,15 @@ func show_kind(kind: int, fresh: bool) -> void:
 		var sliders := kind == Kind.SLIDER
 		var keep := thing_picker.get_item_text(thing_picker.selected) if thing_picker.selected >= 0 else ""
 		thing_picker.clear()
-		for setting: Dictionary in StoryScript.SETTINGS:
-			if setting.has("slider") == sliders:
-				var thing: String = setting["names"][0]
-				thing_picker.add_item(thing)
-				if thing == keep:
-					thing_picker.select(thing_picker.item_count - 1)
-		thing_label.text = "Slider" if sliders else "What"
+		var things: Array = RANK_UP_WHO.keys()
+		if kind != Kind.RANK_UP:
+			things = StoryScript.SETTINGS.filter(func(setting): return setting.has("slider") == sliders) \
+				.map(func(setting): return setting["names"][0])
+		for thing: String in things:
+			thing_picker.add_item(thing)
+			if thing == keep:
+				thing_picker.select(thing_picker.item_count - 1)
+		thing_label.text = "Who" if kind == Kind.RANK_UP else ("Slider" if sliders else "What")
 	if kind == Kind.SLIDER:
 		set_slider_range(thing_picker.get_item_text(thing_picker.selected), fresh)
 	elif uses_amount:
