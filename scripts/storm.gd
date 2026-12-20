@@ -20,7 +20,7 @@ extends Node3D
 ##
 ## The Environment and water materials are shared resources, so their
 ## original values are put back when this node leaves the scene.
-## Sounds: placeholder_rain (ambience), placeholder_thunder (sfx).
+## Sounds: rain (ambience), thunder (sfx).
 
 ## The WaterVolume node: for splashes and ripples where lightning hits.
 @export var water: Area3D
@@ -169,7 +169,7 @@ func _exit_tree() -> void:
 	if stage >= 2:
 		give_back_wind()
 	if not raining_elsewhere():
-		Audio.stop_ambience("placeholder_rain", 0.0)
+		Audio.stop_ambience("rain", 0.0)
 
 
 # True if a storm in another sea (game_mode.gd's separate seas) is raining,
@@ -228,12 +228,12 @@ func set_stage(new_stage: int) -> void:
 	var before := stage
 	stage = new_stage
 	if stage >= 1 and before == 0:
-		Audio.play_ambience("placeholder_rain", -4.0)
+		Audio.play_ambience("rain", 9.0)
 		change_skybox(true)
 	elif stage == 0 and before >= 1:
 		change_skybox(false)  # this sea's own sky
 		if not raining_elsewhere():  # the rain sound is shared by every sea
-			Audio.stop_ambience("placeholder_rain")
+			Audio.stop_ambience("rain")
 	if stage >= 2 and before < 2:
 		take_wind()
 	elif stage < 2 and before >= 2:
@@ -513,7 +513,7 @@ func strike() -> void:
 	# Thunder: at once for a ship hit, a moment later (and quieter) for a miss.
 	var delay := 0.0 if victim else randf_range(0.2, THUNDER_DELAY_MAX)
 	get_tree().create_timer(delay).timeout.connect(
-		func(): Audio.play_sfx("placeholder_thunder", 0.0 if victim else -4.0))
+		func(): Audio.play_sfx("thunder", 0.0 if victim else -3.0))
 
 
 # A jagged bolt from the clouds down to `point`, with one branch, that

@@ -90,6 +90,11 @@ Army Rank Up 1 by [PearceWilsonKing](https://freesound.org/s/274144/), from
 [freesound](https://freesound.org)
 License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
 
+**Thunder sfx** (`audio/sfx/thunder.wav`)
+Thunder.wav by [DiArchangeli](https://freesound.org/s/128307/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
 **Waves ambience** (`audio/ambience/waves.ogg`)
 Wilkies Pools Waterfalls by [laughatlantic](https://freesound.org/s/565737/), from
 [freesound](https://freesound.org)
@@ -102,6 +107,11 @@ License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/z
 
 **Wind ambience** (`audio/ambience/wind.ogg`)
 wind 8 by [ZIP.Creates](https://freesound.org/s/726319/), from
+[freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
+**Rain ambience** (`audio/ambience/rain.ogg`)
+20260531 Raining in Bangkok 01 by [kijjaz](https://freesound.org/s/856405/), from
 [freesound](https://freesound.org)
 License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
 
