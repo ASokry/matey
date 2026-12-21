@@ -67,8 +67,23 @@ uniform float rim_strength : hint_range(0.0, 1.0) = 0.3;
 // Filled in by Godot: depth of the nearest solid surface per pixel.
 uniform sampler2D depth_texture : hint_depth_texture, filter_linear_mipmap;
 
+// --- Where the pattern is drawn from ---
+// The waves, ripples and storm chop are worked out from each spot's place in
+// this frame (x and z axes, then origin), not straight from the world: when
+// the main sea is swapped for the next seascape (game_mode.gd's swap_sea),
+// everything moves into the new sea's place and this frame moves with it,
+// so the pattern round the ship carries on. Rings stay in world places.
+uniform vec2 frame_x = vec2(1.0, 0.0);
+uniform vec2 frame_z = vec2(0.0, 1.0);
+uniform vec2 frame_origin = vec2(0.0, 0.0);
+
 // Passed from vertex() to fragment(): this point's position in the world.
 varying vec3 world_pos;
+
+// A spot on the water (world x and z) in the pattern's frame.
+vec2 pattern_place(vec2 world_xz) {
+	return frame_x * world_xz.x + frame_z * world_xz.y + frame_origin;
+}
 
 
 // The storm's choppy waves at a spot on the sea: three short waves crossing in
@@ -87,14 +102,15 @@ float chop(vec2 p) {
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec2 place = pattern_place(world_pos.xz);
 
 	// One wave along x, one along z, at different lengths and speeds so the
 	// pattern doesn't look regular.
-	float wave1 = sin(world_pos.x / wave_length * TAU + TIME * wave_speed);
-	float wave2 = sin(world_pos.z / (wave_length * 0.7) * TAU + TIME * wave_speed * 0.8);
+	float wave1 = sin(place.x / wave_length * TAU + TIME * wave_speed);
+	float wave2 = sin(place.y / (wave_length * 0.7) * TAU + TIME * wave_speed * 0.8);
 	VERTEX.y += (wave1 + wave2) * 0.5 * wave_height;
 	// Storm chop on top (centred on 0 so the sea doesn't rise overall).
-	VERTEX.y += (chop(world_pos.xz) - 0.36) * chop_height * storm;
+	VERTEX.y += (chop(place) - 0.36) * chop_height * storm;
 }
 
 
@@ -119,8 +135,9 @@ void fragment() {
 
 	// --- Ripples ---
 	// Where two sliding noise layers average bright enough: a hard-edged patch.
-	vec2 uv_a = world_pos.xz * noise_scale + TIME * scroll_a;
-	vec2 uv_b = world_pos.xz * noise_scale * 1.3 + TIME * scroll_b;
+	vec2 place = pattern_place(world_pos.xz);
+	vec2 uv_a = place * noise_scale + TIME * scroll_a;
+	vec2 uv_b = place * noise_scale * 1.3 + TIME * scroll_b;
 	float noise = (texture(noise_a, uv_a).r + texture(noise_b, uv_b).r) * 0.5;
 	float ripple = step(ripple_cutoff, noise);
 
@@ -153,7 +170,7 @@ void fragment() {
 	foam = max(foam, rings);  // rings are drawn in the foam colour
 
 	// --- Storm: dark troughs and whitecaps ---
-	float swell = chop(world_pos.xz);  // 0 (trough) .. 1 (crest)
+	float swell = chop(place);  // 0 (trough) .. 1 (crest)
 	// Troughs go darker, crests keep the full colour, so the waves read even
 	// though this shader has no lighting.
 	water.rgb *= 1.0 - storm * trough_darkness * (1.0 - swell);

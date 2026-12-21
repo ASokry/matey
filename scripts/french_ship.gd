@@ -3,6 +3,8 @@ extends "res://scripts/boat.gd"
 ## flags, striped sails) cruising about. After "Peace Time" seconds it hoists
 ## the Jolly Roger: flags and sails go dark, a banner goes up, and its
 ## aggressive captain (computer_captain.gd) starts hunting the nearest enemy.
+## From then on it's a pirate: on the pirate fleet's side (see SIDES in
+## computer_captain.gd).
 ## Everything else is boat.gd.
 ##
 ## HOW TO USE

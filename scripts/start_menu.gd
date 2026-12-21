@@ -48,6 +48,7 @@ var combo := false
 func _ready() -> void:
 	if GameMode.wants_fullscreen():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	ScreenShape.apply_saved(get_tree())  # widescreen or the 4:3 arcade screen
 
 	if hide_mouse:
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN

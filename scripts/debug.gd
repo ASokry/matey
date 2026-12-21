@@ -10,6 +10,10 @@ extends CanvasLayer
 ##                    Computer back to "from file". Leaves split screen,
 ##                    Damage display, Health pips and the seascape.
 ##   GAME
+##   Pause            freezes the game (ships, cannonballs, weather, story,
+##                    timers) until switched off; the panel and the 1 + 2 exit
+##                    keep working. Not saved. Reset all and leaving the
+##                    battle let it go on.
 ##   Computer         the computer ship's personality (computer_captain.gd);
 ##                    "from file" uses ships/computer.txt. Greyed out with no computer ship.
 ##   Player respawn   sunk players can press their button to sail again
@@ -58,8 +62,16 @@ extends CanvasLayer
 ##                    (audio_manager.gd).
 ##   Damage display   smoke, settling and hit-point pips on every ship
 ##                    (damage_look.gd). Reset all leaves it.
-##   Comic style      shadow dots and ink outlines over the picture
+##   Comic style      marker colours and ink outlines over the picture
 ##                    (comic_style.gd). Reset all leaves it.
+##   Original look    the first comic look: darker dots, the game's own
+##                    colours, no flat marker shades (comic_style.gd).
+##                    Reset all leaves it.
+##   16-bit           big pixels and 16-bit colours over the whole screen
+##                    (eight_bit.gd). Reset all leaves it.
+##   4:3 arcade screen  the picture laid out for, and kept to, a 4:3 arcade
+##                    monitor instead of widescreen (screen_shape.gd).
+##                    Saved for the next launch. Reset all leaves it.
 ##   Health pips      just the hit-point pips above every ship (damage_look.gd);
 ##                    Damage display off hides them too. Reset all leaves it.
 ##   Split screen     both players side by side (split_screen.gd). The start
@@ -123,6 +135,7 @@ const HEADING_COLOR := Color(1.0, 0.8, 0.4)
 var panel: PanelContainer
 var scroller: ScrollContainer
 # The controls, in the order they appear on the panel.
+var pause_toggle: CheckButton
 var computer_list: OptionButton
 var respawn_toggle: CheckButton
 var attract_toggle: CheckButton
@@ -147,6 +160,9 @@ var beacon_toggle: CheckButton
 var mute_toggle: CheckButton
 var damage_toggle: CheckButton
 var comic_toggle: CheckButton
+var original_look_toggle: CheckButton
+var eight_bit_toggle: CheckButton
+var four_by_three_toggle: CheckButton
 var pips_toggle: CheckButton
 var split_toggle: CheckButton
 # A volume slider per audio bus: {bus name in audio_manager.gd: HSlider}.
@@ -161,7 +177,7 @@ var saved_controls := {}
 
 
 func _ready() -> void:
-	layer = 5  # above the game's own buttons
+	layer = 7  # above the game's own buttons, the 16-bit look (eight_bit.gd), wind socks and ranks
 	add_to_group("debug")  # how story mode (story.gd) finds the panel
 	add_to_group(GameMode.PLAYERS_CHANGED)
 	build_panel()
@@ -173,6 +189,8 @@ func _ready() -> void:
 		set_process_unhandled_input(false)
 		restore_saved()
 		return
+	# The panel (and its Pause switch) keeps working while the game is paused.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	# The start menu asked for split screen: switch it on once the ships are set up.
 	if SplitScreen.remembered and GameMode.player_count() == 2:
 		SplitScreen.set_on.call_deferred(get_tree(), true)
@@ -210,6 +228,9 @@ func _process(_delta: float) -> void:
 		[beacon_toggle, spawner, "beacon"],
 		[respawn_toggle, game_mode, "respawn"],
 		[comic_toggle, find_comic(), "enabled"],
+		[original_look_toggle, find_comic(), "original_look"],
+		[eight_bit_toggle, find_eight_bit(), "enabled"],
+		[pause_toggle, get_tree(), "paused"],
 	]
 	for pair in pairs:
 		var toggle: BaseButton = pair[0]
@@ -260,6 +281,10 @@ func find_storm() -> Node:
 func find_comic() -> Node:
 	return get_tree().get_first_node_in_group("comic_style")  # comic_style.gd (main scene only)
 
+
+func find_eight_bit() -> Node:
+	return get_tree().get_first_node_in_group("eight_bit")  # eight_bit.gd (main scene only)
+
 func find_french() -> Node:
 	return Sea.first(self, "french_ship_spawner")  # french_ship_spawner.gd
 
@@ -281,6 +306,7 @@ func find_game_mode() -> Node:
 # set_..._no_signal changes a control without touching the game.
 func refresh() -> void:
 	# --- Game ---
+	pause_toggle.set_pressed_no_signal(get_tree().paused)
 	var captain := GameMode.computer_captain(get_tree())
 	computer_list.disabled = captain == null
 	# Item 0 is the ship file's choice; the rest are the personalities in order.
@@ -378,8 +404,15 @@ func refresh() -> void:
 	damage_toggle.set_pressed_no_signal(GameMode.show_damage)
 	var comic := find_comic()
 	comic_toggle.disabled = comic == null
+	original_look_toggle.disabled = comic == null
 	if comic:
 		comic_toggle.set_pressed_no_signal(comic.enabled)
+		original_look_toggle.set_pressed_no_signal(comic.original_look)
+	four_by_three_toggle.set_pressed_no_signal(ScreenShape.is_four_by_three())
+	var eight_bit := find_eight_bit()
+	eight_bit_toggle.disabled = eight_bit == null
+	if eight_bit:
+		eight_bit_toggle.set_pressed_no_signal(eight_bit.enabled)
 	pips_toggle.set_pressed_no_signal(GameMode.show_pips)
 	split_toggle.set_pressed_no_signal(SplitScreen.is_on(get_tree()))
 	split_toggle.disabled = GameMode.player_count() < 2  # one ship to show at most
@@ -412,9 +445,22 @@ func _on_reset_pressed() -> void:
 		slider.value = slider_defaults[slider]
 	computer_list.select(0)
 	_on_computer_picked(0)
+	pause_toggle.button_pressed = false
+
+
+# Leaving the battle (a maker tool, a new seascape, the start menu) never
+# leaves the game paused.
+func _exit_tree() -> void:
+	if not Sea.is_extra(self) and get_tree().paused:
+		get_tree().paused = false
 
 
 # --- Game ---
+
+# Pauses the whole game; the panel runs regardless (process_mode in _ready).
+func _on_pause_toggled(on: bool) -> void:
+	get_tree().paused = on
+
 
 func _on_computer_picked(index: int) -> void:
 	# Item 0 is "from file": no pick of our own.
@@ -668,6 +714,22 @@ func _on_comic_toggled(on: bool) -> void:
 		comic.enabled = on
 
 
+func _on_original_look_toggled(on: bool) -> void:
+	var comic := find_comic()
+	if comic:
+		comic.original_look = on
+
+
+func _on_four_by_three_toggled(on: bool) -> void:
+	ScreenShape.set_four_by_three(get_tree(), on)  # saves it too
+
+
+func _on_eight_bit_toggled(on: bool) -> void:
+	var eight_bit := find_eight_bit()
+	if eight_bit:
+		eight_bit.enabled = on
+
+
 func _on_pips_toggled(on: bool) -> void:
 	GameMode.show_pips = on  # each ship's damage_look.gd checks it
 
@@ -761,6 +823,7 @@ func build_panel() -> void:
 	title_row.add_child(reset)
 
 	add_heading(rows, "Game")
+	pause_toggle = add_switch(rows, "Pause", _on_pause_toggled)
 	computer_list = add_choice(rows, "Computer", _on_computer_picked)
 	computer_list.add_item("from file")
 	for personality in ComputerCaptain.PERSONALITIES:
@@ -804,6 +867,9 @@ func build_panel() -> void:
 			set_volume.bind(bus_name))
 	damage_toggle = add_switch(rows, "Damage display", _on_damage_toggled)
 	comic_toggle = add_switch(rows, "Comic style", _on_comic_toggled)
+	original_look_toggle = add_switch(rows, "Original look", _on_original_look_toggled)
+	eight_bit_toggle = add_switch(rows, "16-bit", _on_eight_bit_toggled)
+	four_by_three_toggle = add_switch(rows, "4:3 arcade screen", _on_four_by_three_toggled)
 	pips_toggle = add_switch(rows, "Health pips", _on_pips_toggled)
 	split_toggle = add_switch(rows, "Split screen", _on_split_toggled)
 
@@ -839,6 +905,8 @@ func build_panel() -> void:
 	remember(mute_toggle, "mute", _on_mute_toggled)  # after Master volume, so Mute wins
 	remember(damage_toggle, "damage display", _on_damage_toggled)
 	remember(comic_toggle, "comic style", _on_comic_toggled)
+	remember(original_look_toggle, "original look", _on_original_look_toggled)
+	remember(eight_bit_toggle, "eight bit", _on_eight_bit_toggled)
 	remember(pips_toggle, "health pips", _on_pips_toggled)
 
 

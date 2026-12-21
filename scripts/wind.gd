@@ -52,6 +52,9 @@ var time := 0.0
 # The wind right now (settings plus noise), updated every frame.
 var current_degrees := 0.0
 var current_strength := 0.0
+# The screen layer the socks are drawn on: over the 16-bit look
+# (eight_bit.gd, 5), so they stay sharp; under the debug panel (7).
+const SOCK_LAYER := 6
 # The CanvasLayer the socks are drawn on (split screen hides it).
 var sock_layer: CanvasLayer = null
 
@@ -65,6 +68,7 @@ func _ready() -> void:
 	update_wind(0.0)
 	if show_socks:
 		sock_layer = CanvasLayer.new()  # draws on top of the 3D view
+		sock_layer.layer = SOCK_LAYER
 		add_child(sock_layer)
 		_on_players_changed()
 
@@ -124,6 +128,10 @@ class WindSock extends Control:
 	var player: int
 	var in_split_half: bool
 	var shown := false  # drawn last frame (so switching off clears it once)
+	## The view whose camera the sock turns with; null = the one it's drawn
+	## in. Split screen draws each half's sock over that half (so the 16-bit
+	## look leaves it sharp) and sets this to the half's view.
+	var camera_view: Viewport = null
 
 	const RADIUS := 34.0  # the dark disc behind the sock, in pixels
 	# Centre-to-centre gap to the kraken timer (kraken.gd uses the same).
@@ -207,7 +215,8 @@ class WindSock extends Control:
 	# camera's right and forward, flattened onto the water, so it matches
 	# the view. Straight up if there's no camera or no wind.
 	func screen_direction() -> Vector2:
-		var camera := get_viewport().get_camera_3d()
+		var view := camera_view if is_instance_valid(camera_view) else get_viewport()
+		var camera := view.get_camera_3d()
 		var blow: Vector3 = wind.blowing_toward()
 		if camera == null or blow.length() < 0.001:
 			return Vector2.UP

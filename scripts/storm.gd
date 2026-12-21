@@ -322,16 +322,21 @@ func apply_looks() -> void:
 
 
 # The cloud sheet: a huge flat mesh high over the sea, seen from below.
+# The clouds' noise picture: the same for every storm, so it's made once and
+# shared (making it holds the game up for a moment, as a new sea is built).
+static var cloud_noise: NoiseTexture2D
+
 func build_clouds() -> void:
-	var noise := FastNoiseLite.new()
-	noise.frequency = 0.02
-	noise.fractal_octaves = 4
-	var texture := NoiseTexture2D.new()
-	texture.noise = noise
-	texture.seamless = true
+	if cloud_noise == null:
+		var noise := FastNoiseLite.new()
+		noise.frequency = 0.02
+		noise.fractal_octaves = 4
+		cloud_noise = NoiseTexture2D.new()
+		cloud_noise.noise = noise
+		cloud_noise.seamless = true
 	cloud_material = ShaderMaterial.new()
 	cloud_material.shader = CLOUD_SHADER
-	cloud_material.set_shader_parameter("noise", texture)
+	cloud_material.set_shader_parameter("noise", cloud_noise)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(CLOUD_SIZE, CLOUD_SIZE)
 	clouds = MeshInstance3D.new()
@@ -512,7 +517,7 @@ func strike() -> void:
 			splash.setup(1.2)
 	# Thunder: at once for a ship hit, a moment later (and quieter) for a miss.
 	var delay := 0.0 if victim else randf_range(0.2, THUNDER_DELAY_MAX)
-	get_tree().create_timer(delay).timeout.connect(
+	get_tree().create_timer(delay, false).timeout.connect(
 		func(): Audio.play_sfx("thunder", 0.0 if victim else -3.0))
 
 

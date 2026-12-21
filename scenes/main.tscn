@@ -28,6 +28,7 @@
 [ext_resource type="Script" uid="uid://d4bajd1ihj5ly" path="res://scripts/high_scorers.gd" id="29_high_scorers"]
 [ext_resource type="Script" uid="uid://c23tdthdwawif" path="res://scripts/comic_style.gd" id="98_comic_style"]
 [ext_resource type="Script" path="res://scripts/pirate_fleet.gd" id="30_pirate_fleet"]
+[ext_resource type="Script" path="res://scripts/eight_bit.gd" id="97_eight_bit"]
 [ext_resource type="Script" uid="uid://s0bv84rqken" path="res://scripts/toon_style.gd" id="99_toon_style"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_efxa6"]
@@ -178,6 +179,9 @@ script = ExtResource("99_toon_style")
 
 [node name="ComicStyle" type="CanvasLayer" parent="." unique_id=1648203917]
 script = ExtResource("98_comic_style")
+
+[node name="EightBit" type="CanvasLayer" parent="."]
+script = ExtResource("97_eight_bit")
 
 [node name="Ground" type="MeshInstance3D" parent="." unique_id=1376176349]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2, 0)

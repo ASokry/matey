@@ -1,9 +1,10 @@
 extends "res://scripts/french_ship.gd"
 ## A ship of the pirate fleet: the French ship's hull already flying the
 ## Jolly Roger (dark flags and sails) from the moment it appears, with an
-## aggressive captain hunting the players. Pirates of the fleet are allies:
-## they never fight each other (computer_captain.gd), though the Royal fleet
-## fights them. Sinking one scores like sinking any ship; it isn't the
+## aggressive captain hunting every ship that isn't a pirate. Pirates (this
+## fleet and the French ship once she turns) are allies: they never fight
+## each other and come to each other's aid (computer_captain.gd's SIDES);
+## the Royal fleet attacks them on sight. Sinking one scores like sinking any ship; it isn't the
 ## promotion that sinking the French ship is (ranks.gd).
 ##
 ## HOW TO USE

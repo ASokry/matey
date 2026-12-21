@@ -157,6 +157,7 @@ static func set_player_points(tree: SceneTree, player: int, points: int) -> void
 # =============================================================================
 
 func _ready() -> void:
+	layer = 6  # over the 16-bit look (eight_bit.gd), so the icons stay sharp
 	add_to_group("ranks")
 	add_to_group(GameMode.PLAYERS_CHANGED)
 	# Wait a frame so every ship (and the computer's captain) is set up.

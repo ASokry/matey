@@ -19,13 +19,15 @@ extends Node
 ##
 ## FOR OTHER SCRIPTS
 ##   ToonStyle.make_blob_texture() and ToonStyle.flatten(gradient) give
-##   particle effects hard-edged, stepped colours (smoke_trail.gd, boat.gd
-##   and damage_look.gd use them). Set FLAT_PUFFS to false to get the old soft
-##   puffs back.
+##   particle effects hard-edged, stepped colours (boat.gd's fire uses them).
+##   ToonStyle.smoke_texture() is a soft white puff of smoke (Kenney's Smoke
+##   Particles) for the cannonball trails and damage smoke (smoke_trail.gd,
+##   damage_look.gd). Set FLAT_PUFFS to false to get the old soft puffs back.
 
 # --- Look (change these to taste) --------------------------------------------
 ## false = the old soft, blurry smoke and fire puffs.
 const FLAT_PUFFS := true
+const SMOKE_PUFF := preload("res://images/kenney_smoke/white_puff.png")
 
 @export_group("Toon style")
 ## Off = the game's original look (needs the game to be restarted).
@@ -150,6 +152,14 @@ static func make_blob_texture() -> GradientTexture2D:
 	texture.width = 128
 	texture.height = 128
 	return texture
+
+
+# A soft white puff of smoke (images/kenney_smoke/white_puff.png), tinted by
+# each particle's colour. With FLAT_PUFFS off, the old soft blob.
+static func smoke_texture() -> Texture2D:
+	if FLAT_PUFFS:
+		return SMOKE_PUFF
+	return make_blob_texture()
 
 
 # Makes a colour-over-life gradient change in flat steps instead of a smooth

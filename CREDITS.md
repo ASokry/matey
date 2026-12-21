@@ -18,6 +18,11 @@ From the same [Pirate Kit](https://kenney.nl/assets/pirate-kit) (version 2.1) by
 [Kenney](https://www.kenney.nl).
 License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
 
+**Cannonball** (`models/kenney_pirate_kit/cannon-ball.glb`)
+From the same [Pirate Kit](https://kenney.nl/assets/pirate-kit) (version 2.1) by
+[Kenney](https://www.kenney.nl).
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
 **Kraken tentacle** (`models/quaternius/tentacle.glb`)
 "Tentacle" by [Quaternius](https://quaternius.com), from
 [Poly Pizza](https://poly.pizza/m/BR1vpIvvvv) (also in Quaternius' Pirate Kit).
@@ -38,11 +43,24 @@ From the [Skyboxes](https://kenney.nl/assets/skyboxes) by
 License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
 The kit's original license file is at `images/kenney_skyboxes/License.txt`.
 
+**Smoke puff** (`images/kenney_smoke/white_puff.png`)
+whitePuff10.png from the [Smoke Particles](https://kenney.nl/assets/smoke-particles) by
+[Kenney](https://www.kenney.nl).
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+The pack's original license file is at `images/kenney_smoke/License.txt`.
+
 ## Sounds
 
 **Cannon fire sfx** (`audio/sfx/cannon_fire.wav`)
 Cannon5.wav by [Isaac200000](https://freesound.org/s/184651/), from
 [freesound](https://freesound.org)
+License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
+
+**Cannon sfx** (`audio/sfx/cannon_fire_1.ogg`, `cannon_hit.ogg`, `cannon_miss.ogg`)
+cannon_fire.ogg, cannon_hit_ship_short.ogg and cannon_miss.ogg from
+[Battle at sea](https://opengameart.org/content/battle-at-sea) by
+[Thimras](https://opengameart.org/users/thimras), from
+[opengameart](https://opengameart.org)
 License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
 
 **Wood fire sfx** (`audio/sfx/burning.wav`)
@@ -120,4 +138,4 @@ Pirate Indenture by [Eldritch Grim](https://opengameart.org/node/160257), from
 [opengameart](https://opengameart.org)
 License: [Creative Commons Zero (CC0)](http://creativecommons.org/publicdomain/zero/1.0/).
 
-Thank you, Kenney and Quaternius!
+Thank you, Kenney, Quaternius and Thimras!

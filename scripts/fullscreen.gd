@@ -29,6 +29,7 @@ func _ready() -> void:
 	add_child(button)
 	if GameMode.wants_fullscreen() and not is_fullscreen():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	ScreenShape.apply_saved(get_tree())  # also when the battle is run on its own
 
 
 # Only keys the rest of the game didn't use.

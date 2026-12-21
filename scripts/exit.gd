@@ -13,6 +13,7 @@ const EXIT_KEYS := [KEY_1, KEY_2]
 
 func _ready() -> void:
 	layer = 10  # draw the goodbye message above everything else
+	process_mode = Node.PROCESS_MODE_ALWAYS  # 1 + 2 quits even while paused (debug.gd's Pause)
 
 
 # _input (not _unhandled_input) sees every key first, so the combo works

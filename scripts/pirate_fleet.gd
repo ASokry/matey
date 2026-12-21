@@ -1,7 +1,8 @@
 extends Node3D
 ## The pirate fleet, as an event: a few ships under the Jolly Roger
 ## (pirate_ship.gd) appear at once in open water away from the players and
-## hunt them from the start. They're allies, so they never fight each other.
+## hunt them (and any other ship that isn't a pirate) from the start. They're
+## allies: they never fight each other, and come to each other's aid.
 ## Sinking them all is the end of the event: it switches itself off (a story
 ## can wait for that: "wait until pirate fleet sunk", story.gd).
 ##
@@ -116,7 +117,7 @@ func take_away() -> void:
 
 # Once a pirate has gone under, tidy it away; with none left, switch off.
 func _on_ship_sank(sunk: Node3D) -> void:
-	await get_tree().create_timer(sunk.sink_time + 0.5).timeout
+	await get_tree().create_timer(sunk.sink_time + 0.5, false).timeout
 	ships.erase(sunk)
 	if ships.is_empty() and enabled:
 		enabled = false

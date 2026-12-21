@@ -16,6 +16,8 @@ extends Node3D
 @export var thickness := 1.0
 ## Wall colour.
 @export var color := Color(0.5, 0.5, 0.5)
+## How see-through the walls are: 0 = solid, 1 = invisible.
+@export_range(0.0, 1.0) var see_through := 0.5
 
 # Reaches below the seabed (-1.5) so there's no gap underneath.
 const BOTTOM := -1.8
@@ -28,7 +30,9 @@ var material := StandardMaterial3D.new()
 
 
 func _ready() -> void:
-	material.albedo_color = color
+	material.albedo_color = Color(color, 1.0 - see_through)
+	if see_through > 0.0:
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	# Wait for the islands and land (seascape.gd) to become solid, so the
 	# rays that look for land can hit them.
 	await get_tree().physics_frame

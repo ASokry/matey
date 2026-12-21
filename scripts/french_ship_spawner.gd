@@ -82,7 +82,7 @@ func take_away() -> void:
 
 # Once it has gone under, switch off (which frees it).
 func _on_ship_sank(sunk: Node3D) -> void:
-	await get_tree().create_timer(sunk.sink_time + 0.5).timeout
+	await get_tree().create_timer(sunk.sink_time + 0.5, false).timeout
 	if sunk == ship:  # not already replaced or removed
 		enabled = false
 

@@ -289,7 +289,7 @@ func play(lines: Array, this_run: int) -> void:
 				return  # stopped (or started over) while waiting
 		elif is_wait_line(words, amount):
 			waited = true
-			await get_tree().create_timer(amount).timeout
+			await get_tree().create_timer(amount, false).timeout
 			if run != this_run:
 				return  # stopped (or started over) while waiting
 		elif not do_setting(words, amount, this_run):
@@ -342,7 +342,7 @@ func wait_until(words: PackedStringArray, line_number: int, this_run: int) -> vo
 		return
 	var on := not Array(words).any(func(word): return word in OFF_WORDS)
 	while run == this_run and is_instance_valid(debug) and debug.switch_state(setting["handler"]) != on:
-		await get_tree().create_timer(UNTIL_CHECK).timeout
+		await get_tree().create_timer(UNTIL_CHECK, false).timeout
 
 
 # Where this sea's part of the story starts: just after its "in <seascape>
@@ -417,7 +417,7 @@ func do_setting(words: PackedStringArray, amount, this_run: int) -> bool:
 	if duration != null:
 		# "storm on for 30": switch it back the other way after that long,
 		# without holding up the story (unless the story is stopped first).
-		get_tree().create_timer(duration).timeout.connect(
+		get_tree().create_timer(duration, false).timeout.connect(
 			func(): if run == this_run and is_instance_valid(debug): debug.call(handler, not on))
 	return true
 

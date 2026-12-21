@@ -62,7 +62,7 @@ func _process(_delta: float) -> void:
 		target = null
 		emitting = false
 		embers.emitting = false
-		get_tree().create_timer(PUFF_LIFETIME + 0.2).timeout.connect(queue_free)
+		get_tree().create_timer(PUFF_LIFETIME + 0.2, false).timeout.connect(queue_free)
 
 
 # Sets up this particle node to draw the shared smoke puffs.
@@ -123,10 +123,10 @@ static func make_process_material() -> ParticleProcessMaterial:
 	return process
 
 
-# Each puff: a camera-facing square with a round blob on it (a flat disc with
-# a hard edge in the toon style; see ToonStyle.make_blob_texture).
+# Each puff: a camera-facing square with a soft puff of smoke on it
+# (ToonStyle.smoke_texture).
 static func make_puff_mesh() -> QuadMesh:
-	var blob_texture := ToonStyle.make_blob_texture()
+	var blob_texture := ToonStyle.smoke_texture()
 
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

@@ -136,7 +136,7 @@ func summon_admirals(count: int) -> void:
 	var this_run := run
 	for i in mini(count, admirals.size()):
 		if i > 0:
-			await get_tree().create_timer(ADMIRAL_GAP).timeout
+			await get_tree().create_timer(ADMIRAL_GAP, false).timeout
 			if run != this_run or not enabled:
 				return  # stopped meanwhile
 		var way_in := captain_way_in()
@@ -219,7 +219,7 @@ func captain_name(entry: Dictionary) -> String:
 # The escort sails in behind the captain along the same wall, one by one.
 func bring_in_escort(captain_entry: Dictionary, entry: Dictionary, admiral: Node3D, this_run: int) -> void:
 	for i in ESCORTS:
-		await get_tree().create_timer(ARRIVAL_GAP).timeout
+		await get_tree().create_timer(ARRIVAL_GAP, false).timeout
 		var way_in := {}
 		for wait in MAX_ENTRY_WAITS:
 			if run != this_run or not enabled:
@@ -232,7 +232,7 @@ func bring_in_escort(captain_entry: Dictionary, entry: Dictionary, admiral: Node
 				way_in = open_water_way_in(captain_entry.spot, ENTRY_SPACING)  # out at sea, near the admiral
 			if not way_in.is_empty():
 				break
-			await get_tree().create_timer(ENTRY_WAIT).timeout
+			await get_tree().create_timer(ENTRY_WAIT, false).timeout
 		if way_in.is_empty():
 			return  # no room anywhere: the escort is smaller this time
 		var ship := bring_in(way_in, entry)
@@ -319,7 +319,7 @@ func take_away() -> void:
 
 # Once the last of them has gone under, switch off (which tidies up).
 func _on_ship_sank(sunk: Node3D) -> void:
-	await get_tree().create_timer(sunk.sink_time + 0.5).timeout
+	await get_tree().create_timer(sunk.sink_time + 0.5, false).timeout
 	if not ships.has(sunk):
 		return  # already taken away
 	ships.erase(sunk)

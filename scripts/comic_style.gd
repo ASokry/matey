@@ -1,10 +1,13 @@
 class_name ComicStyle
 extends CanvasLayer
-## Gives the picture a comic-book look: dots in the shadows and ink outlines.
+## Gives the picture a comic-book look: pure marker colours and ink outlines.
 ##
 ## WHAT IT CHANGES
-##   Darker areas get printed-style dots (bigger the darker it is).
+##   Darker areas can get printed-style dots (bigger the darker it is; off
+##   by default).
 ##   The edges of ships, rocks, islands and foam get a thin ink outline.
+##   Colours are at full strength and in a few flat shades, like felt-tip
+##   markers.
 ##   It is drawn over the finished picture, under the buttons, icons and
 ##   other screen items, so the game itself (and split screen) is unchanged.
 ##
@@ -23,9 +26,17 @@ extends CanvasLayer
 		enabled = value
 		apply_look()
 
+## On = the first comic look (ORIGINAL_LOOK below): dots in the shadows,
+## the game's own colours, smooth shading, whatever the Dots and Marker
+## colours settings say. Off = those settings.
+@export var original_look := false:
+	set(value):
+		original_look = value
+		apply_look()
+
 @export_group("Dots")
 ## Dots in the shadows on/off.
-@export var dots := true:
+@export var dots := false:
 	set(value):
 		dots = value
 		apply_look()
@@ -40,6 +51,31 @@ extends CanvasLayer
 @export_range(0.0, 1.0) var shadow_below := 0.55:
 	set(value):
 		shadow_below = value
+		apply_look()
+## How much darker a dot is than the colour under it (0 = no dots to see,
+## 1 = black dots).
+@export_range(0.0, 1.0) var dot_darkness := 0.18:
+	set(value):
+		dot_darkness = value
+		apply_look()
+
+@export_group("Marker colours")
+## How strong the colours are: 1 = the game's own, higher = more vivid.
+@export_range(0.0, 3.0) var saturation := 1.45:
+	set(value):
+		saturation = value
+		apply_look()
+## Shades of brightness, for flat marker-like colour (0 = smooth).
+## Fewer = flatter and bolder.
+@export_range(0.0, 16.0, 1.0) var color_steps := 7.0:
+	set(value):
+		color_steps = value
+		apply_look()
+## Every coloured area at its full-strength hue: 0 = off, 1 = 100%. Whites
+## and greys (foam, clouds) stay as they are.
+@export_range(0.0, 1.0) var pure_colors := 1.0:
+	set(value):
+		pure_colors = value
 		apply_look()
 
 @export_group("Outlines")
@@ -66,6 +102,10 @@ extends CanvasLayer
 
 # --- How it works (no need to change) ----------------------------------------
 const SHADER := preload("res://shaders/comic_halftone.gdshader")
+# The first comic look's settings (original_look): darker dots, the game's
+# own colours, smooth shading.
+const ORIGINAL_LOOK := {"dots": true, "dot_darkness": 0.32, "saturation": 1.0,
+	"color_steps": 0.0, "pure_colors": 0.0}
 # The screen height the sizes above are written for.
 const DESIGN_HEIGHT := 1080.0
 
@@ -98,10 +138,14 @@ func apply_look() -> void:
 		return
 	rect.visible = enabled
 	var ratio := get_viewport().get_visible_rect().size.y / DESIGN_HEIGHT
-	material.set_shader_parameter("dots_on", dots)
+	material.set_shader_parameter("dots_on", ORIGINAL_LOOK.dots if original_look else dots)
 	material.set_shader_parameter("outlines_on", outlines)
 	material.set_shader_parameter("dot_size", dot_size * ratio)
 	material.set_shader_parameter("shadow_below", shadow_below)
+	material.set_shader_parameter("dot_darkness", ORIGINAL_LOOK.dot_darkness if original_look else dot_darkness)
+	material.set_shader_parameter("saturation", ORIGINAL_LOOK.saturation if original_look else saturation)
+	material.set_shader_parameter("color_steps", ORIGINAL_LOOK.color_steps if original_look else color_steps)
+	material.set_shader_parameter("pure_colors", ORIGINAL_LOOK.pure_colors if original_look else pure_colors)
 	material.set_shader_parameter("outline_width", outline_width * ratio)
 	material.set_shader_parameter("outline_strength", outline_strength)
 	material.set_shader_parameter("ink", Vector3(ink.r, ink.g, ink.b))

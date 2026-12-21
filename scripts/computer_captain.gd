@@ -25,6 +25,14 @@ extends Node
 ##                the whole fleet turns on them for "Grudge Time" seconds.
 ##   While `peaceful` is true it only cruises and never fires, whatever happens.
 ##
+## SIDES
+##   Pirates (any ship flying the Jolly Roger: the pirate fleet, and the
+##   French ship once she hoists it) are one side and never fight each other.
+##   They hunt every other ship that isn't peaceful: the players, the Royal
+##   fleet, the high scorers. When a pirate is hit, every pirate in that sea
+##   turns on the attacker (come_to_aid). The Royal fleet attacks pirates
+##   on sight.
+##
 ## SAILING IN
 ##   Set `destination` and it sails there before anything else it would
 ##   rather do (fighting still comes first). With `hold_at_destination` it
@@ -32,13 +40,16 @@ extends Node
 ##
 ## TARGETS
 ##   It fights whatever damaged it last (the ship's last_attacker: a ship or a
-##   kraken tentacle), else the nearest enemy: a player's ship or a pirate.
+##   kraken tentacle), else the nearest enemy: for a pirate, the nearest ship
+##   that isn't a pirate (see SIDES); for anyone else, a player's ship or a
+##   pirate.
 ##   Damage with nobody behind it (lightning, waterspouts) changes nothing.
 ##
 ## FIGHTING
 ##   Far off it sails straight at the target; within "Broadside Range" it turns
 ##   side-on and fires when the target is within "Aim Angle" of abeam, aiming
-##   "Lead Time" ahead. If the wind won't allow a course it tacks (sailable()).
+##   "Lead Time" ahead, but holds fire while an ally is in the way
+##   (ally_in_line()). If the wind won't allow a course it tacks (sailable()).
 ##
 ## STEERING CLEAR
 ##   It looks "Look Ahead" units along its course and turns to the nearest
@@ -49,8 +60,9 @@ extends Node
 const PERSONALITIES := ["aggressive", "friendly", "explorer"]
 ## Group of every fleet captain, so one ship's attacker becomes all of theirs.
 const FLEET_GROUP := "fleet_captains"
-# Ships of the pirate fleet (pirate_ship.gd), who never fight each other.
-const PIRATE_FLEET_GROUP := "pirate_fleet"
+# How near the line of fire an ally can be before it holds fire (a hull's
+# length and a bit: a broadside fires from along the whole side).
+const ALLY_CLEARANCE := 3.0
 ## Where the computer's ship is set up for a one player game.
 const SHIP_FILE := "res://ships/computer.txt"
 
@@ -322,6 +334,24 @@ func notice_hits(delta: float) -> void:
 			target = ship.last_attacker
 			if personality != "aggressive":
 				grudge_left = grudge_time
+			if is_pirate(ship):
+				call_for_aid(ship.last_attacker)
+
+
+# A pirate under attack: every other pirate in this sea turns on `attacker`.
+func call_for_aid(attacker: Node3D) -> void:
+	for other: Node3D in Sea.nodes(ship, "ships"):
+		if other != ship and is_pirate(other) and other.captain != null:
+			other.captain.come_to_aid(attacker)
+
+
+## Another pirate is under attack by `attacker`: fight it (see SIDES).
+func come_to_aid(attacker: Node3D) -> void:
+	if peaceful or ship.sinking or not is_still_a_target(attacker) or is_ally(attacker):
+		return
+	target = attacker
+	if personality != "aggressive":
+		grudge_left = grudge_time
 
 
 # sail_in(), cruise(), escort(), explore() and hunt() each set throttle_wish
@@ -434,8 +464,28 @@ func aim_cannons(toward: Vector3, distance: float) -> void:
 		return
 	var starboard := flat(ship.global_transform.basis.x)  # our right
 	var across := toward.dot(starboard)  # 1 = dead right, -1 = dead left
-	if absf(across) >= cos(deg_to_rad(aim_angle)):
-		fire_wish = "fire_right" if across > 0.0 else "fire_left"
+	if absf(across) < cos(deg_to_rad(aim_angle)):
+		return
+	var side := 1.0 if across > 0.0 else -1.0
+	if not ally_in_line(starboard * side):
+		fire_wish = "fire_right" if side > 0.0 else "fire_left"
+
+
+# True if an ally (is_ally) is anywhere a broadside fired out of the side
+# `out` could hit: within ALLY_CLEARANCE of that line, out to past the guns'
+# reach (the balls fly on past a target they miss). It holds fire rather
+# than hit a friend.
+func ally_in_line(out: Vector3) -> bool:
+	for other: Node3D in Sea.nodes(ship, "ships"):
+		if other == ship or other == target or other.sinking or not is_ally(other):
+			continue
+		var to_other := other.global_position - ship.global_position
+		to_other.y = 0.0
+		var along := to_other.dot(out)
+		if along > 0.0 and along < fire_range * 2.0 \
+				and (to_other - out * along).length() < ALLY_CLEARANCE:
+			return true
+	return false
 
 
 # `course`, or if the wind makes that too slow (too near where it blows
@@ -610,12 +660,13 @@ func pick_waypoint() -> void:
 	waypoint = Vector3.ZERO  # nothing found: head for the middle for now
 
 
-# The nearest ship still afloat that it would fight: a player's ship, or a
-# computer ship that has turned hostile (the pirates), but never a fellow
-# ship of the pirate fleet. Never its own. Or null.
+# The nearest ship still afloat that it would fight, or null. A pirate
+# fights any ship that isn't a pirate or peaceful (see SIDES); anyone else
+# fights a player's ship or a pirate. Never its own.
 func nearest_enemy() -> Node3D:
-	return nearest_ship(func(other): return (other.player > 0 or other.get("hostile") == true) \
-		and not is_pirate_crewmate(other))
+	if is_pirate(ship):
+		return nearest_ship(func(other): return not is_pirate(other) and not is_peaceful(other))
+	return nearest_ship(func(other): return other.player > 0 or is_pirate(other))
 
 
 # The nearest player's ship (not its own) still afloat, or null.
@@ -653,19 +704,26 @@ func nearest_bottle() -> Node3D:
 	return nearest
 
 
-# True if `other` is on its side: another computer ship that isn't a pirate
-# (high scorers and their escorts, say), while it isn't a pirate itself; or,
-# for a ship of the pirate fleet, another of the fleet.
+# True if `other` is on its side: for a pirate, another pirate; else another
+# computer ship that isn't a pirate (high scorers and their escorts, say).
 func is_ally(other: Node3D) -> bool:
-	if is_pirate_crewmate(other):
-		return true
-	return other.is_in_group("ships") and other.player == 0 \
-		and other.get("hostile") != true and ship.get("hostile") != true
+	if not other.is_in_group("ships"):
+		return false  # a tentacle
+	if is_pirate(ship):
+		return is_pirate(other)
+	return other.player == 0 and not is_pirate(other)
 
 
-# True if both it and `other` sail in the pirate fleet (pirate_ship.gd).
-func is_pirate_crewmate(other: Node3D) -> bool:
-	return ship.is_in_group(PIRATE_FLEET_GROUP) and other.is_in_group(PIRATE_FLEET_GROUP)
+# True if `other` flies the Jolly Roger: a ship of the pirate fleet
+# (pirate_ship.gd), or the French ship once she has hoisted it.
+static func is_pirate(other: Node3D) -> bool:
+	return other.get("hostile") == true
+
+
+# True if `other` is a computer ship that never fires (the French ship
+# before she turns pirate): pirates leave it alone.
+static func is_peaceful(other: Node3D) -> bool:
+	return other.captain != null and other.captain.peaceful
 
 
 # True if `other` can still be fought: a ship that isn't sinking, or a

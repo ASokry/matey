@@ -28,6 +28,8 @@ const FINISHED_AGE := 100.0
 ## Things entering slower than this don't splash.
 @export var min_splash_speed := 2.0
 
+const CANNON_MISS_VOLUME := -10.0
+
 var impacts := PackedVector4Array()
 var next_slot := 0  # the slot the next ring goes into
 # The water's shader material. Fetched once: it is never swapped at runtime.
@@ -65,10 +67,24 @@ func _on_body_entered(body: Node3D) -> void:
 	var splash = splash_scene.instantiate()
 	Sea.scene_of(self).add_child(splash)
 	splash.global_position = where
-	Audio.play_sfx_3d("splash", where)
+	if falling.has_meta("shooter"):
+		# A cannonball that missed (audio/sfx/cannon_miss.ogg is louder than
+		# the other effects).
+		Audio.play_sfx_3d("cannon_miss", where, CANNON_MISS_VOLUME)
+	else:
+		Audio.play_sfx_3d("splash", where)
 	splash.setup(strength)
 
 	add_impact(where, strength)
+
+
+## Moves every ring on the water by `move`, with the ships, when the main
+## sea is swapped for the next seascape (game_mode.gd's swap_sea).
+func move_impacts(move: Transform3D) -> void:
+	for i in MAX_IMPACTS:
+		var impact := impacts[i]
+		var spot := move * Vector3(impact.x, water_height, impact.y)
+		impacts[i] = Vector4(spot.x, spot.z, impact.z, impact.w)
 
 
 ## Starts a new ring at `pos`, overwriting the oldest. Also used for ship

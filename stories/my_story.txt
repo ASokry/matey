@@ -8,9 +8,5 @@ seascape river
 
 20
 
-french ship on
-90
-
 say the royal navy is nearby
 royal fleet on
-20

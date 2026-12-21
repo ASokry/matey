@@ -110,9 +110,9 @@ func start() -> void:
 	while run == this_run and is_instance_valid(first) and not first.sinking \
 			and Sea.flat_distance(first.global_position, first.captain.destination) > STOPPED_DISTANCE \
 			and waited < MAX_SAIL_IN_TIME:
-		await get_tree().create_timer(STOP_CHECK).timeout
+		await get_tree().create_timer(STOP_CHECK, false).timeout
 		waited += STOP_CHECK
-	await get_tree().create_timer(fleet_delay).timeout
+	await get_tree().create_timer(fleet_delay, false).timeout
 	if run != this_run:
 		return
 	bring_in_fleet(first, this_run)
@@ -132,7 +132,7 @@ func bring_in_fleet(first: Node3D, this_run: int) -> void:
 			entry = find_entry(near, [entry_side])
 			if not entry.is_empty():
 				break
-			await get_tree().create_timer(ENTRY_WAIT).timeout
+			await get_tree().create_timer(ENTRY_WAIT, false).timeout
 			if run != this_run:
 				return
 		if entry.is_empty():
@@ -146,7 +146,7 @@ func bring_in_fleet(first: Node3D, this_run: int) -> void:
 		fleet.append(ship)
 		if fleet.size() == 1:
 			announce_when_seen(fleet, this_run)
-		await get_tree().create_timer(ARRIVAL_GAP).timeout
+		await get_tree().create_timer(ARRIVAL_GAP, false).timeout
 		if run != this_run:
 			return
 	if is_instance_valid(first) and first.captain:
@@ -164,7 +164,7 @@ func announce_when_seen(fleet: Array[Node3D], this_run: int) -> void:
 			if in_view(ship.global_position):
 				ship.show_banner(FLEET_BANNER)
 				return
-		await get_tree().create_timer(SEEN_CHECK).timeout
+		await get_tree().create_timer(SEEN_CHECK, false).timeout
 
 
 # True if `spot` is on a screen the players are watching: the main camera,
@@ -208,7 +208,7 @@ func take_away() -> void:
 
 # Once a ship has gone under, tidy it away; with none left, switch off.
 func _on_ship_sank(sunk: Node3D) -> void:
-	await get_tree().create_timer(sunk.sink_time + 0.5).timeout
+	await get_tree().create_timer(sunk.sink_time + 0.5, false).timeout
 	ships.erase(sunk)
 	if ships.is_empty() and enabled:
 		enabled = false

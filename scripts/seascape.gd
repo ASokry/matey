@@ -19,7 +19,9 @@ extends Node3D
 ##   seascapes/cove.txt (passage.gd). A player's ship sailing into it takes
 ##   that player there (GameMode.sail_through), in a sea of their own if the
 ##   other player stays behind. Ships arrive through the new sea's passage
-##   back, else through the middle of the opposite wall.
+##   back, else through the middle of the opposite wall. When the main sea
+##   itself changes seascape (GameMode.swap_sea), a new Seascape node is
+##   built in place of the old one, with the ships already sailing in.
 
 ## Which seascape to build: a file name in seascapes/, without ".txt".
 ## Empty: the playing story's seascape if it has one (story.gd), otherwise
@@ -92,6 +94,9 @@ func _ready() -> void:
 	if voyaged:
 		picked = GameMode.voyage["to"]  # sailed here through a passage
 		came_from = GameMode.voyage.get("from", "")
+	# Built where the old sea was, with the ships already sailing in
+	# (game_mode.gd's swap_sea): they're left where they are.
+	var ships_in_place: bool = voyaged and GameMode.voyage.get("in_place", false)
 	if picked == "" and GameMode.story:
 		picked = StoryScript.story_seascape(GameMode.story_name)
 	if picked == "":
@@ -115,12 +120,13 @@ func _ready() -> void:
 			add_land(piece.shore)
 			continue
 		if piece.kind in START_KINDS:
-			place_ship(piece)
+			if not ships_in_place:
+				place_ship(piece)
 			continue
 		if absf(piece.x) > plan.size / 2.0 or absf(piece.z) > plan.size / 2.0:
 			push_warning("%s: a %s at %s, %s is outside a sea %s across." % [path, piece.kind, piece.x, piece.z, plan.size])
 		add_piece(piece)
-	if voyaged:
+	if voyaged and not ships_in_place:
 		place_arrivals(GameMode.voyage)
 
 
@@ -263,8 +269,13 @@ static func seascape_names() -> PackedStringArray:
 
 # Stretches the seabed, its collision, the water and the water volume to a
 # square `size` across. Each gets its own copy of its mesh or shape, so the
-# main scene's saved ones stay as they are.
+# main scene's saved ones stay as they are. Nothing changes if the sea is
+# that size already (the next seascape is usually the same size: building
+# the water's fine mesh again would hold up the game for a moment).
 func resize_sea(size: float) -> void:
+	var water_plane := water.mesh as PlaneMesh if water else null
+	if water_plane and water_plane.size == Vector2(size, size):
+		return
 	if seabed:
 		var box := seabed.mesh.duplicate() as BoxMesh
 		box.size = Vector3(size, box.size.y, size)

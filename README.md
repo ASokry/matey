@@ -184,12 +184,12 @@ A story can choose which one it plays in (see [Stories](#stories)).
 
 ### Sailing between seascapes
 
-The seascapes are linked by **passages**: gaps in the sea wall, marked by two
-striped posts and a sign saying where they lead. Sail through one and the
-old sea dissolves into the next seascape while your ship sails straight on:
-it comes in through the passage that leads back, at the same speed and
-heading, with the camera where it was. It keeps its damage, bottle effects
-and red sails, and your rank carries on.
+The seascapes are linked by **passages**: gaps in the sea wall. Sail
+through one and the old sea fades into the next seascape while your ship
+sails straight on, without a pause: it comes in through the passage that
+leads back, at the same speed and heading, with the camera, wake and smoke
+where they were. A computer ship sailing with you comes along. Your ship
+keeps its damage, bottle effects and red sails, and your rank carries on.
 
 | From | Passages |
 |---|---|
@@ -354,8 +354,9 @@ nearest the players.
   4. Waterspouts: one throws your ship across the sea for 1 hit.
 - **French ship:** a computer ship that sails in from the nearest open edge
   and cruises peacefully under French colours. After 30 seconds it **hoists
-  the Jolly Roger** and hunts the nearest player. It takes 10 hits to sink and
-  doesn't count towards winning.
+  the Jolly Roger** and turns pirate: from then on it sides with the pirate
+  fleet and hunts the nearest ship that isn't a pirate. It takes 10 hits to
+  sink and doesn't count towards winning.
 - **Royal fleet:** the Royal Battle Fleet of King Louis XIV.
   - **A disguise:** first one ship sails in and stops, passing for the French
 	ship: her tricolour flags and sails, and announced as "A French ship
@@ -367,8 +368,8 @@ nearest the players.
 	one after another.
   - **Who it fights:** it leaves everyone alone unless attacked, and then
 	**the whole fleet** turns on the attacker for 20 seconds. It always
-	attacks a kraken tentacle, and attacks the French ship once she hoists
-	the Jolly Roger.
+	attacks a kraken tentacle, and attacks pirates on sight: the pirate
+	fleet, and the French ship once she hoists the Jolly Roger.
   - It takes the French ship's 10 hits to sink a royal ship. The fleet
 	doesn't count towards winning, and switches itself off once every ship
 	has sunk.
@@ -389,8 +390,13 @@ nearest the players.
 - **Pirate fleet:** ships under the Jolly Roger, black flags and dark sails,
   that appear at once out at sea, away from the players, and hunt them from
   the start: 2 for each player in that sea, and at least 3.
-  - **Who it fights:** the players, and never each other. The Royal fleet
-	attacks them.
+  - **Who it fights:** pirates (the pirate fleet, and the French ship once
+	she turns pirate) are all on one side. They never fight each other and
+	hold fire while another pirate is in the way. They hunt the nearest ship
+	that isn't a pirate: a player, the Royal fleet or the high scorers (not
+	the French ship while she's still peaceful). When one is attacked, every
+	pirate in that sea comes to its aid and turns on the attacker. The
+	Royal fleet attacks them on sight.
   - Each takes 6 hits to sink, like a player's ship. They don't count towards
 	winning, and the event ends once every one of them has sunk. The
 	**pirate_cove** story brings them in.

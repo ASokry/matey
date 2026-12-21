@@ -136,7 +136,12 @@ func add_hills(grass_areas: Array) -> void:
 	material.albedo_color = GRASS
 	material.roughness = 1.0
 	hill_mesh.material = material
-	var steps := int((Sea.half_size(self) + HILL_REACH) / HILL_SPACING)
+	# One solid shape for every hill (each is scaled by its node); hills
+	# outside the sea can't be reached, so they're left without one. This
+	# keeps a new sea quick to build (game_mode.gd's swap_sea).
+	var hill_shape := hill_mesh.create_trimesh_shape()
+	var half := Sea.half_size(self)
+	var steps := int((half + HILL_REACH) / HILL_SPACING)
 	var inner_areas := []
 	for area in grass_areas:
 		inner_areas.append_array(Geometry2D.offset_polygon(area, -HILL_MARGIN))
@@ -153,7 +158,12 @@ func add_hills(grass_areas: Array) -> void:
 			hill.position = Vector3(spot.x, GRASS_TOP + hill_mesh.height * hill.scale.y / 2.0 - 0.1, spot.y)
 			hill.rotation.y = random.randf() * TAU
 			add_child(hill)
-			hill.create_trimesh_collision()
+			if absf(spot.x) < half + HILL_SPACING and absf(spot.y) < half + HILL_SPACING:
+				var collision := CollisionShape3D.new()
+				collision.shape = hill_shape
+				var body := StaticBody3D.new()
+				body.add_child(collision)
+				hill.add_child(body)
 
 
 # Each corner of `points` (counter-clockwise) moved `distance` outward,

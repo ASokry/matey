@@ -39,6 +39,8 @@ var wind_sock_layer: CanvasLayer
 # Each half's SubViewport and the wind sock in it: {player: ...}.
 var views := {}
 var socks := {}
+# The layer each half's sock is drawn on (see add_sock), or null.
+var sock_overlay: CanvasLayer = null
 
 
 ## Switches split screen on or off in the running game.
@@ -146,15 +148,44 @@ func make_half(player: int) -> SubViewportContainer:
 	return container
 
 
-# The wind sock for `player`'s half, drawn inside it so it turns with its
-# camera, showing the wind of the sea that half shows.
+# The wind sock for `player`'s half, showing the wind of the sea that half
+# shows and turning with its camera. It's drawn over that half on a layer of
+# its own (wind.gd's SOCK_LAYER), so the 16-bit look (eight_bit.gd) leaves it
+# sharp.
 func add_sock(player: int, sea_wind) -> void:
 	if is_instance_valid(socks.get(player)):
 		socks[player].queue_free()
 	socks.erase(player)
 	if is_instance_valid(sea_wind):
-		socks[player] = WindScript.WindSock.new(sea_wind, player, true)
-		views[player].add_child(socks[player])
+		var sock = WindScript.WindSock.new(sea_wind, player, true)
+		sock.camera_view = views[player]
+		sock_area(player).add_child(sock)
+		socks[player] = sock
+
+
+# The patch of screen over `player`'s half that its sock is drawn in, on the
+# socks' own layer. Made the first time.
+func sock_area(player: int) -> Control:
+	if sock_overlay == null:
+		sock_overlay = CanvasLayer.new()
+		sock_overlay.layer = WindScript.SOCK_LAYER
+		sock_overlay.visible = false  # with the halves (see _process)
+		add_child(sock_overlay)
+	var area: Control = sock_overlay.get_node_or_null("Player%d" % player)
+	if area == null:
+		area = Control.new()
+		area.name = "Player%d" % player
+		area.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		area.set_anchors_preset(Control.PRESET_FULL_RECT)
+		# The same patch of screen as the half (the divider between them).
+		if player == 1:
+			area.anchor_right = 0.5
+			area.offset_right = -SplitScreen.DIVIDER_WIDTH / 2.0
+		else:
+			area.anchor_left = 0.5
+			area.offset_left = SplitScreen.DIVIDER_WIDTH / 2.0
+		sock_overlay.add_child(area)
+	return area
 
 
 func _process(_delta: float) -> void:
@@ -162,6 +193,8 @@ func _process(_delta: float) -> void:
 	# the first frame isn't the world seen from the wrong place.
 	if is_instance_valid(halves) and not halves.visible:
 		halves.visible = views.values().all(func(view): return view.get_camera_3d().placed)
+	if sock_overlay and is_instance_valid(halves):
+		sock_overlay.visible = halves.visible
 	show_seas()
 	show_sea_words()
 

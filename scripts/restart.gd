@@ -93,7 +93,7 @@ func _on_ship_sank(ship: Node3D) -> void:
 		func(other): return Sea.world_of(other) == Sea.world_of(ship))
 	if afloat.size() == 1:
 		Ranks.award(afloat[0], "win")  # only a player's own ship has a rank
-	await get_tree().create_timer(show_delay).timeout
+	await get_tree().create_timer(show_delay, false).timeout
 	if not players_afloat().any(func(other): return other.player == player):
 		sunk[player] = true  # not back already
 

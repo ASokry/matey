@@ -193,6 +193,14 @@ const REAR_SAIL := "sail-b"
 const FRONT_SAIL := "sail-a"
 # Every part whose name starts with one of these gets the sail colour.
 const TINTED_PARTS := ["sail", "flag"]
+# How much sunlight shines through the sails and flags, so their far side
+# shows their own colour rather than only the blue sky light (0 = none).
+const CLOTH_GLOW := Color(1.0, 1.0, 1.0)
+
+# --- Sounds ---
+# How loud a cannonball's crash into a ship is (audio/sfx/cannon_hit.ogg is
+# much louder than the other effects).
+const CANNON_HIT_VOLUME := -12.0
 
 # --- Wake ---
 # How far behind the ship's centre the wake rings are dropped.
@@ -326,6 +334,9 @@ func _ready() -> void:
 	add_to_group("ships")  # for the camera, and for ships bumping into each other
 	float_height = position.y
 	add_child(DamageLook.new())  # smoke, settling and pips as it's hurt
+	# The foam trail stays where it's let go, but can move with the ship
+	# when the sea is swapped (anchored_particles.gd, game_mode.gd's swap_sea).
+	AnchoredParticles.anchor(trail)
 
 
 # Sets hit points and top speed from `ship_file`, and returns everything in
@@ -498,7 +509,7 @@ func fire_cannon(direction: Vector3) -> void:
 	ball.water_level = water.water_height
 	SMOKE_TRAIL.attach(ball)
 	Audio.play_sfx_3d("cannon_fire", ball.global_position)
-	get_tree().create_timer(cannonball_lifetime).timeout.connect(ball.queue_free)
+	get_tree().create_timer(cannonball_lifetime, false).timeout.connect(ball.queue_free)
 	# Recoil builds up with rapid fire, capped at recoil_max (or one full kick).
 	recoil = (recoil - direction * recoil_kick).limit_length(maxf(recoil_max, recoil_kick))
 
@@ -691,13 +702,17 @@ func _on_hitbox_body_entered(body: Node3D) -> void:
 	if not is_instance_valid(shooter):
 		shooter = null  # its ship has gone since it fired
 	body.queue_free()
+	# One cannonball, one crash (cannon_hit, CANNON_HIT_VOLUME), however
+	# many hits it does.
+	Audio.play_sfx_3d("cannon_hit", where, CANNON_HIT_VOLUME)
 	for i in power:
-		take_hit(where, shooter)
+		take_hit(where, shooter, false)
 
 
 # Counts one hit: splinters, a sail down at some counts, sinking at the last.
-# `attacker` is the ship or tentacle that did it, if any.
-func take_hit(where: Vector3, attacker: Node3D = null) -> void:
+# `attacker` is the ship or tentacle that did it, if any. `with_sound` false
+# leaves out the crash (a cannonball plays its own).
+func take_hit(where: Vector3, attacker: Node3D = null, with_sound := true) -> void:
 	if sinking:
 		return
 	if has_effect("shield") and randf() < shield_strength():
@@ -706,7 +721,8 @@ func take_hit(where: Vector3, attacker: Node3D = null) -> void:
 	last_attacker = attacker  # null for damage with nobody behind it
 	hits += 1
 	hit_flash()
-	Audio.play_sfx_3d("hit_wood", where)
+	if with_sound:
+		Audio.play_sfx_3d("hit_wood", where)
 	# Splinters reuse the water's splash effect.
 	if water.splash_scene:
 		var splinters = water.splash_scene.instantiate()
@@ -1074,8 +1090,9 @@ func setup_controls() -> void:
 
 
 # Tints the sails and flags sail_color, each with its own material copy (the
-# tint multiplies the texture, so shading stays). Safe to call again after
-# sail_color changes; white restores the model's own materials.
+# tint multiplies the texture, so shading stays), with sunlight shining
+# through the cloth (CLOTH_GLOW). Safe to call again after sail_color
+# changes; white gives back the model's own colours.
 func paint_sails() -> void:
 	# owned = false: also search inside the imported model.
 	for part in find_children("*", "MeshInstance3D", true, false):
@@ -1084,9 +1101,13 @@ func paint_sails() -> void:
 		var mesh_part := part as MeshInstance3D
 		for surface in mesh_part.mesh.get_surface_count():
 			var material := mesh_part.mesh.surface_get_material(surface)
-			if sail_color == Color.WHITE:
-				mesh_part.set_surface_override_material(surface, null)
-			elif material is StandardMaterial3D:
-				var tinted := material.duplicate() as StandardMaterial3D
-				tinted.albedo_color = sail_color
-				mesh_part.set_surface_override_material(surface, tinted)
+			if not material is StandardMaterial3D:
+				continue
+			var cloth := material.duplicate() as StandardMaterial3D
+			cloth.albedo_color = sail_color
+			cloth.backlight_enabled = true
+			cloth.backlight = CLOTH_GLOW
+			# The cloth would shade its own far side (shadows), which would
+			# block the glow through it.
+			cloth.disable_receive_shadows = true
+			mesh_part.set_surface_override_material(surface, cloth)

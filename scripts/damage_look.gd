@@ -65,6 +65,10 @@ func _ready() -> void:
 	flames.scale = Vector3.ONE * 0.6
 	flames.emitting = false
 	add_child(flames)
+	# Both stay where they're let go, but move with the ship when the sea is
+	# swapped (anchored_particles.gd).
+	AnchoredParticles.anchor(smoke)
+	AnchoredParticles.anchor(flames)
 	pips_material = StandardMaterial3D.new()
 	pips_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	pips_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -178,8 +182,9 @@ func make_smoke() -> GPUParticles3D:
 	motion.scale_max = 1.4
 	motion.scale_curve = scale_curve
 	motion.color_ramp = color_ramp
+	motion.angle_max = 360.0  # each puff turned its own way
 
-	var blob_texture := ToonStyle.make_blob_texture()  # a flat disc with a hard edge
+	var blob_texture := ToonStyle.smoke_texture()  # a soft white puff
 	var look := StandardMaterial3D.new()
 	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES

@@ -1,18 +1,7 @@
 [gd_scene format=3 uid="uid://cv30lfvoar40"]
 
 [ext_resource type="Script" uid="uid://cxuguwv3ipcfe" path="res://scripts/cannonball.gd" id="1_ball"]
-
-[sub_resource type="StandardMaterial3D" id="Material_iron"]
-albedo_color = Color(0.17254902, 0.17254902, 0.1882353, 1)
-metallic = 0.2
-roughness = 0.7
-
-[sub_resource type="SphereMesh" id="SphereMesh_ball"]
-material = SubResource("Material_iron")
-radius = 0.1
-height = 0.2
-radial_segments = 16
-rings = 8
+[ext_resource type="PackedScene" uid="uid://cy3bax48o533i" path="res://models/kenney_pirate_kit/cannon-ball.glb" id="2_model"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_ball"]
 radius = 0.1
@@ -21,8 +10,8 @@ radius = 0.1
 mass = 0.5
 script = ExtResource("1_ball")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=706490168]
-mesh = SubResource("SphereMesh_ball")
+[node name="Model" parent="." instance=ExtResource("2_model")]
+transform = Transform3D(0.3, 0, 0, 0, 0.3, 0, 0, 0, 0.3, 0, 0, 0)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=764640832]
 shape = SubResource("SphereShape3D_ball")
